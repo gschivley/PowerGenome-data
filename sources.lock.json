@@ -171,6 +171,13 @@
       "path": "inputs/zones/county_state.csv",
       "repository": "ReEDS-Model/ReEDS"
     },
+    "zones/state_groups.csv": {
+      "checksum": "sha256:f7d5d80c301ec5f0d4ed03ad3760436e38b369e3778641f2425468647c9d6684",
+      "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+      "kind": "github",
+      "path": "inputs/zones/state_groups.csv",
+      "repository": "ReEDS-Model/ReEDS"
+    },
     "zones/z134/b2b.csv": {
       "checksum": "sha256:bd4797d4c0ca9f43653746b744c6104a7054aa450228a6d1a139f1289d196fa2",
       "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
