@@ -13,7 +13,7 @@ This short guide explains how the Python scripts in `scripts/` fetch, extract, a
 | Script | Main outputs | External inputs & sources | Notes |
 | --- | --- | --- | --- |
 | `scripts/transform_reeds_generators.py` | `data/reeds_generators_transformed.csv`, `data/plant_region_map.csv`, `data/generator_project_inventory.csv` | Pinned ReEDS fleet, county maps and pumped-storage capacities, plus versioned PUDL yearly generator and EIA-860M changelog Parquets | Refreshes the modeled fleet and records proposals and records needing review. |
-| `scripts/build_hydro_profiles.py` | Conventional and run-of-river metadata, profiles and resource group descriptors in `existing_resource_groups/` (z134) and `existing_resource_groups_z90/` (z90) | Plant-region and generator CSVs, pinned PUDL monthly generator Parquet, and pinned ReEDS hierarchy for donor selection | Builds matching metadata and 2007–2013 hourly profiles for each selected zone set. |
+| `scripts/build_hydro_profiles.py` | Conventional and run-of-river metadata (with a `zone_set` column), profiles and resource group descriptors in `existing_resource_groups/`, covering every zone set | Plant-region and generator CSVs, pinned PUDL monthly generator Parquet, and pinned ReEDS hierarchy for donor selection | Builds matching metadata and 2007–2013 hourly profiles for each selected zone set. |
 | `scripts/build_reeds_load.py` | `data/reeds_load_transformed.parquet` | ReEDS EER2025 IRA-low state hourly profiles, county population and ReEDS zone mappings | Precomputes z134 and z90 profiles in one Zstd Parquet. |
 | `scripts/build_new_pg_dg_inputs.py` | `distributed_capacity.parquet`, `distributed_profiles.parquet` | ReEDS (ReEDS-Model/ReEDS) `dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv`; `zones/z134/county2zone.csv`; `disaggregation/county_population.csv`; hourly county-level distpv CF HDF5 (`cf_distpv_county.h5`, hosted on Zenodo and resolved via ReEDS `remote_files.csv`) | County-level inputs are aggregated to ReEDS BA regions: county capacity is summed and converted from DC to AC (ILR=1.1); county capacity-factor profiles are averaged per BA (capacity-weighted by default, or population-weighted via `--weight-by`) and shifted from fixed ReEDS CST to UTC. Profiles download can be skipped via `--skip-profiles`; cache the large HDF5 between runs with `--cache-dir`. |
 | `scripts/extract_location_variation.py` | `data/eia_location_variation_raw.csv`, `data/regional_cost_multipliers.csv`, `data/reeds_region_technology_location_variation_pivot.csv` | EIA capital cost PDF (`cache_data/capital_cost_AEO2025.pdf`); region→city map (`cache_data/reeds_region_to_eia_city.csv` from `scripts/match_reeds_regions_to_cities.py`) | Reads tables 1-1–1-19, maps EIA technologies to PowerGenome techs, merges with regions, and pivots to region×technology multipliers. |
@@ -29,7 +29,7 @@ All scripts are regular Python entry points. Examples (run from repo root):
 
 ```bash
 uv run python scripts/transform_reeds_generators.py
-uv run python scripts/build_hydro_profiles.py --all-zone-sets
+uv run python scripts/build_hydro_profiles.py
 uv run python scripts/build_reeds_load.py
 uv run python scripts/build_new_pg_dg_inputs.py --skip-profiles  # avoid large HDF5 download
 uv run python scripts/build_new_pg_dg_inputs.py                  # full run with a verified source cache
@@ -138,10 +138,11 @@ plant_region_table:
 
 For readers without table filters, export the selected zone set first.
 `scripts/cluster_regions.py` selects z134 by default. Pass `--zone-set z90` with its
-matching hierarchy to cluster z90 zones. Build the corresponding hydro metadata and
-profiles with `scripts/build_hydro_profiles.py --zone-set z90`. Use the matching
-[hydro resource group directory](../existing_resource_groups/README.md). Check the
-zone coverage of other inputs before configuring a z90 case.
+matching hierarchy to cluster z90 zones. The existing hydro resource groups cover
+every zone set in one set of files; PowerGenome selects the model's sites by region
+(see the [resource group README](../existing_resource_groups/README.md)). Existing
+wind and solar resource groups are z134 only. Check the zone coverage of other
+inputs before configuring a z90 case.
 
 `uv run python scripts/build_reeds_load.py` rebuilds the combined Zstandard Parquet from
 scratch. Both zone sets use `EER2025_IRAlow`: published ReEDS state-hourly end-use

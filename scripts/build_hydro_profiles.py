@@ -8,7 +8,7 @@ This script:
 4. Interpolates to hourly values and applies 1-week moving average smoothing
 5. Checks that every site has a full 8760-hour series for every year and a nonzero multiyear profile
 6. Outputs tidy parquet files with site_id, weather_year, time_index, value
-7. Writes one resource-group metadata CSV per hydro type (region, capacity_mw, id)
+7. Writes one resource-group metadata CSV per hydro type (zone_set, region, capacity_mw, id)
 
 Months come from, in order of preference:
 
@@ -30,11 +30,11 @@ only exist in the other group's profiles, and overstates each group's capacity.
 
 Pass ``--metadata-only`` to rebuild just the metadata from local files (no PUDL).
 
-Profiles are built for one ReEDS zone set at a time (``--zone-set``, default z134,
-or ``--all-zone-sets``); zone sets are discovered from ``data/plant_region_map.csv``.
-z134 writes the published ``existing_resource_groups/`` files. Every other zone set
-writes profiles, metadata and PowerGenome group descriptors to
-``existing_resource_groups_<zone_set>/``.
+Every ReEDS zone set in ``data/plant_region_map.csv`` is built into the same
+``existing_resource_groups/`` files. Each metadata CSV has a ``zone_set`` column and
+each profile Parquet holds every zone set's sites. Region names never repeat across
+zone sets, so PowerGenome's region filter selects only the model's zone set and one
+pair of resource group descriptors serves all of them.
 """
 
 import argparse
@@ -68,7 +68,8 @@ MIN_WEATHER_MONTH_SHARE = 0.75
 
 PLANT_REGION_MAP = Path("data/plant_region_map.csv")
 GENERATORS_PATH = Path("data/reeds_generators_transformed.csv")
-# Zone set of the published resource group, which keeps its original paths.
+OUTPUT_DIR = Path("existing_resource_groups")
+# Zone set assumed for a plant-region map without a zone_set column.
 LEGACY_ZONE_SET = "z134"
 
 # Hydro generator types to include
@@ -79,7 +80,7 @@ HYDRO_TYPES = {
 
 
 METADATA_FILENAME = "existing_hydro_{hydro_type}_reeds_ba_metadata.csv"
-ZONE_SET_METADATA_FILENAME = "existing_hydro_{hydro_type}_{zone_set}_metadata.csv"
+METADATA_COLUMNS = ["zone_set", "region", "capacity_mw", "id"]
 PROFILE_FILENAME = "hydro_{hydro_type}_2007_2013.parquet"
 DESCRIPTOR_FILENAMES = {
     "conventional": "regional_hydro_True.json",
@@ -121,18 +122,6 @@ def available_zone_sets() -> list[str]:
     for zone_set in zones:
         validate_zone_set_name(zone_set)
     return zones
-
-
-def output_dir_for(zone_set: str) -> Path:
-    if zone_set == LEGACY_ZONE_SET:
-        return Path("existing_resource_groups")
-    return Path(f"existing_resource_groups_{zone_set}")
-
-
-def metadata_filename(hydro_type: str, zone_set: str) -> str:
-    if zone_set == LEGACY_ZONE_SET:
-        return METADATA_FILENAME.format(hydro_type=hydro_type)
-    return ZONE_SET_METADATA_FILENAME.format(hydro_type=hydro_type, zone_set=zone_set)
 
 
 def load_plant_region_data(zone_set: str = LEGACY_ZONE_SET) -> pd.DataFrame:
@@ -232,13 +221,47 @@ def build_hydro_metadata(
     return metadata
 
 
-def write_resource_group_descriptors(output_dir: Path, zone_set: str) -> None:
-    """Write PowerGenome descriptors pointing at this zone set's files."""
+def combine_zone_sets(frames: dict[str, pd.DataFrame], column: str) -> pd.DataFrame:
+    """Stack per-zone-set tables, requiring ``column`` values to be unique overall.
+
+    PowerGenome selects hydro sites by region, so a region (or site id) shared by
+    two zone sets would mix their capacity and profiles.
+    """
+    combined = pd.concat(
+        [df.assign(zone_set=zone_set) for zone_set, df in frames.items()],
+        ignore_index=True,
+    )
+    owners = combined.groupby(column)["zone_set"].nunique()
+    shared = sorted(owners.index[owners.gt(1)])
+    if shared:
+        raise ValueError(f"Hydro {column} values appear in several zone sets: {shared}")
+    return combined
+
+
+def build_combined_metadata(
+    generators: pd.DataFrame, zone_sets: list[str]
+) -> dict[str, pd.DataFrame]:
+    """Every zone set's hydro metadata, stacked into one table per hydro type."""
+    per_zone_set = {
+        zone_set: build_hydro_metadata(generators, load_plant_region_data(zone_set))
+        for zone_set in zone_sets
+    }
+    return {
+        hydro_type: combine_zone_sets(
+            {zone_set: metadata[hydro_type] for zone_set, metadata in per_zone_set.items()},
+            "region",
+        )[METADATA_COLUMNS]
+        for hydro_type in HYDRO_TYPES
+    }
+
+
+def write_resource_group_descriptors(output_dir: Path = OUTPUT_DIR) -> None:
+    """Write the PowerGenome descriptors shared by every zone set."""
     for hydro_type, descriptor_name in DESCRIPTOR_FILENAMES.items():
         descriptor = {
             "technology": "hydro",
             "existing": True,
-            "metadata": metadata_filename(hydro_type, zone_set),
+            "metadata": METADATA_FILENAME.format(hydro_type=hydro_type),
             "profiles": PROFILE_FILENAME.format(hydro_type=hydro_type),
             "small": hydro_type == "run_of_river",
         }
@@ -247,19 +270,19 @@ def write_resource_group_descriptors(output_dir: Path, zone_set: str) -> None:
         )
 
 
-def write_hydro_metadata(zone_set: str = LEGACY_ZONE_SET) -> None:
-    """Build and save one metadata CSV per hydro type from local inputs."""
-    output_dir = output_dir_for(zone_set)
-    output_dir.mkdir(exist_ok=True)
-    generators = pd.read_csv(GENERATORS_PATH)
-    metadata = build_hydro_metadata(generators, load_plant_region_data(zone_set))
+def write_hydro_metadata(zone_sets: list[str]) -> None:
+    """Build and save one metadata CSV per hydro type, covering every zone set."""
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    metadata = build_combined_metadata(pd.read_csv(GENERATORS_PATH), zone_sets)
     for hydro_type, df in metadata.items():
-        output_file = output_dir / metadata_filename(hydro_type, zone_set)
+        output_file = OUTPUT_DIR / METADATA_FILENAME.format(hydro_type=hydro_type)
         df.to_csv(output_file, index=False)
-        logger.info(
-            f"Saved {hydro_type} metadata to {output_file} "
-            f"({len(df)} regions, {df['capacity_mw'].sum():,.1f} MW)"
+        totals = df.groupby("zone_set")["capacity_mw"].agg(regions="size", mw="sum")
+        summary = ", ".join(
+            f"{row.Index}: {row.regions} regions, {row.mw:,.1f} MW"
+            for row in totals.itertuples()
         )
+        logger.info(f"Saved {hydro_type} metadata to {output_file} ({summary})")
 
 
 def merge_plant_region_hydro_data(zone_set: str = LEGACY_ZONE_SET) -> pd.DataFrame:
@@ -644,108 +667,92 @@ def extract_weather_years_and_time_indices(
     return weather_year, time_index
 
 
-def build_hydro_profiles(zone_set, parquet_path, sources) -> None:
-    """Build and save hydroelectric generation profiles for one zone set."""
+def zone_set_hourly_profiles(zone_set, parquet_path, sources) -> dict[str, pd.DataFrame]:
+    """Hourly profiles for one zone set: ``{hydro_type: site_id/weather_year/time_index/value}``."""
+    monthly_cf = query_pudl_monthly_capacity_factors(parquet_path, zone_set=zone_set)
+    if len(monthly_cf) == 0:
+        raise ValueError(f"No PUDL hydro data matched the {zone_set} plant map")
 
-    try:
-        # Query monthly capacity factors
-        monthly_cf = query_pudl_monthly_capacity_factors(
-            parquet_path, zone_set=zone_set
+    # Every site in the metadata needs a profile, whether or not it has
+    # usable PUDL data for 2007-13.
+    metadata = build_hydro_metadata(
+        pd.read_csv(GENERATORS_PATH), load_plant_region_data(zone_set)
+    )
+    sites = pd.concat(
+        [df.assign(hydro_type=t) for t, df in metadata.items()],
+        ignore_index=True,
+    )
+    monthly_cf, methods = complete_weather_year_months(
+        monthly_cf, sites, load_region_states(zone_set, sources)
+    )
+    filled = methods.loc[methods["method"] != "reported"]
+    if not filled.empty:
+        logger.info(
+            f"{zone_set} sites without usable 2007-13 data:\n"
+            + filled.to_string(index=False)
         )
 
-        if len(monthly_cf) == 0:
-            raise ValueError(f"No PUDL hydro data matched the {zone_set} plant map")
-
-        # Every site in the metadata needs a profile, whether or not it has
-        # usable PUDL data for 2007-13.
-        metadata = build_hydro_metadata(
-            pd.read_csv(GENERATORS_PATH), load_plant_region_data(zone_set)
-        )
-        sites = pd.concat(
-            [df.assign(hydro_type=t) for t, df in metadata.items()],
-            ignore_index=True,
-        )
-        monthly_cf, methods = complete_weather_year_months(
-            monthly_cf, sites, load_region_states(zone_set, sources)
-        )
-        filled = methods.loc[methods["method"] != "reported"]
-        if not filled.empty:
-            logger.info(
-                "Sites without usable 2007-13 data:\n" + filled.to_string(index=False)
-            )
-
-        regions = monthly_cf["region"].unique()
-        hydro_types = ["run_of_river", "conventional"]
-
-        # Ensure output directory exists
-        output_dir = output_dir_for(zone_set)
-        output_dir.mkdir(exist_ok=True)
-
-        # Build profiles for each hydro type
-        for hydro_type in hydro_types:
-            logger.info(f"\nBuilding {hydro_type} hydroelectric profiles...")
-
-            all_hourly_data = []
-
-            for region in tqdm(regions, desc=f"Processing {hydro_type} regions"):
-                hourly_data = interpolate_monthly_to_hourly(
-                    monthly_cf, region, hydro_type
-                )
-
-                if hourly_data is None or len(hourly_data) == 0:
-                    continue
-
-                # Extract weather_year and time_index
-                weather_year, time_index = extract_weather_years_and_time_indices(
-                    hourly_data
-                )
-
-                hourly_data["site_id"] = region
-                hourly_data["weather_year"] = weather_year
-                hourly_data["time_index"] = time_index
-                hourly_data["value"] = hourly_data["capacity_factor"]
-
-                # Select final columns
-                hourly_data = hourly_data[
-                    ["site_id", "weather_year", "time_index", "value"]
-                ]
-
-                all_hourly_data.append(hourly_data)
-
-            if not all_hourly_data:
-                logger.warning(f"No data for {hydro_type}. Skipping.")
+    profiles = {}
+    for hydro_type in HYDRO_TYPES:
+        logger.info(f"Building {zone_set} {hydro_type} hydroelectric profiles...")
+        hourly_frames = []
+        for region in tqdm(
+            metadata[hydro_type]["region"], desc=f"{zone_set} {hydro_type} regions"
+        ):
+            hourly_data = interpolate_monthly_to_hourly(monthly_cf, region, hydro_type)
+            if hourly_data is None or len(hourly_data) == 0:
                 continue
-
-            # Combine all regions
-            output_df = pd.concat(all_hourly_data, ignore_index=True)
-
-            # Validate: no nulls, time_index 1-8760, groups by site_id/weather_year
-            null_count = output_df.isnull().sum().sum()
-            if null_count > 0:
-                logger.warning(f"{hydro_type}: Found {null_count} null values")
-            check_profile_coverage(output_df, metadata[hydro_type]["id"])
-
-            # Save as parquet
-            output_file = output_dir / PROFILE_FILENAME.format(hydro_type=hydro_type)
-            input_ids = [PUDL_MONTHLY_SOURCE]
-            hierarchy_id = f"zones/{zone_set}/hierarchy.csv"
-            if hierarchy_id in sources.used:
-                input_ids.append(hierarchy_id)
-            with sources.output(output_file, input_ids) as staged:
-                output_df.to_parquet(staged, compression="zstd", index=False)
-
-            logger.info(f"\nSaved {hydro_type} profiles to {output_file}")
-            logger.info(f"  Rows: {len(output_df)}")
-            logger.info(f"  Regions: {output_df['site_id'].nunique()}")
-            logger.info(f"  Years: {sorted(output_df['weather_year'].unique())}")
-            logger.info(f"  Nulls: {null_count}")
-            logger.info(
-                f"  Value range: {output_df['value'].min():.3f} - {output_df['value'].max():.3f}"
+            weather_year, time_index = extract_weather_years_and_time_indices(
+                hourly_data
             )
+            hourly_frames.append(
+                pd.DataFrame(
+                    {
+                        "site_id": region,
+                        "weather_year": weather_year,
+                        "time_index": time_index,
+                        "value": hourly_data["capacity_factor"],
+                    }
+                )
+            )
+        output_df = (
+            pd.concat(hourly_frames, ignore_index=True)
+            if hourly_frames
+            else pd.DataFrame(columns=["site_id", "weather_year", "time_index", "value"])
+        )
+        check_profile_coverage(output_df, metadata[hydro_type]["id"])
+        profiles[hydro_type] = output_df
+    return profiles
 
-    except Exception as e:
-        logger.error(f"Error building hydro profiles: {e}", exc_info=True)
-        raise
+
+def build_hydro_profiles(zone_sets, parquet_path, sources) -> None:
+    """Build every zone set's profiles and save one Parquet per hydro type."""
+    per_zone_set = {
+        zone_set: zone_set_hourly_profiles(zone_set, parquet_path, sources)
+        for zone_set in zone_sets
+    }
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    input_ids = [PUDL_MONTHLY_SOURCE]
+    input_ids += [
+        f"zones/{zone_set}/hierarchy.csv"
+        for zone_set in zone_sets
+        if f"zones/{zone_set}/hierarchy.csv" in sources.used
+    ]
+    for hydro_type in HYDRO_TYPES:
+        output_df = combine_zone_sets(
+            {zone_set: profiles[hydro_type] for zone_set, profiles in per_zone_set.items()},
+            "site_id",
+        ).drop(columns="zone_set")
+        if output_df.isnull().any().any():
+            raise ValueError(f"{hydro_type}: profiles contain null values")
+        output_file = OUTPUT_DIR / PROFILE_FILENAME.format(hydro_type=hydro_type)
+        with sources.output(output_file, input_ids) as staged:
+            output_df.to_parquet(staged, compression="zstd", index=False)
+        logger.info(
+            f"Saved {hydro_type} profiles to {output_file}: {len(output_df):,} rows, "
+            f"{output_df['site_id'].nunique()} sites, values "
+            f"{output_df['value'].min():.3f}-{output_df['value'].max():.3f}"
+        )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -756,34 +763,18 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--metadata-only",
         action="store_true",
-        help="Only rebuild the per-type metadata CSVs from local files.",
-    )
-    selection = parser.add_mutually_exclusive_group()
-    selection.add_argument(
-        "--zone-set",
-        help=f"Zone set from {PLANT_REGION_MAP} (default: {LEGACY_ZONE_SET})",
-    )
-    selection.add_argument(
-        "--all-zone-sets",
-        action="store_true",
-        help=f"Build every zone set in {PLANT_REGION_MAP}",
+        help="Only rebuild the metadata CSVs and descriptors from local files.",
     )
     args = parser.parse_args(argv)
     try:
-        zones = available_zone_sets()
+        zone_sets = available_zone_sets()
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    zone_set = args.zone_set if args.zone_set is not None else LEGACY_ZONE_SET
-    if not args.all_zone_sets and zone_set not in zones:
-        parser.error(f"Unknown zone set {zone_set!r}; available: {', '.join(zones)}")
     if not args.metadata_only:
         sources = SourceLock(args.cache_dir, args.sources_lock)
-        parquet_path = sources.fetch(PUDL_MONTHLY_SOURCE)
-    for selected in zones if args.all_zone_sets else [zone_set]:
-        if not args.metadata_only:
-            build_hydro_profiles(selected, parquet_path, sources)
-        write_hydro_metadata(selected)
-        write_resource_group_descriptors(output_dir_for(selected), selected)
+        build_hydro_profiles(zone_sets, sources.fetch(PUDL_MONTHLY_SOURCE), sources)
+    write_hydro_metadata(zone_sets)
+    write_resource_group_descriptors()
 
 
 if __name__ == "__main__":

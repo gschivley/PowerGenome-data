@@ -113,61 +113,60 @@ def test_build_aggregates_plants_and_writes_matching_resource_groups(
     source_args = ["--cache-dir", str(cache), "--sources-lock", str(lock)]
 
     MODULE.main(source_args)
-    legacy = tmp_path / "existing_resource_groups"
-    original = {path.name: path.read_bytes() for path in legacy.iterdir()}
-    z134 = pd.read_parquet(legacy / "hydro_conventional_2007_2013.parquet")
-    assert set(z134["site_id"]) == {"p1", "p2"}
-    assert (legacy / "regional_hydro_True.json").is_file()
-
-    MODULE.main(["--zone-set", zone_set, *source_args])
-    assert {path.name: path.read_bytes() for path in legacy.iterdir()} == original
-    output_dir = tmp_path / f"existing_resource_groups_{zone_set}"
+    output_dir = tmp_path / "existing_resource_groups"
+    assert not list(tmp_path.glob("existing_resource_groups_*"))
     cases = [
-        ("regional_hydro_True.json", False, 150, 0.5),
-        ("regional_small_hydro_True.json", True, 200, 0.8),
+        ("regional_hydro_True.json", False, "conventional", 0.5,
+         [("z134", "p1", 100.0), ("z134", "p2", 50.0), (zone_set, "WA_W", 150.0)]),
+        ("regional_small_hydro_True.json", True, "run_of_river", 0.8,
+         [("z134", "p2", 200.0), (zone_set, "WA_W", 200.0)]),
     ]
-    for filename, small, capacity, cf in cases:
+    for filename, small, hydro_type, cf, expected in cases:
         descriptor = json.loads((output_dir / filename).read_text())
         assert descriptor["small"] is small
-        assert zone_set in descriptor["metadata"]
-        profiles = pd.read_parquet(output_dir / descriptor["profiles"])
-        assert set(profiles["site_id"]) == {"WA_W"}
-        assert profiles["value"].sub(cf).abs().max() < 1e-12
+        assert descriptor["metadata"] == MODULE.METADATA_FILENAME.format(hydro_type=hydro_type)
         metadata = pd.read_csv(output_dir / descriptor["metadata"])
-        assert metadata.to_dict("records") == [
-            {"region": "WA_W", "id": "WA_W", "capacity_mw": capacity}
-        ]
+        assert metadata.columns.tolist() == MODULE.METADATA_COLUMNS
+        rows = list(metadata[["zone_set", "region", "capacity_mw"]].itertuples(index=False, name=None))
+        assert rows == sorted(expected, key=lambda row: row[0])
+        assert metadata["id"].equals(metadata["region"])
+        profiles = pd.read_parquet(output_dir / descriptor["profiles"])
+        assert profiles.columns.tolist() == ["site_id", "weather_year", "time_index", "value"]
+        assert set(profiles["site_id"]) == set(metadata["id"])
+        assert profiles["value"].sub(cf).abs().max() < 1e-12
 
 
-def test_cli_builds_all_discovered_sets_and_rejects_unknown_ones(
-    tmp_path, monkeypatch, capsys
-):
+def test_region_names_shared_by_zone_sets_are_rejected(tmp_path, monkeypatch):
+    mapping = tmp_path / "plant_region_map.csv"
+    mapping.write_text("plant_id,region,zone_set\n1,p1,z134\n1,p1,other\n")
+    monkeypatch.setattr(MODULE, "PLANT_REGION_MAP", mapping)
+    generators = pd.DataFrame(
+        {"plant_id": [1], "technology": ["Conventional Hydroelectric"], "capacity_mw": [10.0]}
+    )
+    with pytest.raises(ValueError, match=r"region values appear in several zone sets: \['p1'\]"):
+        MODULE.build_combined_metadata(generators, ["other", "z134"])
+
+
+def test_cli_builds_every_discovered_zone_set_together(tmp_path, monkeypatch):
     mapping = tmp_path / "plant_region_map.csv"
     mapping.write_text(
         "plant_id,region,zone_set\n1,NEW_A,future-zones\n2,NEW_B,future-zones\n1,WA_W,z90\n"
     )
     monkeypatch.setattr(MODULE, "PLANT_REGION_MAP", mapping)
     build = mock.Mock()
+    write_metadata = mock.Mock()
     monkeypatch.setattr(MODULE, "build_hydro_profiles", build)
-    monkeypatch.setattr(MODULE, "write_hydro_metadata", mock.Mock())
+    monkeypatch.setattr(MODULE, "write_hydro_metadata", write_metadata)
     monkeypatch.setattr(MODULE, "write_resource_group_descriptors", mock.Mock())
 
     sources = mock.Mock()
     with mock.patch("locked_sources.SourceLock", return_value=sources):
-        MODULE.main(["--all-zone-sets"])
-    assert build.call_args_list == [
-        mock.call("future-zones", sources.fetch.return_value, sources),
-        mock.call("z90", sources.fetch.return_value, sources),
-    ]
+        MODULE.main([])
+    build.assert_called_once_with(["future-zones", "z90"], sources.fetch.return_value, sources)
+    write_metadata.assert_called_once_with(["future-zones", "z90"])
 
     build.reset_mock()
-    MODULE.main(["--all-zone-sets", "--metadata-only"])
-    build.assert_not_called()
-
-    with pytest.raises(SystemExit) as error:
-        MODULE.main(["--zone-set", "missing"])
-    assert error.value.code == 2
-    assert "available: future-zones, z90" in capsys.readouterr().err
+    MODULE.main(["--metadata-only"])
     build.assert_not_called()
 
 
@@ -546,14 +545,15 @@ class TestBuildHydroMetadata(unittest.TestCase):
         root = Path(__file__).parents[1]
         generators = pd.read_csv(root / "data" / "reeds_generators_transformed.csv")
         plant_region = pd.read_csv(root / "data" / "plant_region_map.csv")
-        for zone_set, mapping in plant_region.groupby("zone_set"):
-            metadata = MODULE.build_hydro_metadata(generators, mapping)
-            for hydro_type, expected in metadata.items():
-                folder = MODULE.output_dir_for(zone_set)
-                name = MODULE.metadata_filename(hydro_type, zone_set)
-                with self.subTest(zone_set=zone_set, hydro_type=hydro_type):
-                    committed = pd.read_csv(root / folder / name)
-                    pd.testing.assert_frame_equal(committed, expected)
+        zone_sets = sorted(plant_region["zone_set"].unique())
+        with mock.patch.object(MODULE, "PLANT_REGION_MAP", root / "data" / "plant_region_map.csv"):
+            metadata = MODULE.build_combined_metadata(generators, zone_sets)
+        for hydro_type, expected in metadata.items():
+            name = MODULE.METADATA_FILENAME.format(hydro_type=hydro_type)
+            with self.subTest(hydro_type=hydro_type):
+                committed = pd.read_csv(root / "existing_resource_groups" / name)
+                self.assertEqual(sorted(committed["zone_set"].unique()), zone_sets)
+                pd.testing.assert_frame_equal(committed, expected)
 
 
 if __name__ == "__main__":

@@ -12,16 +12,18 @@ Generation profiles for existing wind and solar resources were generated with NR
 
 ### Hydro by ReEDS zone set
 
-Run `uv run python scripts/build_hydro_profiles.py --all-zone-sets` to rebuild
-hydro for every zone set in `data/plant_region_map.csv`. Use `--zone-set z90` or
-`--zone-set z134` to select one. The default is z134. Use `--metadata-only` to
-rebuild the CSVs and resource group descriptors from local fleet data.
+Run `uv run python scripts/build_hydro_profiles.py` to rebuild hydro for every zone
+set in `data/plant_region_map.csv`. Use `--metadata-only` to rebuild the CSVs and
+resource group descriptors from local fleet data.
 
-The builder writes z134 hydro to `existing_resource_groups/` and z90 hydro to
-`existing_resource_groups_z90/`. Use the matching hydro directory in PowerGenome’s `RESOURCE_GROUPS` and
-`RESOURCE_GROUP_PROFILES` settings. Each directory has separate conventional and
-run-of-river metadata, descriptors and profile Parquets. The metadata totals
-come from the modeled generator fleet, assigned using the selected zone map.
+Both zone sets share one pair of descriptors (`regional_hydro_True.json` and
+`regional_small_hydro_True.json`), metadata CSVs and profile Parquets. Each metadata
+CSV has a `zone_set` column, and each profile Parquet has every zone set's sites.
+Region names never repeat across zone sets, and the builder enforces this, so
+PowerGenome's region filter picks only the model's zone set. When reading the files
+directly, filter metadata on `zone_set` so capacity is not counted twice. The
+metadata totals come from the modeled generator fleet, assigned using each zone
+set's map.
 
 Monthly capacity factors use the pinned PUDL v2026.11.0 EIA generator data.
 Only conventional hydro prime movers with reported generation contribute.
@@ -32,12 +34,12 @@ donors in the state or nationally. It then repeats monthly values hourly,
 applies a one-week smoothing window, and checks that each metadata site
 has 8,760 hours for each of weather years 2007–2013.
 
-Generated profile Parquets are local build outputs. The z90 directory is a
-hydro-only resource group and is outside the existing z134 Zenodo collection.
+Generated profile Parquets are local build outputs, published with this
+collection on Zenodo. Existing wind and solar groups are z134 only.
 
 ## Files
 
-**Resource metadata (per technology)** — `existing_<tech>_reeds_ba_metadata.csv`: existing capacity by ReEDS balancing area, one row per site, with columns `region`, `capacity_mw` and `id` (the profile `site_id`; offshore wind also has `notes`).
+**Resource metadata (per technology)** — `existing_<tech>_reeds_ba_metadata.csv`: existing capacity by ReEDS balancing area, one row per site, with columns `region`, `capacity_mw` and `id` (the profile `site_id`; offshore wind also has `notes`, and hydro has `zone_set`).
 
 **Hourly generation profiles (per technology)** — `existing_<tech>_reeds_ba_profiles_20250513_tidy.parquet` and `existing_osw_profiles_tidy.parquet`: hourly generation profiles for existing renewables by ReEDS balancing area, generated as described in *Method* above.
 
