@@ -88,6 +88,12 @@ def test_build_aggregates_plants_and_writes_matching_resource_groups(
         "2,Conventional Hydroelectric,50\n3,Run of River Hydroelectric,200\n"
         "3,Hydroelectric Pumped Storage,800\n"
     )
+    footprints = {"p1": "hash-p1", "p2": "hash-p2", "WA_W": "hash-wa"}
+    (data / "reeds_zone_geography.csv").write_text(
+        "zone_set,region,county_fips_md5\n"
+        "z134,p1,hash-p1\nz134,p2,hash-p2\n"
+        f"{zone_set},WA_W,hash-wa\n"
+    )
     source = tmp_path / "monthly.parquet"
     monthly_pudl({1: (25, 0.5), 2: (75, 0.5), 3: (25, 0.8)}).to_parquet(source)
     lock = tmp_path / "sources.lock.json"
@@ -129,22 +135,73 @@ def test_build_aggregates_plants_and_writes_matching_resource_groups(
         assert metadata.columns.tolist() == MODULE.METADATA_COLUMNS
         rows = list(metadata[["zone_set", "region", "capacity_mw"]].itertuples(index=False, name=None))
         assert rows == sorted(expected, key=lambda row: row[0])
-        assert metadata["id"].equals(metadata["region"])
+        assert metadata["id"].tolist() == metadata["region"].map(footprints).tolist()
         profiles = pd.read_parquet(output_dir / descriptor["profiles"])
         assert profiles.columns.tolist() == ["site_id", "weather_year", "time_index", "value"]
         assert set(profiles["site_id"]) == set(metadata["id"])
         assert profiles["value"].sub(cf).abs().max() < 1e-12
 
 
-def test_region_names_shared_by_zone_sets_are_rejected(tmp_path, monkeypatch):
+def test_shared_region_names_warn_and_keep_each_zone_sets_footprint(
+    tmp_path, monkeypatch, caplog
+):
     mapping = tmp_path / "plant_region_map.csv"
     mapping.write_text("plant_id,region,zone_set\n1,p1,z134\n1,p1,other\n")
+    geography = tmp_path / "reeds_zone_geography.csv"
+    geography.write_text("zone_set,region,county_fips_md5\nz134,p1,aaa\nother,p1,bbb\n")
     monkeypatch.setattr(MODULE, "PLANT_REGION_MAP", mapping)
+    monkeypatch.setattr(MODULE, "GEOGRAPHY_PATH", geography)
     generators = pd.DataFrame(
         {"plant_id": [1], "technology": ["Conventional Hydroelectric"], "capacity_mw": [10.0]}
     )
-    with pytest.raises(ValueError, match=r"region values appear in several zone sets: \['p1'\]"):
-        MODULE.build_combined_metadata(generators, ["other", "z134"])
+    metadata = MODULE.build_combined_metadata(generators, ["other", "z134"])["conventional"]
+    assert metadata.to_dict("records") == [
+        {"zone_set": "other", "region": "p1", "capacity_mw": 10.0, "id": "bbb"},
+        {"zone_set": "z134", "region": "p1", "capacity_mw": 10.0, "id": "aaa"},
+    ]
+    assert "region names used by several zone sets: ['p1']" in caplog.text
+
+
+def test_regions_with_the_same_footprint_share_one_profile(tmp_path, monkeypatch, caplog):
+    geography = tmp_path / "reeds_zone_geography.csv"
+    geography.write_text(
+        "zone_set,region,county_fips_md5\nz134,p12,same\nz134,p13,only134\nz90,NV_N,same\n"
+    )
+    monkeypatch.setattr(MODULE, "GEOGRAPHY_PATH", geography)
+
+    def profile(site_id, value):
+        return pd.DataFrame(
+            {"site_id": site_id, "weather_year": 2007, "time_index": [1, 2], "value": value}
+        )
+
+    combined = MODULE.combine_profiles(
+        {
+            "z134": pd.concat([profile("p12", 0.5), profile("p13", 0.2)]),
+            "z90": profile("NV_N", 0.5),
+        },
+        "conventional",
+    )
+    assert combined.groupby("site_id")["value"].first().to_dict() == {
+        "same": 0.5, "only134": 0.2,
+    }
+    assert "differs" not in caplog.text
+
+    combined = MODULE.combine_profiles(
+        {"z134": profile("p12", 0.5), "z90": profile("NV_N", 0.7)}, "conventional"
+    )
+    assert combined["value"].tolist() == [0.5, 0.5]
+    assert "z90 profile for footprint same differs from z134's; using z134" in caplog.text
+
+
+def test_regions_missing_from_the_catalog_are_rejected(tmp_path, monkeypatch):
+    geography = tmp_path / "reeds_zone_geography.csv"
+    geography.write_text("zone_set,region,county_fips_md5\nz134,p1,aaa\n")
+    monkeypatch.setattr(MODULE, "GEOGRAPHY_PATH", geography)
+    frame = pd.DataFrame({"id": ["p1", "p2"]})
+    with pytest.raises(ValueError, match=r"z134 regions missing from .*: \['p2'\]"):
+        MODULE.assign_footprint_ids(frame, "z134", "id")
+    with pytest.raises(ValueError, match="'z90' is not in"):
+        MODULE.assign_footprint_ids(frame, "z90", "id")
 
 
 def test_cli_builds_every_discovered_zone_set_together(tmp_path, monkeypatch):
@@ -546,7 +603,9 @@ class TestBuildHydroMetadata(unittest.TestCase):
         generators = pd.read_csv(root / "data" / "reeds_generators_transformed.csv")
         plant_region = pd.read_csv(root / "data" / "plant_region_map.csv")
         zone_sets = sorted(plant_region["zone_set"].unique())
-        with mock.patch.object(MODULE, "PLANT_REGION_MAP", root / "data" / "plant_region_map.csv"):
+        with mock.patch.object(
+            MODULE, "PLANT_REGION_MAP", root / "data" / "plant_region_map.csv"
+        ), mock.patch.object(MODULE, "GEOGRAPHY_PATH", root / "data" / "reeds_zone_geography.csv"):
             metadata = MODULE.build_combined_metadata(generators, zone_sets)
         for hydro_type, expected in metadata.items():
             name = MODULE.METADATA_FILENAME.format(hydro_type=hydro_type)

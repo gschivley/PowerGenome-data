@@ -31,10 +31,15 @@ only exist in the other group's profiles, and overstates each group's capacity.
 Pass ``--metadata-only`` to rebuild just the metadata from local files (no PUDL).
 
 Every ReEDS zone set in ``data/plant_region_map.csv`` is built into the same
-``existing_resource_groups/`` files. Each metadata CSV has a ``zone_set`` column and
-each profile Parquet holds every zone set's sites. Region names never repeat across
-zone sets, so PowerGenome's region filter selects only the model's zone set and one
-pair of resource group descriptors serves all of them.
+``existing_resource_groups/`` files, so one pair of resource group descriptors serves
+all of them. Each metadata CSV has one row per (zone_set, region). Its ``id`` (the
+profile ``site_id``) is the region's ReEDS county-footprint hash from
+``data/reeds_zone_geography.csv``, so regions with the same counties in different
+zone sets share one profile, and regions with different counties never share one.
+
+PowerGenome selects existing sites by region name. Current zone sets never reuse a
+name; if one does, the builder warns, and PowerGenome must also filter the metadata
+on ``zone_set`` to avoid counting both regions.
 """
 
 import argparse
@@ -44,6 +49,7 @@ import re
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
@@ -67,6 +73,7 @@ FALLBACK_END_YEAR = 2025
 MIN_WEATHER_MONTH_SHARE = 0.75
 
 PLANT_REGION_MAP = Path("data/plant_region_map.csv")
+GEOGRAPHY_PATH = Path("data/reeds_zone_geography.csv")
 GENERATORS_PATH = Path("data/reeds_generators_transformed.csv")
 OUTPUT_DIR = Path("existing_resource_groups")
 # Zone set assumed for a plant-region map without a zone_set column.
@@ -221,38 +228,81 @@ def build_hydro_metadata(
     return metadata
 
 
-def combine_zone_sets(frames: dict[str, pd.DataFrame], column: str) -> pd.DataFrame:
-    """Stack per-zone-set tables, requiring ``column`` values to be unique overall.
+def load_footprint_ids(zone_set: str) -> dict[str, str]:
+    """Region -> ReEDS county-footprint hash for one zone set."""
+    geography = pd.read_csv(GEOGRAPHY_PATH, dtype=str)
+    rows = geography.loc[geography["zone_set"].eq(zone_set)]
+    if rows.empty:
+        raise ValueError(f"Zone set {zone_set!r} is not in {GEOGRAPHY_PATH}")
+    return rows.set_index("region")["county_fips_md5"].to_dict()
 
-    PowerGenome selects hydro sites by region, so a region (or site id) shared by
-    two zone sets would mix their capacity and profiles.
-    """
-    combined = pd.concat(
-        [df.assign(zone_set=zone_set) for zone_set, df in frames.items()],
-        ignore_index=True,
-    )
-    owners = combined.groupby(column)["zone_set"].nunique()
+
+def assign_footprint_ids(df: pd.DataFrame, zone_set: str, column: str) -> pd.DataFrame:
+    """Replace a region-valued ``column`` with each region's footprint hash."""
+    footprint_ids = load_footprint_ids(zone_set)
+    missing = sorted(set(df[column]) - set(footprint_ids))
+    if missing:
+        raise ValueError(f"{zone_set} regions missing from {GEOGRAPHY_PATH}: {missing}")
+    return df.assign(**{column: df[column].map(footprint_ids)})
+
+
+def warn_shared_region_names(metadata: pd.DataFrame, hydro_type: str) -> None:
+    owners = metadata.groupby("region")["zone_set"].nunique()
     shared = sorted(owners.index[owners.gt(1)])
     if shared:
-        raise ValueError(f"Hydro {column} values appear in several zone sets: {shared}")
-    return combined
+        logger.warning(
+            f"{hydro_type}: region names used by several zone sets: {shared}. "
+            "PowerGenome must filter this metadata on zone_set, or those regions "
+            "will include every zone set's capacity."
+        )
 
 
 def build_combined_metadata(
     generators: pd.DataFrame, zone_sets: list[str]
 ) -> dict[str, pd.DataFrame]:
-    """Every zone set's hydro metadata, stacked into one table per hydro type."""
+    """Every zone set's hydro metadata, one row per (zone_set, region), per hydro type."""
     per_zone_set = {
         zone_set: build_hydro_metadata(generators, load_plant_region_data(zone_set))
         for zone_set in zone_sets
     }
-    return {
-        hydro_type: combine_zone_sets(
-            {zone_set: metadata[hydro_type] for zone_set, metadata in per_zone_set.items()},
-            "region",
+    combined = {}
+    for hydro_type in HYDRO_TYPES:
+        metadata = pd.concat(
+            [
+                assign_footprint_ids(tables[hydro_type], zone_set, "id").assign(
+                    zone_set=zone_set
+                )
+                for zone_set, tables in per_zone_set.items()
+            ],
+            ignore_index=True,
         )[METADATA_COLUMNS]
-        for hydro_type in HYDRO_TYPES
-    }
+        warn_shared_region_names(metadata, hydro_type)
+        combined[hydro_type] = metadata
+    return combined
+
+
+def combine_profiles(per_zone_set: dict[str, pd.DataFrame], hydro_type: str) -> pd.DataFrame:
+    """One profile per county footprint, keyed by its hash.
+
+    Zone sets with the same footprint have the same plants, so their profiles
+    should match. They can differ only when a site without usable data borrows
+    from donor regions, which depend on the zone set; the first zone set wins.
+    """
+    kept, first = [], {}
+    for zone_set, profiles in per_zone_set.items():
+        profiles = assign_footprint_ids(profiles, zone_set, "site_id")
+        for site_id, rows in profiles.groupby("site_id", sort=False):
+            if site_id not in first:
+                first[site_id] = (zone_set, rows["value"].to_numpy())
+                kept.append(rows)
+                continue
+            owner, values = first[site_id]
+            if not np.array_equal(values, rows["value"].to_numpy()):
+                logger.warning(
+                    f"{hydro_type}: {zone_set} profile for footprint {site_id} "
+                    f"differs from {owner}'s; using {owner}"
+                )
+    return pd.concat(kept, ignore_index=True)
 
 
 def write_resource_group_descriptors(output_dir: Path = OUTPUT_DIR) -> None:
@@ -739,10 +789,10 @@ def build_hydro_profiles(zone_sets, parquet_path, sources) -> None:
         if f"zones/{zone_set}/hierarchy.csv" in sources.used
     ]
     for hydro_type in HYDRO_TYPES:
-        output_df = combine_zone_sets(
+        output_df = combine_profiles(
             {zone_set: profiles[hydro_type] for zone_set, profiles in per_zone_set.items()},
-            "site_id",
-        ).drop(columns="zone_set")
+            hydro_type,
+        )
         if output_df.isnull().any().any():
             raise ValueError(f"{hydro_type}: profiles contain null values")
         output_file = OUTPUT_DIR / PROFILE_FILENAME.format(hydro_type=hydro_type)

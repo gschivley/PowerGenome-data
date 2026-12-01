@@ -5,14 +5,15 @@
       "history": [],
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "cca44728d07d0da0ef87e681a6ab227c",
+      "md5": "dd50f4e1f04405d5ede6735a809f50c0",
       "scripts": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "Modeled conventional hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv."
+          "source": "Modeled conventional hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
       "version": "2026-12-01"
@@ -21,14 +22,15 @@
       "history": [],
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "ac02a6e79e673f37bc38b2b874d4e21b",
+      "md5": "ddadd8efa086ea2e86d68c5a72a5a2e7",
       "scripts": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "Modeled run-of-river hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv."
+          "source": "Modeled run-of-river hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
       "version": "2026-12-01"
@@ -166,14 +168,15 @@
       },
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "e2fd0d94362582acc781a43d63ca97e8",
+      "md5": "72203d19b2e5ee678906e66ccce24136",
       "scripts": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "Hourly conventional hydro capacity factors for weather years 2007\u20132013, from pinned PUDL EIA monthly generation and capacity, with sites for every ReEDS zone set."
+          "source": "Hourly conventional hydro capacity factors for weather years 2007\u20132013, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
       ],
       "version": "2026-12-01"
@@ -221,14 +224,15 @@
       },
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "9399e4a34720af986e8d379134166094",
+      "md5": "fbd7cf655180995c3e82576dcabeb4f8",
       "scripts": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "Hourly run_of_river hydro capacity factors for weather years 2007\u20132013, from pinned PUDL EIA monthly generation and capacity, with sites for every ReEDS zone set."
+          "source": "Hourly run_of_river hydro capacity factors for weather years 2007\u20132013, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
       ],
       "version": "2026-12-01"
@@ -312,6 +316,6 @@
       "version": "2026-08-31"
     }
   },
-  "generated_at_utc": "2026-12-01T22:27:07.122897+00:00",
+  "generated_at_utc": "2026-12-01T23:22:04.681542+00:00",
   "manifest_version": 1
 }

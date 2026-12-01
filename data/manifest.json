@@ -496,6 +496,66 @@
       ],
       "version": "2026-11-19"
     },
+    "reeds_zone_counties.csv": {
+      "history": [],
+      "last_updated": "2026-12-01",
+      "license": "BSD-3-Clause",
+      "md5": "6af4ab4112ccd25e74b6ad293ac21173",
+      "scripts": [
+        "scripts/build_reeds_geography.py"
+      ],
+      "sources": [
+        {
+          "source": "z134: ReEDS county membership by region.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+        },
+        {
+          "source": "z90: ReEDS county membership by region.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+        }
+      ],
+      "version": "2026-12-01"
+    },
+    "reeds_zone_geography.csv": {
+      "history": [],
+      "last_updated": "2026-12-01",
+      "license": "BSD-3-Clause",
+      "md5": "2ea5d4e05cb5887680c9c36e40e187d3",
+      "scripts": [
+        "scripts/build_reeds_geography.py"
+      ],
+      "sources": [
+        {
+          "source": "z134: ReEDS county membership used to verify each region hash.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+        },
+        {
+          "source": "z134: Official ReEDS MD5 hashes of sorted county FIPS codes.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+        },
+        {
+          "source": "z134: ReEDS region hierarchy (state, NERC region, transmission groups).",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/hierarchy.csv"
+        },
+        {
+          "source": "z90: ReEDS county membership used to verify each region hash.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+        },
+        {
+          "source": "z90: Official ReEDS MD5 hashes of sorted county FIPS codes.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+        },
+        {
+          "source": "z90: ReEDS region hierarchy (state, NERC region, transmission groups).",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/hierarchy.csv"
+        },
+        {
+          "source": "ReEDS state groups (census division, USDA region, H2 PTC and gas regions), joined on state.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/state_groups.csv"
+        }
+      ],
+      "version": "2026-12-01"
+    },
     "regional_cost_multipliers.csv": {
       "history": [],
       "last_updated": "2026-08-11",
@@ -774,6 +834,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-01T21:58:40.154137+00:00",
+  "generated_at_utc": "2026-12-01T23:19:21.016709+00:00",
   "manifest_version": 1
 }

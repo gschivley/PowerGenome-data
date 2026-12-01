@@ -18,12 +18,18 @@ resource group descriptors from local fleet data.
 
 Both zone sets share one pair of descriptors (`regional_hydro_True.json` and
 `regional_small_hydro_True.json`), metadata CSVs and profile Parquets. Each metadata
-CSV has a `zone_set` column, and each profile Parquet has every zone set's sites.
-Region names never repeat across zone sets, and the builder enforces this, so
-PowerGenome's region filter picks only the model's zone set. When reading the files
-directly, filter metadata on `zone_set` so capacity is not counted twice. The
-metadata totals come from the modeled generator fleet, assigned using each zone
-set's map.
+CSV has one row per `zone_set` and `region`. Its `id`, the profile `site_id`, is the
+region's ReEDS county-footprint hash from `data/reeds_zone_geography.csv`. Regions
+with the same counties in different zone sets (e.g. z134 `p12` and z90 `NV_N`)
+share one profile. If their profiles would differ, which happens only when a site
+borrows donor data, the first zone set's is kept and the builder warns.
+
+PowerGenome selects existing sites by region name. Current zone sets never reuse a
+name, so its region filter picks only the model's zone set. If a future zone set
+reuses a name, the builder warns, and PowerGenome must filter the metadata on
+`zone_set`. When reading the files directly, filter metadata on `zone_set` so
+capacity is not counted twice. The metadata totals come from the modeled generator
+fleet, assigned using each zone set's map.
 
 Monthly capacity factors use the pinned PUDL v2026.11.0 EIA generator data.
 Only conventional hydro prime movers with reported generation contribute.
