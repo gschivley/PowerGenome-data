@@ -168,46 +168,32 @@ SOURCES: dict[str, list[dict[str, str]]] = {
     ],
     "plant_region_map.csv": [
         {
-            "source": (
-                "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) "
-                "as the plant list, joined to ReEDS zones by scripts/transform_reeds_generators.py."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/"
-                "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
-            ),
+            "source": "ReEDS fleet and z134 county mapping, extended to plants from PUDL EIA-860M.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones/z134",
         },
         {
-            "source": (
-                "ReEDS county-to-zone mapping (county2zone.csv) used to assign each plant "
-                "to a model region."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/"
-                "county2zone.csv"
-            ),
+            "source": "PUDL EIA-860M generator state and county for new plant locations.",
+            "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html",
         },
     ],
     "reeds_generators_transformed.csv": [
         {
-            "source": (
-                "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) "
-                "cleaned and transformed by scripts/transform_reeds_generators.py."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/"
-                "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
-            ),
+            "source": "ReEDS EIA–NEMS fleet with engineering characteristics and modeled vintages.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/capacity_exogenous",
         },
         {
-            "source": (
-                "PUDL/EIA yearly generators parquet, used for retirement info on existing "
-                "units."
-            ),
-            "source_url": (
-                "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/"
-                "out_eia__yearly_generators.parquet"
-            ),
+            "source": "PUDL EIA-860M generator status, dates and capacity, plus yearly technology lookup.",
+            "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html",
+        },
+        {
+            "source": "ReEDS county pumped-storage power and energy for existing unit durations.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/storage/cap_existing_psh.csv",
+        },
+    ],
+    "generator_project_inventory.csv": [
+        {
+            "source": "ReEDS and PUDL EIA-860M generator proposals and fleet records requiring review.",
+            "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html",
         },
     ],
     "reeds_load_transformed.parquet": [
@@ -418,6 +404,7 @@ SCRIPTS: dict[str, list[str]] = {
     ],
     "operational_constraints_reeds.csv": ["scripts/build_operational_constraints_reeds.py"],
     "plant_region_map.csv": ["scripts/transform_reeds_generators.py"],
+    "generator_project_inventory.csv": ["scripts/transform_reeds_generators.py"],
     "reeds_generators_transformed.csv": ["scripts/transform_reeds_generators.py"],
     "reeds_load_transformed.parquet": ["scripts/build_reeds_load.py"],
     "regional_cost_multipliers.csv": ["scripts/extract_location_variation.py"],

@@ -50,6 +50,21 @@
       "path": "inputs/plant_characteristics/pcm_defaults.json",
       "repository": "ReEDS-Model/ReEDS"
     },
+    "pudl/core_eia860m__changelog_generators.parquet": {
+      "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+      "kind": "https",
+      "release_version": "v2026.11.0",
+      "report_month": "2026-09",
+      "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+      "zenodo_doi": "10.5281/zenodo.24119965"
+    },
+    "pudl/out_eia__yearly_generators.parquet": {
+      "checksum": "sha256:9206c2cfd50f5c9a94e124196b29511fcec2d1b9558d7f6121c5c6e99ac356eb",
+      "kind": "https",
+      "release_version": "v2026.11.0",
+      "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__yearly_generators.parquet",
+      "zenodo_doi": "10.5281/zenodo.24119965"
+    },
     "remote_files.csv": {
       "checksum": "sha256:1a2d0da9d2a95f8abbf3417a094e7509040500b273abcb962487112af464cfae",
       "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
@@ -84,6 +99,13 @@
       "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
       "kind": "github",
       "path": "inputs/shapefiles/US_PCA/US_PCA.shx",
+      "repository": "ReEDS-Model/ReEDS"
+    },
+    "storage/cap_existing_psh.csv": {
+      "checksum": "sha256:3e50829f0d75ff780dde3369c1b99d69f3b1b15e4a8e9e45245ff88da91473de",
+      "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+      "kind": "github",
+      "path": "inputs/storage/cap_existing_psh.csv",
       "repository": "ReEDS-Model/ReEDS"
     },
     "tl_2022_us_county.zip": {

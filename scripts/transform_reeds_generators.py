@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""
-Transform ReEDS generator database to PowerGenome format.
-
-This script:
-1. Fetches ReEDS generator data from GitHub
-2. Fetches EIA technology names from PUDL
-3. Maps technology names with special handling for run-of-river hydro
-4. Filters out retired units
-5. Performs data quality checks
-6. Exports to CSV matching the target format
-"""
+"""Build the PowerGenome generator fleet and project inventory from ReEDS and PUDL."""
 
 import argparse
 
@@ -20,7 +10,55 @@ from locked_sources import SourceLock, add_source_options
 
 GENERATOR_SOURCE = "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
 COUNTY2ZONE_SOURCE = "zones/z134/county2zone.csv"
-EIA_URL = "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__yearly_generators.parquet"
+COUNTY_NAMES_SOURCE = "zones/county_state.csv"
+PSH_SOURCE = "storage/cap_existing_psh.csv"
+EIA_YEARLY_SOURCE = "pudl/out_eia__yearly_generators.parquet"
+EIA_MONTHLY_SOURCE = "pudl/core_eia860m__changelog_generators.parquet"
+GENERATOR_KEY = ["plant_id", "generator_id"]
+EXISTING_CODES = {"OP", "SB", "OA"}
+LATE_PROPOSAL_CODES = {"U", "V", "TS"}
+PROPOSAL_CODES = LATE_PROPOSAL_CODES | {"P", "L", "T", "OT", "CN", "IP"}
+MODEL_CODES = EXISTING_CODES | LATE_PROPOSAL_CODES
+ELECTRIC_POWER_SECTORS = {1, 2, 3}
+NON_FUEL_TECHNOLOGIES = {
+    "Batteries",
+    "Conventional Hydroelectric",
+    "Small Hydroelectric",
+    "Run of River Hydroelectric",
+    "Hydroelectric Pumped Storage",
+    "Onshore Wind Turbine",
+    "Offshore Wind Turbine",
+    "Solar Photovoltaic",
+    "Solar Thermal with Energy Storage",
+    "Solar Thermal without Energy Storage",
+}
+MODEL_COLUMNS = [
+    "technology",
+    "plant_id",
+    "generator_id",
+    "capacity_mw",
+    "capacity_mwh",
+    "nameplate_capacity_mw",
+    "winter_capacity_mw",
+    "operating_year",
+    "retirement_year",
+    "historical_capacity_factor",
+    "heat_rate_mmbtu_mwh",
+    "vom_per_mwh",
+    "fom_per_mwyr",
+    "status_code",
+    "actual_operating_date",
+    "planned_operating_date",
+    "eia_report_month",
+    "eia_generator_id",
+    "fleet_source",
+    "storage_energy_source",
+    "engineering_source",
+]
+
+
+def county_fips(values):
+    return values.astype("string").str.removeprefix("p").str.zfill(5)
 
 
 def reverse_excel_date_conversion(value, zero_pad=False, uppercase_format=False):
@@ -96,23 +134,24 @@ def fetch_reeds_data(sources):
     return df
 
 
-def fetch_eia_technology_names():
+def fetch_eia_technology_names(sources):
     """Fetch and process EIA technology names from PUDL."""
     print("Fetching EIA technology names...")
-    df = pd.read_parquet(EIA_URL)
+    df = pd.read_parquet(
+        sources.fetch(EIA_YEARLY_SOURCE),
+        columns=[
+            "plant_id_eia",
+            "generator_id",
+            "technology_description",
+            "report_date",
+        ],
+    )
     print(f"  Loaded {len(df):,} rows from PUDL")
 
-    # Keep only relevant columns
-    df = df[
-        ["plant_id_eia", "generator_id", "technology_description", "report_date"]
-    ].copy()
-
-    # Drop duplicates, keeping the most recent report_date
-    df = df.sort_values("report_date", ascending=False)
+    df["generator_id"] = normalize_generator_id(df["generator_id"])
+    df = df.dropna(subset=["generator_id", "technology_description"])
+    df = df.sort_values("report_date", ascending=False, kind="stable")
     df = df.drop_duplicates(subset=["plant_id_eia", "generator_id"], keep="first")
-
-    # Strip whitespace from generator_id to match ReEDS format
-    df["generator_id"] = df["generator_id"].astype(str).str.strip().str.replace(" ", "")
 
     print(f"  Deduplicated to {len(df):,} unique plant/generator combinations")
     return df[["plant_id_eia", "generator_id", "technology_description"]]
@@ -130,7 +169,7 @@ def fetch_county_to_zone_mapping(sources):
     df = df[["FIPS", "ba"]].copy()
 
     # Convert FIPS to string with leading zeros (5 digits)
-    df["FIPS"] = df["FIPS"].astype(str).str.zfill(5)
+    df["FIPS"] = county_fips(df["FIPS"])
 
     return df
 
@@ -180,13 +219,10 @@ def transform_reeds_data(reeds_df, eia_tech_df):
     """Transform ReEDS data to target format."""
     print("\nTransforming data...")
 
-    # Filter out retired units
-    initial_count = len(reeds_df)
-    if "status" in reeds_df.columns:
-        reeds_df = reeds_df[reeds_df["status"] != "Retired"].copy()
-        print(f"  Filtered out {initial_count - len(reeds_df):,} retired units")
-    else:
-        print("  Warning: 'status' column not found, skipping retirement filter")
+    status = reeds_df["status"].str.extract(r"^\(([^)]+)\)", expand=False)
+    retired = status.isin(["R", "RE"]) | reeds_df["status"].eq("Retired")
+    reeds_df = reeds_df.loc[~retired].copy()
+    print(f"  Filtered out {retired.sum():,} retired ReEDS records")
 
     # Create base dataframe with column mapping
     transformed = pd.DataFrame()
@@ -194,7 +230,10 @@ def transform_reeds_data(reeds_df, eia_tech_df):
     # Map columns
     transformed["plant_id"] = reeds_df["T_PID"]
     # Strip whitespace from generator_id to ensure clean merge with EIA data
-    transformed["generator_id"] = reeds_df["T_UID"].astype(str).str.strip()
+    transformed["generator_id"] = normalize_generator_id(reeds_df["T_UID"])
+    transformed["county_fips"] = county_fips(reeds_df["FIPS"])
+    transformed["status_code"] = status.loc[reeds_df.index]
+    transformed["reeds_row_id"] = reeds_df["Unique ID"]
     transformed["capacity_mw"] = reeds_df["summer_power_capacity_MW"]
     transformed["nameplate_capacity_mw"] = reeds_df["TC_NP"]
     transformed["winter_capacity_mw"] = reeds_df["TC_WIN"]
@@ -234,10 +273,14 @@ def transform_reeds_data(reeds_df, eia_tech_df):
         right_on=["plant_id_eia", "generator_id"],
         how="left",
         suffixes=("", "_eia"),
+        validate="many_to_one",
     )
 
     # For unmatched rows, try reversing Excel date conversion and re-merge
-    unmatched_mask = transformed["technology_description"].isna()
+    unmatched_mask = (
+        transformed["technology_description"].isna()
+        & transformed["generator_id"].notna()
+    )
     unmatched_count_initial = unmatched_mask.sum()
 
     if unmatched_count_initial > 0:
@@ -332,141 +375,443 @@ def transform_reeds_data(reeds_df, eia_tech_df):
 
     transformed["technology"] = transformed.apply(get_technology, axis=1)
 
-    # Fill missing storage energy for batteries with 4-hour duration
-    battery_mask = transformed["technology"].str.contains(
-        "batter", case=False, na=False
+    # Give unidentified ReEDS aggregates stable model IDs without treating them as EIA IDs.
+    transformed["generator_id"] = transformed["generator_id"].fillna(
+        "reeds-row-" + transformed["reeds_row_id"].astype("string")
     )
-    missing_energy = battery_mask & transformed["capacity_mwh"].isna()
-    if missing_energy.any():
-        transformed.loc[missing_energy, "capacity_mwh"] = (
-            transformed.loc[missing_energy, "capacity_mw"] * 4
+    return (
+        transformed.drop(
+            columns=[
+                "plant_id_eia",
+                "technology_description",
+                "reeds_tech",
+                "reeds_row_id",
+            ]
         )
-
-    # Overwrite capacity_mwh for pumped hydro to 15.5 hour duration by default
-    # https://sandia.gov/ess-ssl/gesdb/public/statistics.html
-    pumped_hydro_mask = transformed["technology"].str.contains(
-        "pumped", case=False, na=False
+        .drop_duplicates()
+        .reset_index(drop=True)
     )
-    if pumped_hydro_mask.any():
-        transformed.loc[pumped_hydro_mask, "capacity_mwh"] = (
-            transformed.loc[pumped_hydro_mask, "capacity_mw"] * 15.5
-        )
 
-    # Reorder columns and drop helper columns
-    output_columns = [
-        "technology",
-        "plant_id",
-        "generator_id",
-        "capacity_mw",
-        "capacity_mwh",
-        "nameplate_capacity_mw",
-        "winter_capacity_mw",
+
+def normalize_generator_id(ids):
+    """Normalize EIA IDs without coercing numeric-looking strings to numbers."""
+    return (
+        ids.astype("string")
+        .str.upper()
+        .str.replace(r"\s+", "", regex=True)
+        .replace("", pd.NA)
+    )
+
+
+def read_eia_snapshot(sources):
+    path = sources.fetch(EIA_MONTHLY_SOURCE)
+    month = sources.used[EIA_MONTHLY_SOURCE]["report_month"]
+    as_of = pd.Period(month, freq="M").start_time
+    changelog = pd.read_parquet(
+        path,
+        columns=[
+            "plant_id_eia",
+            "generator_id",
+            "report_date",
+            "valid_until_date",
+            "operational_status_code",
+            "generator_operating_date",
+            "generator_retirement_date",
+            "current_planned_generator_operating_date",
+            "planned_generator_retirement_date",
+            "technology_description",
+            "capacity_mw",
+            "summer_capacity_mw",
+            "winter_capacity_mw",
+            "energy_storage_capacity_mwh",
+            "state",
+            "county",
+            "sector_id_eia",
+            "plant_name_eia",
+        ],
+    ).rename(
+        columns={
+            "plant_id_eia": "plant_id",
+            "operational_status_code": "status_code",
+            "generator_operating_date": "actual_operating_date",
+            "current_planned_generator_operating_date": "planned_operating_date",
+            "technology_description": "technology",
+            "capacity_mw": "nameplate_capacity_mw",
+            "summer_capacity_mw": "capacity_mw",
+            "energy_storage_capacity_mwh": "capacity_mwh",
+        }
+    )
+    for column in [
+        "report_date",
+        "valid_until_date",
+        "actual_operating_date",
+        "planned_operating_date",
+        "generator_retirement_date",
+        "planned_generator_retirement_date",
+    ]:
+        changelog[column] = pd.to_datetime(changelog[column])
+    if changelog["report_date"].max().to_period("M") != as_of.to_period("M"):
+        raise ValueError(
+            f"Pinned EIA-860M table does not end in reporting month {month}"
+        )
+    changelog["generator_id"] = normalize_generator_id(changelog["generator_id"])
+    latest = changelog.loc[
+        changelog["report_date"].le(as_of) & changelog["valid_until_date"].gt(as_of)
+    ].copy()
+    if (
+        latest.duplicated(GENERATOR_KEY).any()
+        or latest[GENERATOR_KEY].isna().any().any()
+    ):
+        raise ValueError(
+            "EIA-860M snapshot must have one record per plant and generator ID"
+        )
+    latest["reported_storage_mwh"] = latest["capacity_mwh"].where(
+        latest["capacity_mwh"].gt(0)
+    )
+    latest["eia_report_month"] = month
+    latest["operating_year"] = latest["actual_operating_date"].dt.year.where(
+        ~latest["status_code"].isin(PROPOSAL_CODES),
+        latest["planned_operating_date"].dt.year,
+    )
+    latest["retirement_year"] = (
+        latest["generator_retirement_date"]
+        .combine_first(latest["planned_generator_retirement_date"])
+        .dt.year
+    )
+    history = pd.MultiIndex.from_frame(changelog[GENERATOR_KEY])
+    print(f"EIA-860M snapshot {month}: {len(latest):,} generators")
+    return latest, history, as_of
+
+
+def county_keys(frame, county_column):
+    county = (
+        frame[county_column]
+        .astype("string")
+        .str.lower()
+        .str.replace(r"[^a-z0-9]", "", regex=True)
+    )
+    return frame["state"].astype("string").str.upper() + "|" + county
+
+
+def map_eia_geography(eia, reeds, counties, county_zones):
+    """Resolve a county FIPS and, where possible, a z134 region."""
+    known_plants = reeds[["T_PID", "FIPS"]].drop_duplicates()
+    known_plants = known_plants.loc[~known_plants["T_PID"].duplicated(keep=False)]
+    known_fips = known_plants.set_index("T_PID")["FIPS"]
+    county_lookup = counties.assign(county_key=county_keys(counties, "county_name"))
+    county_lookup = county_lookup.loc[
+        ~county_lookup["county_key"].duplicated(keep=False)
+    ]
+    eia_county_key = county_keys(eia, "county")
+    eia_fips = eia_county_key.map(county_lookup.set_index("county_key")["FIPS"])
+
+    # The ReEDS crosswalk omits "City" from names of some independent cities.
+    cities = county_lookup.loc[county_lookup["FIPS"].str[-3:].astype(int).ge(500)]
+    city_fips = eia_county_key.str.extract(r"^(.+)city$", expand=False).map(
+        cities.set_index("county_key")["FIPS"]
+    )
+    fips = county_fips(
+        eia["plant_id"].map(known_fips).combine_first(eia_fips).combine_first(city_fips)
+    )
+    locations = pd.DataFrame({"plant_id": eia["plant_id"], "fips": fips}).dropna()
+    conflicts = locations.groupby("plant_id")["fips"].nunique().gt(1)
+    conflicting_plant = eia["plant_id"].isin(conflicts.index[conflicts])
+
+    # EIA can use a superseded county name (for example, in Connecticut).
+    # A fully mapped state wholly inside one zone still gives an exact region.
+    zone_lookup = county_zones.set_index("FIPS")["ba"]
+    state_regions = counties.assign(
+        region=county_fips(counties["FIPS"]).map(zone_lookup)
+    )
+    one_region = state_regions.groupby("state")["region"].nunique(dropna=False).eq(1)
+    state_lookup = (
+        state_regions.loc[state_regions["state"].isin(one_region.index[one_region])]
+        .drop_duplicates("state")
+        .set_index("state")["region"]
+    )
+    region = fips.map(zone_lookup).combine_first(
+        eia["state"].map(state_lookup).where(fips.isna())
+    )
+    return fips.mask(conflicting_plant), region.mask(conflicting_plant)
+
+
+def match_formatted_ids(base, eia):
+    """Match unambiguous formatting variants after reserving exact ID matches."""
+    base = base.copy()
+    base["reeds_generator_id"] = base["generator_id"]
+    base_keys = pd.MultiIndex.from_frame(base[GENERATOR_KEY])
+    eia_keys = pd.MultiIndex.from_frame(eia[GENERATOR_KEY])
+    unmatched_base = base.loc[~base_keys.isin(eia_keys)].copy()
+    unmatched_eia = eia.loc[~eia_keys.isin(base_keys)].copy()
+    match_cols = ["plant_id", "technology", "formatted_id"]
+    for frame in [unmatched_base, unmatched_eia]:
+        frame["formatted_id"] = (
+            frame["generator_id"]
+            .str.replace(r"^QNO\.", "Q#", regex=True)
+            .str.replace(r"^0+(?=\d+$)", "", regex=True)
+        )
+    left = unmatched_base.loc[~unmatched_base.duplicated(match_cols, keep=False)]
+    right = unmatched_eia.loc[~unmatched_eia.duplicated(match_cols, keep=False)]
+    matched = left.reset_index(names="base_row").merge(
+        right[match_cols + ["generator_id"]],
+        on=match_cols,
+        suffixes=("_reeds", "_eia"),
+        validate="one_to_one",
+    )
+    base.loc[matched["base_row"], "generator_id"] = matched[
+        "generator_id_eia"
+    ].to_numpy()
+    return base
+
+
+def reconcile_fleet(base, eia, history, as_of, county_zones):
+    """Overlay uniquely matched units and retain unmatched proposals for review."""
+    base = match_formatted_ids(base, eia)
+    eia = eia.copy()
+    base["region"] = pd.NA
+    base[["actual_operating_date", "planned_operating_date"]] = pd.NaT
+    base["eia_report_month"] = pd.NA
+    base["fleet_source"] = "ReEDS"
+    base["reported_storage_mwh"] = np.nan
+    base[["plant_name_eia", "state", "county"]] = pd.NA
+    base["sector_id_eia"] = np.nan
+    base["review_reason"] = pd.NA
+    base["reeds_status_code"] = base["status_code"]
+    eia["review_reason"] = pd.NA
+    eia["reeds_status_code"] = pd.NA
+    eia["fleet_source"] = "EIA-860M addition"
+    base_keys = pd.MultiIndex.from_frame(base[GENERATOR_KEY])
+    eia_keys = pd.MultiIndex.from_frame(eia[GENERATOR_KEY])
+    has_match = base_keys.isin(eia_keys)
+    missing_proposal = (
+        base["status_code"].isin(PROPOSAL_CODES) & base_keys.isin(history) & ~has_match
+    )
+    base.loc[missing_proposal, "review_reason"] = (
+        "proposal absent from EIA-860M snapshot"
+    )
+
+    # Shared ReEDS IDs may label sequential repowerings rather than the same vintage.
+    repeated_key = base.duplicated(GENERATOR_KEY, keep=False)
+    base.loc[repeated_key & has_match, "review_reason"] = (
+        "multiple ReEDS vintages for EIA ID"
+    )
+    pairs = base.loc[has_match & ~repeated_key, GENERATOR_KEY].merge(
+        eia, on=GENERATOR_KEY, how="left", validate="one_to_one"
+    )
+    pairs.index = base.index[has_match & ~repeated_key]
+    start_year = base.loc[pairs.index, "operating_year"]
+    # A retired historical EIA record may share the ID of a later ReEDS vintage.
+    retired_prior_vintage = pairs["status_code"].eq("RE") & pairs["retirement_year"].lt(
+        start_year
+    )
+    # ReEDS also contains explicit future conversions of currently operating units.
+    future_conversion = (
+        start_year.gt(as_of.year)
+        & pairs["actual_operating_date"].dt.year.lt(start_year)
+        & pairs["status_code"].isin(EXISTING_CODES)
+        & base.loc[pairs.index, "technology"].ne(pairs["technology"])
+    )
+    pairs = pairs.loc[~(retired_prior_vintage | future_conversion)]
+    attrs = [
+        "status_code",
+        "eia_report_month",
+        "actual_operating_date",
+        "planned_operating_date",
         "operating_year",
         "retirement_year",
-        "historical_capacity_factor",
-        "heat_rate_mmbtu_mwh",
-        "vom_per_mwh",
-        "fom_per_mwyr",
+        "capacity_mw",
+        "nameplate_capacity_mw",
+        "winter_capacity_mw",
+        "capacity_mwh",
+        "reported_storage_mwh",
+        "plant_name_eia",
+        "state",
+        "county",
+        "sector_id_eia",
     ]
-
-    result = transformed[output_columns].copy()
-
-    # Calculate join statistics
-    total_rows = len(transformed)
-    eia_matched = transformed["technology_description"].notna().sum()
-    fallback_used = total_rows - eia_matched
-    run_of_river_count = run_of_river_mask.sum()
-
-    print(f"  Technology name sources:")
-    print(f"    - EIA matched: {eia_matched:,} ({eia_matched/total_rows*100:.1f}%)")
-    print(f"    - Run-of-river override: {run_of_river_count:,}")
-    print(
-        f"    - ReEDS fallback: {fallback_used:,} ({fallback_used/total_rows*100:.1f}%)"
+    for col in (
+        "capacity_mw",
+        "nameplate_capacity_mw",
+        "winter_capacity_mw",
+        "capacity_mwh",
+    ):
+        pairs[col] = pairs[col].where(pairs[col].gt(0))
+    base.update(pairs[attrs])
+    # A proposal must earn a model year from its actual EIA planned date.
+    without_date = (
+        pairs["status_code"].isin(PROPOSAL_CODES) & pairs["operating_year"].isna()
     )
+    base.loc[pairs.index[without_date], "operating_year"] = np.nan
+    base.loc[pairs.index, "fleet_source"] = "ReEDS + EIA-860M"
 
-    return result
-
-
-def perform_data_quality_checks(df):
-    """Perform data quality checks and report issues."""
-    print("\nData Quality Checks:")
-
-    issues = []
-
-    # Check for missing required fields
-    required_fields = ["technology", "plant_id", "generator_id", "capacity_mw"]
-    for field in required_fields:
-        missing = df[field].isna().sum()
-        if missing > 0:
-            issues.append(f"  ⚠️  {missing:,} rows missing {field}")
-
-    # Check capacity > 0
-    if "capacity_mw" in df.columns:
-        invalid_capacity = (df["capacity_mw"] <= 0).sum()
-        if invalid_capacity > 0:
-            issues.append(f"  ⚠️  {invalid_capacity:,} rows with capacity_mw <= 0")
-
-    # Check operating year range
-    if "operating_year" in df.columns:
-        out_of_range = (
-            (df["operating_year"] < 1800) | (df["operating_year"] > 2030)
-        ).sum()
-        if out_of_range > 0:
-            issues.append(
-                f"  ⚠️  {out_of_range:,} rows with operating_year outside 1800-2030"
-            )
-
-    # Check retirement year
-    if "retirement_year" in df.columns and "operating_year" in df.columns:
-        invalid_retire = (df["retirement_year"] <= df["operating_year"]).sum()
-        if invalid_retire > 0:
-            issues.append(
-                f"  ⚠️  {invalid_retire:,} rows with retirement_year <= operating_year"
-            )
-
-        far_future = (df["retirement_year"] > 2150).sum()
-        if far_future > 0:
-            issues.append(f"  ⚠️  {far_future:,} rows with retirement_year > 2150")
-
-    # Check capacity factor range
-    if "historical_capacity_factor" in df.columns:
-        invalid_cf = (
-            (df["historical_capacity_factor"] < 0)
-            | (df["historical_capacity_factor"] > 1)
-        ).sum()
-        if invalid_cf > 0:
-            issues.append(
-                f"  ⚠️  {invalid_cf:,} rows with capacity_factor outside [0, 1]"
-            )
-
-    # Check heat rate
-    if "heat_rate_mmbtu_mwh" in df.columns:
-        negative_hr = (df["heat_rate_mmbtu_mwh"] < 0).sum()
-        if negative_hr > 0:
-            issues.append(f"  ⚠️  {negative_hr:,} rows with negative heat_rate")
-
-    if issues:
-        print("  Issues found:")
-        for issue in issues:
-            print(issue)
+    additions = eia.loc[~eia_keys.isin(base_keys) & ~eia["status_code"].eq("RE")].copy()
+    additions["capacity_mw"] = (
+        additions["capacity_mw"]
+        .where(additions["capacity_mw"].gt(0))
+        .combine_first(additions["nameplate_capacity_mw"])
+    )
+    # ReEDS may aggregate a plant/technology under a different unit ID. Keep both
+    # records visible, but withhold the unmatched EIA row until it can be reconciled.
+    aliases = base.loc[
+        ~has_match
+        & ~missing_proposal
+        & (base["retirement_year"].isna() | base["retirement_year"].ge(as_of.year)),
+        ["plant_id", "technology"],
+    ]
+    possible_alias = pd.MultiIndex.from_frame(
+        additions[["plant_id", "technology"]]
+    ).isin(pd.MultiIndex.from_frame(aliases))
+    additions.loc[possible_alias, "review_reason"] = (
+        "possible ReEDS plant/technology alias"
+    )
+    outside_sector = ~additions["sector_id_eia"].isin(ELECTRIC_POWER_SECTORS)
+    additions.loc[outside_sector & ~possible_alias, "review_reason"] = (
+        "outside ReEDS electric-power sectors"
+    )
+    if additions.empty:
+        fleet = base
     else:
-        print("  ✓ All quality checks passed!")
-
-    # Summary statistics by technology
-    print("\nSummary by Technology:")
-    tech_summary = (
-        df.groupby("technology")
-        .agg(
-            {"capacity_mw": ["count", "sum", "mean"], "operating_year": ["min", "max"]}
-        )
-        .round(2)
+        fleet = pd.concat([base, additions], ignore_index=True)
+    proposed = fleet["status_code"].isin(LATE_PROPOSAL_CODES)
+    past_year = proposed & fleet["operating_year"].lt(as_of.year)
+    fleet.loc[past_year, "operating_year"] = as_of.year
+    fleet.loc[past_year & fleet["review_reason"].isna(), "review_reason"] = (
+        "reported start year already past"
     )
+    fleet["region"] = (
+        fleet["county_fips"]
+        .map(county_zones.set_index("FIPS")["ba"])
+        .combine_first(fleet["region"])
+    )
+    fleet["model_included"] = (
+        fleet["status_code"].isin(MODEL_CODES)
+        & fleet["operating_year"].notna()
+        & fleet["capacity_mw"].gt(0)
+        & fleet["technology"].notna()
+        & fleet["region"].notna()
+        & (
+            fleet["retirement_year"].isna()
+            | fleet["retirement_year"].gt(fleet["operating_year"])
+        )
+        & ~fleet["review_reason"].isin(
+            [
+                "proposal absent from EIA-860M snapshot",
+                "possible ReEDS plant/technology alias",
+                "outside ReEDS electric-power sectors",
+            ]
+        )
+    )
+    for condition, reason in [
+        (fleet["region"].isna(), "unmapped county"),
+        (fleet["technology"].isna(), "missing technology"),
+        (
+            fleet["operating_year"].isna() & fleet["status_code"].isin(MODEL_CODES),
+            "missing in-service year",
+        ),
+        (
+            fleet["capacity_mw"].le(0) | fleet["capacity_mw"].isna(),
+            "missing or nonpositive MW",
+        ),
+        (
+            fleet["retirement_year"].le(fleet["operating_year"]),
+            "retirement at or before start",
+        ),
+    ]:
+        fleet.loc[condition & fleet["review_reason"].isna(), "review_reason"] = reason
 
-    tech_summary.columns = ["Count", "Total_MW", "Avg_MW", "Min_Year", "Max_Year"]
-    tech_summary = tech_summary.sort_values("Count", ascending=False)
-    print(tech_summary.head(20))
+    # Keep successive, non-overlapping vintages. A flag keeps rejected rows auditable.
+    fleet["eia_generator_id"] = fleet["generator_id"].mask(
+        fleet["generator_id"].str.startswith("reeds-row-")
+    )
+    eligible = fleet.loc[fleet["model_included"]]
+    for _, vintages in eligible.loc[
+        eligible.duplicated(GENERATOR_KEY, keep=False)
+    ].groupby(GENERATOR_KEY):
+        previous_end = -np.inf
+        for idx, unit in vintages.sort_values(
+            "operating_year", kind="stable"
+        ).iterrows():
+            if unit["operating_year"] < previous_end:
+                fleet.loc[idx, ["model_included", "review_reason"]] = [
+                    False,
+                    "overlapping ReEDS vintage",
+                ]
+                continue
+            if previous_end > -np.inf:
+                fleet.at[idx, "generator_id"] = (
+                    f"{unit['generator_id']}-reeds-{int(unit['operating_year'])}"
+                )
+            previous_end = (
+                unit["retirement_year"] if pd.notna(unit["retirement_year"]) else np.inf
+            )
 
-    return len(issues) == 0
+    # EIA does not report these engineering attributes. Use modeled ReEDS peers
+    # so that newly represented units also work in PowerGenome's clustering.
+    donor_data = fleet.loc[
+        fleet["model_included"] & fleet["fleet_source"].ne("EIA-860M addition")
+    ]
+    recipients = fleet["model_included"] & fleet["fleet_source"].eq("EIA-860M addition")
+    for column in ("heat_rate_mmbtu_mwh", "vom_per_mwh", "fom_per_mwyr"):
+        donors = donor_data.loc[donor_data[column].notna()]
+        weighted = (
+            donors[column]
+            .mul(donors["capacity_mw"])
+            .groupby(donors["technology"])
+            .sum()
+        )
+        weights = donors.groupby("technology")["capacity_mw"].sum()
+        fleet.loc[recipients, column] = fleet.loc[recipients, "technology"].map(
+            weighted / weights
+        )
+    fleet["engineering_source"] = "ReEDS"
+    fleet.loc[fleet["fleet_source"].eq("EIA-860M addition"), "engineering_source"] = (
+        pd.NA
+    )
+    has_proxy = recipients & fleet[
+        ["heat_rate_mmbtu_mwh", "fom_per_mwyr", "vom_per_mwh"]
+    ].notna().any(axis=1)
+    fleet.loc[has_proxy, "engineering_source"] = (
+        "ReEDS capacity-weighted technology average"
+    )
+    # A non-fuel unit has a zero fuel heat rate, including in retirement-only
+    # clusters where PowerGenome still needs a numerical clustering input.
+    non_fuel = fleet["technology"].isin(NON_FUEL_TECHNOLOGIES)
+    fleet.loc[non_fuel & fleet["heat_rate_mmbtu_mwh"].isna(), "heat_rate_mmbtu_mwh"] = (
+        0.0
+    )
+    return fleet
+
+
+def apply_storage_energy(fleet, psh):
+    fleet = fleet.copy()
+    fleet["storage_energy_source"] = pd.NA
+    positive_energy = fleet["capacity_mwh"].gt(0)
+    fleet.loc[positive_energy, "storage_energy_source"] = "ReEDS fleet unit MWh"
+    reported = fleet["reported_storage_mwh"].gt(0)
+    fleet.loc[reported, "storage_energy_source"] = "EIA-860M reported unit MWh"
+    duration = psh["max_energy_MWh"].div(
+        psh["operational_capacity_MW"].where(psh["operational_capacity_MW"].gt(0))
+    )
+    county_duration = fleet["county_fips"].map(
+        pd.Series(duration.to_numpy(), index=county_fips(psh["r"]))
+    )
+    pumped = fleet["technology"].str.contains("pumped", case=False, na=False)
+    existing = fleet["status_code"].isin(EXISTING_CODES)
+    mapped = pumped & existing & county_duration.gt(0) & np.isfinite(county_duration)
+    fleet.loc[mapped, "capacity_mwh"] = (
+        fleet.loc[mapped, "capacity_mw"] * county_duration[mapped]
+    )
+    fleet.loc[mapped, "storage_energy_source"] = "ReEDS county pumped-storage duration"
+    # The ReEDS fleet table can impute missing pumped-storage energy using
+    # battery duration. Use explicit EIA unit MWh when the county has no value.
+    fallback = pumped & ~mapped & ~reported
+    fleet.loc[fallback, "capacity_mwh"] = fleet.loc[fallback, "capacity_mw"] * 15.5
+    fleet.loc[fallback, "storage_energy_source"] = "15.5-hour pumped-storage fallback"
+    battery = fleet["technology"].str.contains("batter", case=False, na=False)
+    fallback = battery & ~positive_energy
+    fleet.loc[fallback, "capacity_mwh"] = fleet.loc[fallback, "capacity_mw"] * 4
+    fleet.loc[fallback, "storage_energy_source"] = "4-hour battery fallback"
+    return fleet
 
 
 def create_plant_region_map(reeds_df, county_zone_df):
@@ -486,13 +831,14 @@ def create_plant_region_map(reeds_df, county_zone_df):
     plant_fips = reeds_df[["T_PID", "FIPS"]].copy()
     plant_fips = plant_fips.rename(columns={"T_PID": "plant_id"})
 
-    # Strip 'p' prefix from FIPS in ReEDS data if present
-    plant_fips["FIPS"] = (
-        plant_fips["FIPS"].astype(str).str.replace("^p", "", regex=True).str.zfill(5)
-    )
-
-    # Drop duplicates
-    plant_fips = plant_fips.drop_duplicates(subset=["plant_id"])
+    plant_fips["FIPS"] = county_fips(plant_fips["FIPS"])
+    plant_fips = plant_fips.dropna(subset=["FIPS"]).drop_duplicates()
+    conflicts = plant_fips["plant_id"].duplicated(keep=False)
+    if conflicts.any():
+        print(
+            f"  Excluding {plant_fips.loc[conflicts, 'plant_id'].nunique():,} plants with conflicting FIPS"
+        )
+    plant_fips = plant_fips.loc[~conflicts]
 
     # Merge with county to zone mapping
     plant_region = plant_fips.merge(county_zone_df, on="FIPS", how="left")
@@ -515,67 +861,120 @@ def create_plant_region_map(reeds_df, county_zone_df):
 
 
 def main():
-    """Main execution function."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_source_options(parser)
     args = parser.parse_args()
     sources = SourceLock(args.cache_dir, args.sources_lock)
 
-    print("=" * 60)
-    print("ReEDS to PowerGenome Generator Data Transformation")
-    print("=" * 60)
-
-    # Fetch data
-    reeds_df = fetch_reeds_data(sources)
-    eia_tech_df = fetch_eia_technology_names()
-    county_zone_df = fetch_county_to_zone_mapping(sources)
-
-    # Transform
-    transformed_df = transform_reeds_data(reeds_df, eia_tech_df)
-
-    # Create plant-region mapping
-    plant_region_map = create_plant_region_map(reeds_df, county_zone_df)
-
-    # Quality checks
-    all_checks_passed = perform_data_quality_checks(transformed_df)
-
-    # Export generators
-    output_file = "data/reeds_generators_transformed.csv"
-    with sources.output(output_file, (GENERATOR_SOURCE,)) as output:
-        transformed_df.to_csv(output, index=False)
-    print(f"\n✓ Exported {len(transformed_df):,} rows to {output_file}")
-
-    # Export plant-region mapping
-    region_map_file = "data/plant_region_map.csv"
-    with sources.output(region_map_file, (GENERATOR_SOURCE, COUNTY2ZONE_SOURCE)) as output:
-        plant_region_map.to_csv(output, index=False)
-    print(
-        f"✓ Exported {len(plant_region_map):,} plant-region mappings to {region_map_file}"
+    reeds = fetch_reeds_data(sources)
+    eia_tech = fetch_eia_technology_names(sources)
+    county_zones = fetch_county_to_zone_mapping(sources)
+    counties = pd.read_csv(sources.fetch(COUNTY_NAMES_SOURCE), dtype={"FIPS": str})
+    psh = pd.read_csv(sources.fetch(PSH_SOURCE), dtype={"r": str})
+    eia, history, as_of = read_eia_snapshot(sources)
+    if (
+        sources.used[EIA_YEARLY_SOURCE]["release_version"]
+        != sources.used[EIA_MONTHLY_SOURCE]["release_version"]
+    ):
+        raise ValueError("PUDL generator tables must be pinned to the same release")
+    eia["county_fips"], eia["region"] = map_eia_geography(
+        eia, reeds, counties, county_zones
     )
+    base = transform_reeds_data(reeds, eia_tech)
+    fleet = apply_storage_energy(
+        reconcile_fleet(base, eia, history, as_of, county_zones), psh
+    )
+    fleet = fleet.astype(
+        {
+            "operating_year": "Int64",
+            "retirement_year": "Int64",
+            "sector_id_eia": "Int64",
+        }
+    )
+    model = fleet.loc[fleet["model_included"], MODEL_COLUMNS].copy()
+    proposal_rows = fleet["status_code"].isin(PROPOSAL_CODES) | fleet[
+        "reeds_status_code"
+    ].isin(PROPOSAL_CODES)
+    map_rows = fleet["model_included"] | proposal_rows
 
-    # Verify all plants in generators file are in plant-region mapping
-    print("\nVerifying plant-region mapping coverage...")
-    generator_plants = set(transformed_df["plant_id"].unique())
-    mapped_plants = set(plant_region_map["plant_id"].unique())
-
-    missing_plants = generator_plants - mapped_plants
-    if missing_plants:
-        print(
-            f"  ❌ ERROR: {len(missing_plants):,} plants in generators file are missing from plant-region mapping:"
+    plant_regions = pd.concat(
+        [
+            create_plant_region_map(reeds, county_zones).dropna(subset=["region"]),
+            fleet.loc[map_rows & fleet["region"].notna(), ["plant_id", "region"]],
+        ],
+        ignore_index=True,
+    ).drop_duplicates()
+    if plant_regions["plant_id"].duplicated().any():
+        raise ValueError("A plant was assigned to more than one region")
+    missing_regions = ~model["plant_id"].isin(
+        plant_regions.loc[plant_regions["region"].notna(), "plant_id"]
+    )
+    if model.duplicated(GENERATOR_KEY).any() or missing_regions.any():
+        raise ValueError(
+            "The model generator IDs must be unique and all plants must map to regions"
         )
-        print(
-            f"     Missing plant IDs: {sorted(list(missing_plants))[:10]}{'...' if len(missing_plants) > 10 else ''}"
-        )
-        all_checks_passed = False
-    else:
-        print(
-            f"  ✓ All {len(generator_plants):,} plants in generators file are mapped to regions"
-        )
 
-    if not all_checks_passed:
-        print("\n⚠️  Warning: Some data quality issues were detected. Review above.")
+    needs_review = fleet["review_reason"].notna() & fleet["review_reason"].ne(
+        "outside ReEDS electric-power sectors"
+    )
+    projects = fleet.loc[
+        proposal_rows | needs_review,
+        MODEL_COLUMNS
+        + [
+            "plant_name_eia",
+            "state",
+            "county",
+            "county_fips",
+            "region",
+            "reeds_status_code",
+            "reeds_generator_id",
+            "sector_id_eia",
+            "model_included",
+            "review_reason",
+        ],
+    ].copy()
+    fleet_sources = (
+        GENERATOR_SOURCE,
+        COUNTY2ZONE_SOURCE,
+        COUNTY_NAMES_SOURCE,
+        EIA_MONTHLY_SOURCE,
+        EIA_YEARLY_SOURCE,
+        PSH_SOURCE,
+    )
+    region_sources = (
+        GENERATOR_SOURCE,
+        COUNTY2ZONE_SOURCE,
+        COUNTY_NAMES_SOURCE,
+        EIA_MONTHLY_SOURCE,
+    )
+    for filename, data, pins in [
+        ("reeds_generators_transformed.csv", model, fleet_sources),
+        ("plant_region_map.csv", plant_regions, region_sources),
+        ("generator_project_inventory.csv", projects, fleet_sources),
+    ]:
+        with sources.output(f"data/{filename}", pins) as output:
+            data = data.sort_values(
+                [key for key in GENERATOR_KEY if key in data], kind="stable"
+            )
+            data.to_csv(output, index=False)
+        print(f"Exported {len(data):,} rows to data/{filename}")
 
-    print("\n" + "=" * 60)
+    print("\nModeled capacity by source and status (MW):")
+    print(
+        model.groupby(["fleet_source", "status_code"])["capacity_mw"]
+        .agg(["size", "sum"])
+        .round(1)
+    )
+    print("\nProject review flags:")
+    print(projects["review_reason"].value_counts())
+    print("\nModeled pumped-storage energy by source (MWh):")
+    pumped = model["technology"].str.contains("pumped", case=False, na=False)
+    print(
+        model.loc[pumped]
+        .groupby("storage_energy_source")["capacity_mwh"]
+        .agg(["size", "sum"])
+        .round(1)
+    )
 
 
 if __name__ == "__main__":

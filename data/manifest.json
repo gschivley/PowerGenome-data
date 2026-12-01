@@ -1,5 +1,5 @@
 {
-  "data_version": "2026.11.19",
+  "data_version": "2026.12.01",
   "files": {
     "cpi_data.csv": {
       "history": [],
@@ -139,6 +139,67 @@
       ],
       "version": "2026-11-19"
     },
+    "generator_project_inventory.csv": {
+      "history": [],
+      "input_pins": {
+        "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv": {
+          "checksum": "sha256:cb3b16ab33a5bcac18fbb17e75dc7dd7fbc924fb9d7a30765319b79c770510d3",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "pudl/core_eia860m__changelog_generators.parquet": {
+          "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "report_month": "2026-09",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "pudl/out_eia__yearly_generators.parquet": {
+          "checksum": "sha256:9206c2cfd50f5c9a94e124196b29511fcec2d1b9558d7f6121c5c6e99ac356eb",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__yearly_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "storage/cap_existing_psh.csv": {
+          "checksum": "sha256:3e50829f0d75ff780dde3369c1b99d69f3b1b15e4a8e9e45245ff88da91473de",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/storage/cap_existing_psh.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/county_state.csv": {
+          "checksum": "sha256:c9b5430c927a83cb9ad0c817f205654b23d2689243e072b4b9196b6f075f0d5a",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/county_state.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/county2zone.csv": {
+          "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
+      "last_updated": "2026-12-01",
+      "license": "cc-by-4.0",
+      "md5": "fc5d5eb37cb083f4aefa3a8f996a7924",
+      "scripts": [
+        "scripts/transform_reeds_generators.py"
+      ],
+      "sources": [
+        {
+          "source": "ReEDS and PUDL EIA-860M generator proposals and fleet records requiring review.",
+          "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
+        }
+      ],
+      "version": "2026-12-01"
+    },
     "nerc_reserve_margins.csv": {
       "history": [],
       "last_updated": "2026-08-11",
@@ -187,44 +248,136 @@
       "version": "2026-08-14"
     },
     "plant_region_map.csv": {
-      "history": [],
-      "last_updated": "2026-08-11",
+      "history": [
+        {
+          "last_updated": "2026-08-11",
+          "md5": "0d8a6f43695c230a418827820f071dd8",
+          "version": "2026-08-11"
+        }
+      ],
+      "input_pins": {
+        "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv": {
+          "checksum": "sha256:cb3b16ab33a5bcac18fbb17e75dc7dd7fbc924fb9d7a30765319b79c770510d3",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "pudl/core_eia860m__changelog_generators.parquet": {
+          "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "report_month": "2026-09",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "zones/county_state.csv": {
+          "checksum": "sha256:c9b5430c927a83cb9ad0c817f205654b23d2689243e072b4b9196b6f075f0d5a",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/county_state.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/county2zone.csv": {
+          "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
+      "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "0d8a6f43695c230a418827820f071dd8",
+      "md5": "f6ff0685b5d0406280c3a17901a82b7e",
       "scripts": [
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) as the plant list, joined to ReEDS zones by transform_reeds_generators.py.",
-          "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
+          "source": "ReEDS fleet and z134 county mapping, extended to plants from PUDL EIA-860M.",
+          "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones/z134"
         },
         {
-          "source": "ReEDS county-to-zone mapping (county2zone.csv) used to assign each plant to a model region.",
-          "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/county2zone.csv"
+          "source": "PUDL EIA-860M generator state and county for new plant locations.",
+          "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
         }
       ],
-      "version": "2026-08-11"
+      "version": "2026-12-01"
     },
     "reeds_generators_transformed.csv": {
-      "history": [],
-      "last_updated": "2026-08-11",
+      "history": [
+        {
+          "last_updated": "2026-08-11",
+          "md5": "1dfff9c035410c487687ee9da9c85395",
+          "version": "2026-08-11"
+        }
+      ],
+      "input_pins": {
+        "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv": {
+          "checksum": "sha256:cb3b16ab33a5bcac18fbb17e75dc7dd7fbc924fb9d7a30765319b79c770510d3",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "pudl/core_eia860m__changelog_generators.parquet": {
+          "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "report_month": "2026-09",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "pudl/out_eia__yearly_generators.parquet": {
+          "checksum": "sha256:9206c2cfd50f5c9a94e124196b29511fcec2d1b9558d7f6121c5c6e99ac356eb",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__yearly_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "storage/cap_existing_psh.csv": {
+          "checksum": "sha256:3e50829f0d75ff780dde3369c1b99d69f3b1b15e4a8e9e45245ff88da91473de",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/storage/cap_existing_psh.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/county_state.csv": {
+          "checksum": "sha256:c9b5430c927a83cb9ad0c817f205654b23d2689243e072b4b9196b6f075f0d5a",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/county_state.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/county2zone.csv": {
+          "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
+      "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "1dfff9c035410c487687ee9da9c85395",
+      "md5": "fcb669c2806d407305b953de101c2818",
       "scripts": [
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) cleaned and transformed by transform_reeds_generators.py.",
-          "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
+          "source": "ReEDS EIA\u2013NEMS fleet with engineering characteristics and modeled vintages.",
+          "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/capacity_exogenous"
         },
         {
-          "source": "PUDL/EIA yearly generators parquet, used for retirement info on existing units.",
-          "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__yearly_generators.parquet"
+          "source": "PUDL EIA-860M generator status, dates and capacity, plus yearly technology lookup.",
+          "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
+        },
+        {
+          "source": "ReEDS county pumped-storage power and energy for existing unit durations.",
+          "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/storage/cap_existing_psh.csv"
         }
       ],
-      "version": "2026-08-11"
+      "version": "2026-12-01"
     },
     "reeds_load_transformed.parquet": {
       "history": [
@@ -578,6 +731,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-11-19T13:23:28.769929+00:00",
+  "generated_at_utc": "2026-12-01T20:00:11.169887+00:00",
   "manifest_version": 1
 }
