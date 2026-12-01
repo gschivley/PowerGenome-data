@@ -79,7 +79,7 @@ In the table, `5bdbb89b` refers to ReEDS-Model/ReEDS commit
 | `scripts/build_reeds_transmission.py` | `itl_NARIS.csv`, `hvdc_existing.csv`, `transmission_cost_distance.csv`, `dollaryear.csv`, and both zone sets' `zonehash.csv`, `interfaces_r.csv`, `county2zone.csv`, and `b2b.csv` at `5bdbb89b`. The 2022 Census TIGER county boundary ZIP has a SHA-256 pin. |
 | `scripts/build_operational_constraints_reeds.py` | `pcm_defaults.json` at `5bdbb89b`. |
 | `scripts/match_reeds_regions_to_cities.py` | `US_PCA` shapefile, index, attribute table and projection at `5bdbb89b`. |
-| `scripts/transform_reeds_generators.py` | ReEDS fleet, county mapping inputs and `cap_existing_psh.csv` at `5bdbb89b`. PUDL `v2026.11.0` EIA-860M (September 2026) and yearly generators Parquets with SHA-256 verified against Zenodo record 24119965. |
+| `scripts/transform_reeds_generators.py` | ReEDS fleet, z134 and z90 county mapping inputs, and `cap_existing_psh.csv` at `5bdbb89b`. PUDL `v2026.11.0` EIA-860M (September 2026) and yearly generators Parquets with SHA-256 verified against Zenodo record 24119965. |
 | `scripts/transform_reeds_load.py`, `scripts/merge_transmission_capacity.py` | Legacy `EER_IRAlow_load_hourly.h5` and initial AC/non-AC transmission capacity CSVs from NatLabRockies/ReEDS-2.0 release `v2025.7.0`. Use the z134/z90 builders for the current load and transmission products. |
 
 The current builders use ReEDS-Model/ReEDS and its associated Zenodo records. The legacy load and
@@ -123,13 +123,24 @@ investigating, remove a corrupt cache copy to retry the same pinned download.
 
 ## Selecting a ReEDS zone set
 
-`data/reeds_load_transformed.parquet` and `data/transmission_capacity_reeds.csv`
-contain both zone sets from the same pinned ReEDS sources. Filter **both** tables
-on `zone_set = 'z134'` or `zone_set = 'z90'`; do not mix endpoints or load across
-zone sets. For readers that cannot filter by `zone_set`, export only the matching
-rows. `scripts/cluster_regions.py` selects z134 by default; pass `--zone-set z90` with
-its matching hierarchy to cluster z90 zones. Other PowerGenome datasets are not
-necessarily available in both resolutions.
+`data/plant_region_map.csv`, `data/reeds_load_transformed.parquet`, and
+`data/transmission_capacity_reeds.csv` contain both zone sets from pinned ReEDS sources.
+Use the same `zone_set` for all three tables. The plant map has one assignment per
+`(zone_set, plant_id)`, using that zone set's official region names. For PowerGenome,
+filter the input before it joins the plant map to generators by `plant_id`.
+
+```yaml
+plant_region_table:
+  table_name: plant_region_map.csv
+  filters:
+    - - [zone_set, "=", z90]
+```
+
+For readers without table filters, export the selected zone set first.
+`scripts/cluster_regions.py` selects z134 by default. Pass `--zone-set z90` with its
+matching hierarchy to cluster z90 zones. The existing hydro profile builder selects
+z134 from the plant map. Check the zone coverage of other inputs before configuring
+a z90 case.
 
 `uv run python scripts/build_reeds_load.py` rebuilds the combined Zstandard Parquet from
 scratch. Both zone sets use `EER2025_IRAlow`: published ReEDS state-hourly end-use

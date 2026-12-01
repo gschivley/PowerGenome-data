@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from transform_reeds_generators import (
     EIA_MONTHLY_SOURCE,
     apply_storage_energy,
+    create_plant_region_map,
     map_eia_geography,
     match_formatted_ids,
     read_eia_snapshot,
@@ -206,3 +207,30 @@ def test_eia_geography_uses_independent_city_and_single_zone_state():
 
     assert list(fips.fillna("")) == ["51775", "", "51001", ""]
     assert list(region.fillna("")) == ["p118", "p132", "p119", ""]
+
+
+def test_plant_regions_are_unique_within_each_zone_set():
+    reeds = pd.DataFrame({"T_PID": [1, 1, 2], "FIPS": ["p01001", "p01001", "p12001"]})
+    z134 = pd.DataFrame({"FIPS": ["01001", "12001"], "ba": ["p101", "p107"]})
+    z90 = pd.DataFrame({"FIPS": ["01001", "12001"], "ba": ["AL", "FL_N"]})
+    extra_z134 = pd.DataFrame({"plant_id": [1, 3], "region": ["p101", "p107"]})
+    extra_z90 = pd.DataFrame({"plant_id": [1, 3], "region": ["AL", "FL_N"]})
+
+    result = pd.concat(
+        [
+            create_plant_region_map(reeds, z134, extra_z134, "z134"),
+            create_plant_region_map(reeds, z90, extra_z90, "z90"),
+        ]
+    )
+
+    assert not result.duplicated(["zone_set", "plant_id"]).any()
+    assert result.set_index(["zone_set", "plant_id"])["region"].to_dict() == {
+        ("z134", 1): "p101",
+        ("z134", 2): "p107",
+        ("z134", 3): "p107",
+        ("z90", 1): "AL",
+        ("z90", 2): "FL_N",
+        ("z90", 3): "FL_N",
+    }
+    with pytest.raises(ValueError, match="more than one z90 region"):
+        create_plant_region_map(reeds, z90, extra_z134, "z90")

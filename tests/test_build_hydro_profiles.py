@@ -35,6 +35,22 @@ PUDL_COLUMNS = [
 ]
 
 
+class TestPlantRegionMap(unittest.TestCase):
+    def test_z134_hydro_profile_build_selects_one_zone_set(self):
+        multi_zone_map = pd.DataFrame({
+            "plant_id": [1, 1, 2, 2],
+            "zone_set": ["z134", "z90", "z134", "z90"],
+            "region": ["p3", "WA_W", "p7", "OR_W"],
+        })
+        expected = pd.DataFrame({"plant_id": [1, 2], "region": ["p3", "p7"]})
+        with mock.patch.object(MODULE.pd, "read_csv", return_value=multi_zone_map):
+            result = MODULE.load_plant_region_data()
+        pd.testing.assert_frame_equal(result.reset_index(drop=True), expected)
+
+        with mock.patch.object(MODULE.pd, "read_csv", return_value=expected):
+            pd.testing.assert_frame_equal(MODULE.load_plant_region_data(), expected)
+
+
 class TestHoursInMonth(unittest.TestCase):
     """December (and every month) must get a positive calendar-hour divisor."""
 

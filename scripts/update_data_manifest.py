@@ -168,8 +168,8 @@ SOURCES: dict[str, list[dict[str, str]]] = {
     ],
     "plant_region_map.csv": [
         {
-            "source": "ReEDS fleet and z134 county mapping, extended to plants from PUDL EIA-860M.",
-            "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones/z134",
+            "source": "ReEDS fleet and z134/z90 county mappings, extended to plants from PUDL EIA-860M.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones",
         },
         {
             "source": "PUDL EIA-860M generator state and county for new plant locations.",

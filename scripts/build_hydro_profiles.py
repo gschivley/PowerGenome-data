@@ -62,9 +62,14 @@ def hours_in_month(report_date) -> float:
 
 
 def load_plant_region_data() -> pd.DataFrame:
-    """Load plant-to-region mapping."""
+    """Load plant assignments for the z134 hydro profile build."""
     logger.info("Loading plant-region mappings...")
-    return pd.read_csv("data/plant_region_map.csv")
+    plants = pd.read_csv("data/plant_region_map.csv")
+    if "zone_set" in plants:
+        plants = plants.loc[plants["zone_set"].eq("z134")]
+        if plants.empty:
+            raise ValueError("The plant-region map has no z134 assignments")
+    return plants[["plant_id", "region"]]
 
 
 def load_generator_data() -> pd.DataFrame:
@@ -93,7 +98,7 @@ def merge_plant_region_hydro_data() -> pd.DataFrame:
     generators = load_generator_data()
 
     # Merge on plant_id
-    merged = plant_region.merge(generators, on="plant_id", how="inner")
+    merged = plant_region.merge(generators, on="plant_id", how="inner", validate="one_to_many")
 
     logger.info(f"Merged data has {len(merged)} plant-region-hydro_type combinations")
     return merged[["plant_id", "region", "hydro_type"]].drop_duplicates()

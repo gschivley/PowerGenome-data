@@ -9,7 +9,10 @@ import pandas as pd
 from locked_sources import SourceLock, add_source_options
 
 GENERATOR_SOURCE = "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
-COUNTY2ZONE_SOURCE = "zones/z134/county2zone.csv"
+FLEET_ZONE_SET = "z134"
+COUNTY2ZONE_SOURCES = {
+    zone_set: f"zones/{zone_set}/county2zone.csv" for zone_set in ("z134", "z90")
+}
 COUNTY_NAMES_SOURCE = "zones/county_state.csv"
 PSH_SOURCE = "storage/cap_existing_psh.csv"
 EIA_YEARLY_SOURCE = "pudl/out_eia__yearly_generators.parquet"
@@ -157,10 +160,10 @@ def fetch_eia_technology_names(sources):
     return df[["plant_id_eia", "generator_id", "technology_description"]]
 
 
-def fetch_county_to_zone_mapping(sources):
+def fetch_county_to_zone_mapping(sources, zone_set):
     """Fetch county to BA zone mapping from ReEDS."""
-    print("Fetching county to zone mapping...")
-    df = pd.read_csv(sources.fetch(COUNTY2ZONE_SOURCE))
+    print(f"Fetching {zone_set} county to zone mapping...")
+    df = pd.read_csv(sources.fetch(COUNTY2ZONE_SOURCES[zone_set]))
     print(f"  Loaded {len(df):,} county mappings")
 
     # New ReEDS county2zone.csv uses column name "r" for the BA
@@ -494,7 +497,7 @@ def county_keys(frame, county_column):
 
 
 def map_eia_geography(eia, reeds, counties, county_zones):
-    """Resolve a county FIPS and, where possible, a z134 region."""
+    """Resolve a county FIPS and, where possible, a region in the given zone set."""
     known_plants = reeds[["T_PID", "FIPS"]].drop_duplicates()
     known_plants = known_plants.loc[~known_plants["T_PID"].duplicated(keep=False)]
     known_fips = known_plants.set_index("T_PID")["FIPS"]
@@ -814,24 +817,10 @@ def apply_storage_energy(fleet, psh):
     return fleet
 
 
-def create_plant_region_map(reeds_df, county_zone_df):
-    """
-    Create plant to region mapping.
-
-    Args:
-        reeds_df: ReEDS generator dataframe with FIPS and T_PID columns
-        county_zone_df: County to zone mapping with FIPS and ba columns
-
-    Returns:
-        DataFrame with plant_id and region columns
-    """
-    print("\nCreating plant-region mapping...")
-
-    # Extract unique plant-FIPS mappings from ReEDS data
-    plant_fips = reeds_df[["T_PID", "FIPS"]].copy()
-    plant_fips = plant_fips.rename(columns={"T_PID": "plant_id"})
-
-    plant_fips["FIPS"] = county_fips(plant_fips["FIPS"])
+def create_plant_region_map(reeds, county_zones, additional_regions, zone_set):
+    """Combine ReEDS plant counties and resolved EIA assignments for one zone set."""
+    plant_fips = reeds[["T_PID", "FIPS"]].rename(columns={"T_PID": "plant_id"})
+    plant_fips = plant_fips.assign(FIPS=county_fips(plant_fips["FIPS"]))
     plant_fips = plant_fips.dropna(subset=["FIPS"]).drop_duplicates()
     conflicts = plant_fips["plant_id"].duplicated(keep=False)
     if conflicts.any():
@@ -840,24 +829,18 @@ def create_plant_region_map(reeds_df, county_zone_df):
         )
     plant_fips = plant_fips.loc[~conflicts]
 
-    # Merge with county to zone mapping
-    plant_region = plant_fips.merge(county_zone_df, on="FIPS", how="left")
-
-    # Rename ba to region
-    plant_region = plant_region.rename(columns={"ba": "region"})
-
-    # Select final columns
-    plant_region = plant_region[["plant_id", "region"]]
-
-    # Check for unmapped plants
-    unmapped = plant_region["region"].isna().sum()
-    if unmapped > 0:
-        print(f"  ⚠️  Warning: {unmapped:,} plants could not be mapped to a region")
-
-    print(f"  Created mapping for {len(plant_region):,} plants")
-    print(f"  Unique regions: {plant_region['region'].nunique()}")
-
-    return plant_region
+    regions = plant_fips.merge(
+        county_zones, on="FIPS", how="inner", validate="many_to_one"
+    )
+    regions = regions[["plant_id", "ba"]].rename(columns={"ba": "region"})
+    regions = pd.concat([regions, additional_regions], ignore_index=True)
+    regions = regions.dropna(subset=["region"]).drop_duplicates()
+    if regions["plant_id"].duplicated().any():
+        raise ValueError(f"A plant was assigned to more than one {zone_set} region")
+    print(
+        f"{zone_set}: mapped {len(regions):,} plants to {regions['region'].nunique():,} regions"
+    )
+    return regions.assign(zone_set=zone_set)
 
 
 def main():
@@ -868,7 +851,11 @@ def main():
 
     reeds = fetch_reeds_data(sources)
     eia_tech = fetch_eia_technology_names(sources)
-    county_zones = fetch_county_to_zone_mapping(sources)
+    zones_by_set = {
+        zone_set: fetch_county_to_zone_mapping(sources, zone_set)
+        for zone_set in COUNTY2ZONE_SOURCES
+    }
+    county_zones = zones_by_set[FLEET_ZONE_SET]
     counties = pd.read_csv(sources.fetch(COUNTY_NAMES_SOURCE), dtype={"FIPS": str})
     psh = pd.read_csv(sources.fetch(PSH_SOURCE), dtype={"r": str})
     eia, history, as_of = read_eia_snapshot(sources)
@@ -897,22 +884,26 @@ def main():
     ].isin(PROPOSAL_CODES)
     map_rows = fleet["model_included"] | proposal_rows
 
-    plant_regions = pd.concat(
-        [
-            create_plant_region_map(reeds, county_zones).dropna(subset=["region"]),
-            fleet.loc[map_rows & fleet["region"].notna(), ["plant_id", "region"]],
-        ],
-        ignore_index=True,
-    ).drop_duplicates()
-    if plant_regions["plant_id"].duplicated().any():
-        raise ValueError("A plant was assigned to more than one region")
-    missing_regions = ~model["plant_id"].isin(
-        plant_regions.loc[plant_regions["region"].notna(), "plant_id"]
-    )
-    if model.duplicated(GENERATOR_KEY).any() or missing_regions.any():
-        raise ValueError(
-            "The model generator IDs must be unique and all plants must map to regions"
+    fleet_regions = fleet.loc[map_rows, ["plant_id", "region"]]
+    mapped_eia = eia.loc[eia["plant_id"].isin(fleet_regions["plant_id"])]
+    maps = []
+    for zone_set, crosswalk in zones_by_set.items():
+        additional_regions = fleet_regions
+        if zone_set != FLEET_ZONE_SET:
+            _, region = map_eia_geography(mapped_eia, reeds, counties, crosswalk)
+            additional_regions = mapped_eia[["plant_id"]].assign(region=region)
+        plant_map = create_plant_region_map(
+            reeds, crosswalk, additional_regions, zone_set
         )
+        missing_regions = ~model["plant_id"].isin(plant_map["plant_id"])
+        if missing_regions.any():
+            raise ValueError(
+                f"{model.loc[missing_regions, 'plant_id'].nunique()} modeled plants lack a {zone_set} assignment"
+            )
+        maps.append(plant_map)
+    plant_regions = pd.concat(maps, ignore_index=True)
+    if model.duplicated(GENERATOR_KEY).any():
+        raise ValueError("The model generator IDs must be unique")
 
     needs_review = fleet["review_reason"].notna() & fleet["review_reason"].ne(
         "outside ReEDS electric-power sectors"
@@ -935,7 +926,7 @@ def main():
     ].copy()
     fleet_sources = (
         GENERATOR_SOURCE,
-        COUNTY2ZONE_SOURCE,
+        COUNTY2ZONE_SOURCES[FLEET_ZONE_SET],
         COUNTY_NAMES_SOURCE,
         EIA_MONTHLY_SOURCE,
         EIA_YEARLY_SOURCE,
@@ -943,7 +934,7 @@ def main():
     )
     region_sources = (
         GENERATOR_SOURCE,
-        COUNTY2ZONE_SOURCE,
+        *COUNTY2ZONE_SOURCES.values(),
         COUNTY_NAMES_SOURCE,
         EIA_MONTHLY_SOURCE,
     )
@@ -954,7 +945,8 @@ def main():
     ]:
         with sources.output(f"data/{filename}", pins) as output:
             data = data.sort_values(
-                [key for key in GENERATOR_KEY if key in data], kind="stable"
+                [key for key in ["zone_set", *GENERATOR_KEY] if key in data],
+                kind="stable",
             )
             data.to_csv(output, index=False)
         print(f"Exported {len(data):,} rows to data/{filename}")
