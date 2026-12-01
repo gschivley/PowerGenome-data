@@ -424,6 +424,37 @@ SCRIPTS: dict[str, list[str]] = {
 }
 
 
+for hydro_type, descriptor in {
+    "conventional": "regional_hydro_True.json",
+    "run_of_river": "regional_small_hydro_True.json",
+}.items():
+    SOURCES[descriptor] = [
+        {
+            "source": f"PowerGenome group definition linking the {hydro_type} hydro metadata "
+            "and hourly profiles for the selected ReEDS zone set."
+        }
+    ]
+    SCRIPTS[descriptor] = ["scripts/build_hydro_profiles.py"]
+    SOURCES[f"hydro_{hydro_type}_2007_2013.parquet"] = [
+        {
+            "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013, "
+            "from pinned PUDL EIA monthly generation and capacity allocated to the selected ReEDS zone set."
+        }
+    ]
+    for geography in ("reeds_ba", "z90"):
+        metadata_name = f"existing_hydro_{hydro_type}_{geography}_metadata.csv"
+        SOURCES[metadata_name] = [
+            {
+                "source": f"Modeled {hydro_type.replace('_', '-')} hydro capacity from "
+                "reeds_generators_transformed.csv, assigned using plant_region_map.csv."
+            }
+        ]
+        SCRIPTS[metadata_name] = [
+            "scripts/build_hydro_profiles.py",
+            "scripts/transform_reeds_generators.py",
+        ]
+
+
 def md5_of(path: Path) -> str:
     """Return the lowercase hex MD5 of a file's contents."""
     h = hashlib.md5()

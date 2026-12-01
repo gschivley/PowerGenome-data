@@ -58,6 +58,13 @@
       "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
       "zenodo_doi": "10.5281/zenodo.24119965"
     },
+    "pudl/out_eia__monthly_generators.parquet": {
+      "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
+      "kind": "https",
+      "release_version": "v2026.11.0",
+      "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
+      "zenodo_doi": "10.5281/zenodo.24119965"
+    },
     "pudl/out_eia__yearly_generators.parquet": {
       "checksum": "sha256:9206c2cfd50f5c9a94e124196b29511fcec2d1b9558d7f6121c5c6e99ac356eb",
       "kind": "https",
@@ -178,6 +185,13 @@
       "path": "inputs/zones/z134/county2zone.csv",
       "repository": "ReEDS-Model/ReEDS"
     },
+    "zones/z134/hierarchy.csv": {
+      "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
+      "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+      "kind": "github",
+      "path": "inputs/zones/z134/hierarchy.csv",
+      "repository": "ReEDS-Model/ReEDS"
+    },
     "zones/z134/interfaces_r.csv": {
       "checksum": "sha256:1c9afd708ccbf32b2c5e5867ce66fce78e57559836676fd4ed255cc15c3adbd1",
       "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
@@ -204,6 +218,13 @@
       "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
       "kind": "github",
       "path": "inputs/zones/z90/county2zone.csv",
+      "repository": "ReEDS-Model/ReEDS"
+    },
+    "zones/z90/hierarchy.csv": {
+      "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
+      "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+      "kind": "github",
+      "path": "inputs/zones/z90/hierarchy.csv",
       "repository": "ReEDS-Model/ReEDS"
     },
     "zones/z90/interfaces_r.csv": {

@@ -10,13 +10,30 @@ Generation profiles for existing wind and solar resources were generated with NR
 - **Existing onshore wind** — Vestas V82-1.65 MW turbine (rotor diameter 82 m, hub height 80 m), representative of the older existing onshore fleet, modeled as a 32-turbine, 52.8 MW farm.
 - **Existing offshore wind** — NREL Reference 12 MW turbine (rotor diameter 214 m, hub height 137 m) modeled as a 32-turbine, 384 MW farm.
 
-**Hydro (conventional and run-of-river)** was not simulated with reV: hourly profiles are based on monthly generation within each balancing area, with resources categorized by ReEDS hydro technology (see `scripts/transform_reeds_generators.py`), interpolated to hourly and smoothed with a 1-week window.
+### Hydro by ReEDS zone set
 
-Monthly capacity factors are derived from PUDL `out_eia__monthly_generators.parquet`. Only generators with `prime_mover_code = 'HY'` are used (pumped-storage `'PS'` and co-located thermal generators are excluded, since they report negative or non-hydro net generation that would corrupt the hydro profile). The hours-in-month divisor is computed as the true calendar-month length, so December (and every month) gets a valid non-zero capacity factor.
+Run `uv run python scripts/build_hydro_profiles.py --all-zone-sets` to rebuild
+hydro for every zone set in `data/plant_region_map.csv`. Use `--zone-set z90` or
+`--zone-set z134` to select one. The default is z134. Use `--metadata-only` to
+rebuild the CSVs and resource group descriptors from local fleet data.
 
-Because the profiles are built from the PUDL `nightly` parquet, the exact numbers depend on the snapshot fetched at build time; the 2026.09.24 profiles were built from the nightly available on 2026-09-24.
+The builder writes z134 hydro to `existing_resource_groups/` and z90 hydro to
+`existing_resource_groups_z90/`. Use the matching hydro directory in PowerGenome’s `RESOURCE_GROUPS` and
+`RESOURCE_GROUP_PROFILES` settings. Each directory has separate conventional and
+run-of-river metadata, descriptors and profile Parquets. The metadata totals
+come from the modeled generator fleet, assigned using the selected zone map.
 
-All resulting hourly profiles are aggregated to ReEDS balancing areas. Existing resource capacity by ReEDS BA is carried in the `existing_<tech>_reeds_ba_metadata.csv` files.
+Monthly capacity factors use the pinned PUDL v2026.11.0 EIA generator data.
+Only conventional hydro prime movers with reported generation contribute.
+At mixed-type plants, the builder matches monthly rows by generator ID to
+assign generation to the correct hydro type. It fills missing historical
+months using the same region's monthly averages, 2014–2025 data, or same-type
+donors in the state or nationally. It then repeats monthly values hourly,
+applies a one-week smoothing window, and checks that each metadata site
+has 8,760 hours for each of weather years 2007–2013.
+
+Generated profile Parquets are local build outputs. The z90 directory is a
+hydro-only resource group and is outside the existing z134 Zenodo collection.
 
 ## Files
 
@@ -26,7 +43,7 @@ All resulting hourly profiles are aggregated to ReEDS balancing areas. Existing 
 
 **Hydro profiles** — `hydro_conventional_2007_2013.parquet` and `hydro_run_of_river_2007_2013.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013.
 
-**Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) share `existing_hydro_reeds_ba_metadata.csv` and point at the matching hydro profile parquet.
+**Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) each point at their matching metadata CSV and profile Parquet.
 
 ## Notes
 
