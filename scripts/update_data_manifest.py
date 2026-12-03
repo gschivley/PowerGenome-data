@@ -441,12 +441,12 @@ SCRIPTS: dict[str, list[str]] = {
     "transmission_capacity_reeds.csv": ["scripts/build_reeds_transmission.py"],
     "transmission_expansion_cost_reeds.csv": ["scripts/build_reeds_transmission.py"],
     # Existing resource groups (existing_resource_groups/) ---------------------------
-    "hydro_conventional_2007_2013.parquet": [
+    "hydro_conventional.parquet": [
         "scripts/build_hydro_profiles.py",
         "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py",
     ],
-    "hydro_run_of_river_2007_2013.parquet": [
+    "hydro_run_of_river.parquet": [
         "scripts/build_hydro_profiles.py",
         "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py",
@@ -465,9 +465,10 @@ for hydro_type, descriptor in {
         }
     ]
     SCRIPTS[descriptor] = ["scripts/build_hydro_profiles.py"]
-    SOURCES[f"hydro_{hydro_type}_2007_2013.parquet"] = [
+    SOURCES[f"hydro_{hydro_type}.parquet"] = [
         {
-            "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013, "
+            "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013 "
+            "and 2015–2023, "
             "from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county "
             "footprint (hash from reeds_zone_geography.csv) across every zone set."
         }

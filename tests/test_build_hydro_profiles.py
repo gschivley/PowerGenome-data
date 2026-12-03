@@ -59,9 +59,21 @@ def test_hydro_uses_only_z134_plant_regions(tmp_path, monkeypatch):
     ]
 
 
+def weather_months(*periods) -> pd.DatetimeIndex:
+    """Month starts covering ``periods`` (default: every weather-year period)."""
+    periods = periods or MODULE.WEATHER_PERIODS
+    return pd.DatetimeIndex(
+        [
+            month
+            for first, last in periods
+            for month in pd.date_range(f"{first}-01-01", f"{last}-12-01", freq="MS")
+        ]
+    )
+
+
 def monthly_pudl(plants: dict[int, tuple[float, float]]) -> pd.DataFrame:
-    """Every 2007-13 month for each plant_id -> (capacity_mw, capacity_factor)."""
-    months = pd.date_range("2007-01-01", "2013-12-01", freq="MS")
+    """Every weather-year month for each plant_id -> (capacity_mw, capacity_factor)."""
+    months = weather_months()
     rows = []
     for plant_id, (capacity, cf) in plants.items():
         for month in months:
@@ -436,11 +448,26 @@ class TestInterpolateMonthlyToHourly(unittest.TestCase):
             )
         self.assertTrue(any("2007-03" in msg for msg in ctx.output))
 
+    def test_periods_are_smoothed_separately(self):
+        rows = [(m, 0.1) for m in weather_months((2013, 2013))]
+        rows += [(m, 0.9) for m in weather_months((2015, 2015))]
+        with self.assertNoLogs(MODULE.logger, level="WARNING"):
+            hourly = MODULE.interpolate_monthly_to_hourly(
+                self._monthly(rows), "p3", "conventional"
+            )
+        years, _ = MODULE.extract_weather_years_and_time_indices(hourly)
+        self.assertEqual(years.value_counts().sort_index().to_dict(), {2013: 8760, 2015: 8760})
+        # Without the split, the weekly window would blend Dec 2013 with Jan 2015.
+        self.assertTrue(hourly.loc[years == 2013, "capacity_factor"].sub(0.1).abs().lt(1e-12).all())
+        self.assertTrue(hourly.loc[years == 2015, "capacity_factor"].sub(0.9).abs().lt(1e-12).all())
+
 
 class TestCompleteWeatherYearMonths(unittest.TestCase):
-    """Every site gets all 84 weather-year months, even without 2007-13 data."""
+    """Every site gets every weather-year month, even without data in a period."""
 
-    WEATHER = pd.date_range("2007-01-01", "2013-12-01", freq="MS")
+    FIRST = weather_months((2007, 2013))
+    WEATHER = weather_months()
+    MONTHS = 12 * len(MODULE.WEATHER_YEARS)
     LATER = pd.date_range("2014-01-01", "2025-12-01", freq="MS")
 
     @staticmethod
@@ -463,15 +490,18 @@ class TestCompleteWeatherYearMonths(unittest.TestCase):
         cf = self._cf("p1", self.WEATHER, values)
         cf = cf.loc[cf["report_date"] != "2010-03-01"]
         out, methods = MODULE.complete_weather_year_months(cf, self._sites("p1"))
-        self.assertEqual(len(out), 84)
-        self.assertEqual(methods["method"].tolist(), ["reported"])
-        march = cf.loc[cf["report_date"].dt.month == 3, "capacity_factor"].mean()
+        self.assertEqual(len(out), self.MONTHS)
+        self.assertEqual(methods["method"].tolist(), ["reported", "reported"])
+        self.assertEqual(methods["weather_years"].tolist(), ["2007-2013", "2015-2023"])
+        # Gaps are filled from the same period's calendar-month mean.
+        first = cf.loc[cf["report_date"].dt.year.le(2013)]
+        march = first.loc[first["report_date"].dt.month == 3, "capacity_factor"].mean()
         filled = out.loc[out["report_date"] == "2010-03-01", "capacity_factor"].iloc[0]
         self.assertAlmostEqual(filled, march)
 
     def test_late_reporting_site_uses_later_years(self):
         # Like p108: one zero month per weather year, real data from 2016 on.
-        jan = self.WEATHER[self.WEATHER.month == 1][3:]
+        jan = self.FIRST[self.FIRST.month == 1][3:]
         later = self.LATER[self.LATER.year >= 2016]
         cf = pd.concat(
             [
@@ -480,8 +510,9 @@ class TestCompleteWeatherYearMonths(unittest.TestCase):
             ]
         )
         out, methods = MODULE.complete_weather_year_months(cf, self._sites("p108"))
-        self.assertEqual(methods["method"].tolist(), ["later_years"])
-        self.assertEqual(len(out), 84)
+        # 2007-13 borrows the later-year shape; 2016-23 is reported directly.
+        self.assertEqual(methods["method"].tolist(), ["later_years", "reported"])
+        self.assertEqual(len(out), self.MONTHS)
         july = out.loc[out["report_date"].dt.month == 7, "capacity_factor"]
         self.assertTrue((july - 0.44).abs().lt(1e-9).all())
 
@@ -495,7 +526,7 @@ class TestCompleteWeatherYearMonths(unittest.TestCase):
         )
         state = {"p1": "WA", "p2": "WA", "p3": "WA", "p9": "TX"}
         out, methods = MODULE.complete_weather_year_months(cf, self._sites("p3"), state)
-        self.assertEqual(methods["method"].tolist(), ["donor_state"])
+        self.assertEqual(methods["method"].tolist(), ["donor_state"] * 2)
         self.assertTrue((out["capacity_factor"] - 0.425).abs().lt(1e-9).all())
 
     def test_site_without_data_or_state_donor_uses_national(self):
@@ -503,8 +534,22 @@ class TestCompleteWeatherYearMonths(unittest.TestCase):
         out, methods = MODULE.complete_weather_year_months(
             cf, self._sites("p3"), {"p3": "WA", "p9": "TX"}
         )
-        self.assertEqual(methods["method"].tolist(), ["donor_national"])
+        self.assertEqual(methods["method"].tolist(), ["donor_national"] * 2)
         self.assertTrue((out["capacity_factor"] - 0.9).abs().lt(1e-9).all())
+
+
+    def test_adding_later_period_leaves_first_period_unchanged(self):
+        values = [0.2 + 0.01 * d.month + 0.001 * (d.year - 2007) for d in self.WEATHER]
+        cf = self._cf("p1", self.WEATHER, values)
+        cf = cf.loc[cf["report_date"] != "2010-03-01"]
+        full, _ = MODULE.complete_weather_year_months(cf, self._sites("p1"))
+        with mock.patch.object(MODULE, "WEATHER_PERIODS", ((2007, 2013),)):
+            first_only, _ = MODULE.complete_weather_year_months(cf, self._sites("p1"))
+        pd.testing.assert_frame_equal(
+            full.loc[full["report_date"].dt.year.le(2013)].reset_index(drop=True),
+            first_only,
+        )
+        self.assertFalse(full["report_date"].dt.year.eq(2014).any())
 
 
 class TestCheckProfileCoverage(unittest.TestCase):
@@ -523,20 +568,26 @@ class TestCheckProfileCoverage(unittest.TestCase):
         )
 
     def test_complete_profile_passes(self):
-        MODULE.check_profile_coverage(self._profile("p1", range(2007, 2014)), ["p1"])
+        MODULE.check_profile_coverage(self._profile("p1", MODULE.WEATHER_YEARS), ["p1"])
+
+    def test_later_period_is_required_and_2014_is_not(self):
+        self.assertNotIn(2014, MODULE.WEATHER_YEARS)
+        self.assertEqual(MODULE.WEATHER_YEARS[-9:], list(range(2015, 2024)))
+        with self.assertRaisesRegex(ValueError, "p1/2015"):
+            MODULE.check_profile_coverage(self._profile("p1", range(2007, 2014)), ["p1"])
 
     def test_missing_years_short_years_zero_and_missing_sites_fail(self):
         cases = {
             "missing years": (self._profile("p32", [2012, 2013]), "p32/2007"),
             "short years": (
-                self._profile("p108", range(2007, 2014), hours=744),
+                self._profile("p108", MODULE.WEATHER_YEARS, hours=744),
                 "p108/2007: 744",
             ),
             "all zero": (
-                self._profile("p1", range(2007, 2014), value=0.0),
+                self._profile("p1", MODULE.WEATHER_YEARS, value=0.0),
                 "all-zero",
             ),
-            "missing site": (self._profile("p1", range(2007, 2014)), "p2: no profile"),
+            "missing site": (self._profile("p1", MODULE.WEATHER_YEARS), "p2: no profile"),
         }
         for name, (profile, message) in cases.items():
             with self.subTest(name), self.assertRaisesRegex(ValueError, message):

@@ -1,23 +1,28 @@
 """
-Generate hourly hydroelectric generation profiles by region from 2007-13.
+Generate hourly hydroelectric generation profiles by region for 2007-13 and 2015-23.
 
 This script:
 1. Merges plant-region mappings with generator data to identify hydro plants
 2. Queries PUDL monthly EIA data from S3 to calculate monthly capacity factors
-3. Fills every month of 2007-13 for each region/type (see below)
+3. Fills every weather-year month for each region/type (see below)
 4. Interpolates to hourly values and applies 1-week moving average smoothing
 5. Checks that every site has a full 8760-hour series for every year and a nonzero multiyear profile
 6. Outputs tidy parquet files with site_id, weather_year, time_index, value
 7. Writes one resource-group metadata CSV per hydro type (zone_set, region, capacity_mw, id)
 
-Months come from, in order of preference:
+Weather years come in two periods, 2007-13 and 2015-23 (``WEATHER_PERIODS``).
+2014 is left out, matching the gap in the ReEDS weather-year profiles. Each period
+is filled and smoothed on its own, so adding 2015-23 leaves 2007-13 unchanged and
+the weekly smoothing never runs across the missing year.
 
-* ``reported``: the region's own 2007-13 data. Generators with no reported
+Within each period, months come from, in order of preference:
+
+* ``reported``: the region's own data for that period. Generators with no reported
   generation in a month are left out of that month's capacity factor rather than
   counted as zero output. If at least ``MIN_WEATHER_MONTH_SHARE`` of the months
   are reported, gaps are filled with the region's mean for that calendar month.
-* ``later_years``: the region has too little 2007-13 data (e.g. its plants came
-  online or began reporting later). Each calendar month uses the mean capacity
+* ``later_years``: the region has too little data in the period (e.g. its plants
+  came online or began reporting later). Each calendar month uses the mean capacity
   factor of the same plants in FALLBACK_START_YEAR-FALLBACK_END_YEAR, repeated in
   every weather year.
 * ``donor_state`` / ``donor_national``: no usable data at all. The capacity-weighted
@@ -60,16 +65,19 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 PUDL_MONTHLY_SOURCE = "pudl/out_eia__monthly_generators.parquet"
-START_YEAR = 2007
-END_YEAR = 2013
+# Weather-year periods, each built separately. 2014 is missing from the ReEDS
+# weather-year profiles, so the hydro profiles skip it too.
+WEATHER_PERIODS = ((2007, 2013), (2015, 2023))
+WEATHER_YEARS = [year for first, last in WEATHER_PERIODS for year in range(first, last + 1)]
+START_YEAR = WEATHER_PERIODS[0][0]
 HOURS_PER_WEEK = 168
 HOURS_PER_YEAR = 8760
 
-# Years used to build a monthly shape for regions without usable 2007-13 data.
+# Years used to build a monthly shape for regions without usable data in a period.
 # Keep the fallback years fixed across PUDL releases.
 FALLBACK_START_YEAR = 2014
 FALLBACK_END_YEAR = 2025
-# Share of the 2007-13 months a region must report to use its own data.
+# Share of a period's months a region must report to use its own data.
 MIN_WEATHER_MONTH_SHARE = 0.75
 
 PLANT_REGION_MAP = Path("data/plant_region_map.csv")
@@ -88,7 +96,7 @@ HYDRO_TYPES = {
 
 METADATA_FILENAME = "existing_hydro_{hydro_type}_reeds_ba_metadata.csv"
 METADATA_COLUMNS = ["zone_set", "region", "capacity_mw", "id"]
-PROFILE_FILENAME = "hydro_{hydro_type}_2007_2013.parquet"
+PROFILE_FILENAME = "hydro_{hydro_type}.parquet"
 DESCRIPTOR_FILENAMES = {
     "conventional": "regional_hydro_True.json",
     "run_of_river": "regional_small_hydro_True.json",
@@ -488,7 +496,9 @@ def complete_weather_year_months(
     sites: pd.DataFrame,
     region_state: dict[str, str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return a capacity factor for every 2007-13 month of every site.
+    """Return a capacity factor for every weather-year month of every site.
+
+    Each period in ``WEATHER_PERIODS`` is completed independently.
 
     Args:
         monthly_cf: Output of :func:`query_pudl_monthly_capacity_factors`.
@@ -497,15 +507,33 @@ def complete_weather_year_months(
 
     Returns:
         ``(completed, methods)``. ``completed`` has columns region, hydro_type,
-        report_date, capacity_factor with 12 * (END_YEAR - START_YEAR + 1) rows per
-        site. ``methods`` has one row per site with the ``method`` used (see the
-        module docstring) and ``reported_months``.
+        report_date, capacity_factor with 12 * len(WEATHER_YEARS) rows per site.
+        ``methods`` has one row per site and period with the ``method`` used (see
+        the module docstring), ``reported_months`` and ``weather_years``.
     """
+    completed, methods = [], []
+    for first, last in WEATHER_PERIODS:
+        period_cf, period_methods = _complete_period(
+            monthly_cf, sites, region_state, first, last
+        )
+        completed.append(period_cf)
+        methods.append(period_methods.assign(weather_years=f"{first}-{last}"))
+    return pd.concat(completed, ignore_index=True), pd.concat(methods, ignore_index=True)
+
+
+def _complete_period(
+    monthly_cf: pd.DataFrame,
+    sites: pd.DataFrame,
+    region_state: dict[str, str] | None,
+    first_year: int,
+    last_year: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Complete one weather-year period; see :func:`complete_weather_year_months`."""
     region_state = region_state or {}
     weather_months = pd.date_range(
-        f"{START_YEAR}-01-01", f"{END_YEAR}-12-01", freq="MS"
+        f"{first_year}-01-01", f"{last_year}-12-01", freq="MS"
     )
-    in_window = monthly_cf["report_date"].dt.year.between(START_YEAR, END_YEAR)
+    in_window = monthly_cf["report_date"].dt.year.between(first_year, last_year)
     window = monthly_cf.loc[in_window]
     later = monthly_cf.loc[
         monthly_cf["report_date"].dt.year.between(
@@ -616,7 +644,7 @@ def check_profile_coverage(profiles: pd.DataFrame, site_ids) -> None:
     Mirrors PowerGenome's resource-group coverage check, so gaps fail the build
     instead of a model run.
     """
-    years = range(START_YEAR, END_YEAR + 1)
+    years = WEATHER_YEARS
     expected_index = set(range(1, HOURS_PER_YEAR + 1))
     problems = []
     for site in site_ids:
@@ -657,7 +685,28 @@ def interpolate_monthly_to_hourly(
     if len(region_data) == 0:
         return None
 
-    # Create date range covering all months
+    # Smooth each weather-year period separately so the moving average never
+    # bridges the gap between periods.
+    period = region_data["report_date"].dt.year.map(weather_period)
+    return pd.concat(
+        [
+            _hourly_for_months(part, region, hydro_type)
+            for _, part in region_data.groupby(period, sort=True)
+        ],
+        ignore_index=True,
+    )
+
+
+def weather_period(year: int) -> int:
+    """Index of the ``WEATHER_PERIODS`` entry containing ``year`` (-1 if none)."""
+    for index, (first, last) in enumerate(WEATHER_PERIODS):
+        if first <= year <= last:
+            return index
+    return -1
+
+
+def _hourly_for_months(region_data: pd.DataFrame, region: str, hydro_type: str) -> pd.DataFrame:
+    """Hourly, smoothed capacity factors for one contiguous run of months."""
     date_range = pd.date_range(
         start=region_data["report_date"].min(),
         end=region_data["report_date"].max(),
@@ -724,7 +773,7 @@ def zone_set_hourly_profiles(zone_set, parquet_path, sources) -> dict[str, pd.Da
         raise ValueError(f"No PUDL hydro data matched the {zone_set} plant map")
 
     # Every site in the metadata needs a profile, whether or not it has
-    # usable PUDL data for 2007-13.
+    # usable PUDL data for the weather years.
     metadata = build_hydro_metadata(
         pd.read_csv(GENERATORS_PATH), load_plant_region_data(zone_set)
     )
@@ -738,7 +787,7 @@ def zone_set_hourly_profiles(zone_set, parquet_path, sources) -> dict[str, pd.Da
     filled = methods.loc[methods["method"] != "reported"]
     if not filled.empty:
         logger.info(
-            f"{zone_set} sites without usable 2007-13 data:\n"
+            f"{zone_set} sites without usable data in a weather-year period:\n"
             + filled.to_string(index=False)
         )
 
