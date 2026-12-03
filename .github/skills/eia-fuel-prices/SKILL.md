@@ -9,8 +9,10 @@ argument-hint: "AEO year(s) to fetch, e.g. 2026 or 2025 2026"
 ## What This Skill Does
 
 Downloads EIA AEO bulk ZIP files, extracts "Energy Prices : Electric Power" series for each
-census division / scenario / fuel, maps census divisions to ReEDS Balancing Areas, and appends
-the results to `data/fuel_prices.parquet`, deduplicating on `(year, data_year, scenario, fuel, region)`.
+census division / scenario / fuel, maps census divisions to the regions of every ReEDS zone set
+(z134 and z90) using `data/reeds_zone_geography.csv`, and appends the results to
+`data/fuel_prices.parquet`, deduplicating on `(year, data_year, scenario, fuel, region, zone_set)`.
+Filter on `zone_set` before use. Rows written before the `zone_set` column existed are read as z134.
 
 ## Procedure
 
@@ -31,7 +33,7 @@ Full options:
 ```
 --years         AEO year(s), e.g. --years 2026 or --years 2025 2026   [required]
 --output        Path to output parquet file     [default: data/fuel_prices.parquet]
---hierarchy     ReEDS hierarchy CSV              [default: cache_data/hierarchy.csv]
+--geography     ReEDS zone catalog (zone_set, region, cendiv)  [default: data/reeds_zone_geography.csv]
 --cache-dir     Directory for cached ZIP files   [default: cache_data/eia_bulk]
 ```
 
@@ -44,11 +46,12 @@ Downloaded ZIPs are cached in `cache_data/eia_bulk/` so re-runs are fast.
 uv run python -c "
 import pandas as pd
 df = pd.read_parquet('data/fuel_prices.parquet')
-print(df.groupby(['data_year','scenario','fuel'])['region'].count().reset_index())
+print(df.groupby(['zone_set','data_year','scenario','fuel'])['region'].nunique().reset_index())
 "
 ```
 
-Expected: ~130 rows per (data_year, scenario, fuel) combination — one per ReEDS BA.
+Expected: one region per ReEDS zone in each (zone_set, data_year, scenario, fuel): 134 for z134
+and 90 for z90.
 
 ### 4. Confirm idempotency
 
@@ -88,12 +91,15 @@ To add a new override, edit `SCENARIO_OVERRIDES` in the script.
 
 Unrecognized fuels are logged as INFO and skipped. To add one, edit `FUEL_MAP` in the script.
 
-### Census division → `cendiv` (hierarchy.csv)
+### Census division → `cendiv` (data/reeds_zone_geography.csv)
+
+Each zone's census division comes from ReEDS `inputs/zones/state_groups.csv`, joined on the
+zone's state (see `scripts/build_reeds_geography.py`).
 
 | EIA name | `cendiv` value |
 |---|---|
 | New England | `New_England` |
-| Middle Atlantic | `Middle_Atlantic` |
+| Middle Atlantic | `Mid_Atlantic` |
 | East North Central | `East_North_Central` |
 | West North Central | `West_North_Central` |
 | South Atlantic | `South_Atlantic` |

@@ -115,9 +115,12 @@ def test_county_cli_records_only_the_inputs_each_output_used(
 ):
     days = pd.date_range("2013-01-01", periods=8760, freq="h", tz="Etc/GMT+6")
     write_county_h5(county_inputs["generation_profiles_path"], days.map(str))
+    # z90 merges both counties of the z134 fixture's p1 and p2 into one zone.
+    z90_mapping = b"FIPS,r\n01001,AL\n01003,AL\n02001,AL\n"
     payloads = {
         MODULE.DISTPV_CAP_PATH: county_inputs["county_capacity_path"].read_bytes(),
-        MODULE.COUNTY2ZONE_PATH: county_inputs["mapping_path"].read_bytes(),
+        MODULE.COUNTY2ZONE_PATHS["z134"]: county_inputs["mapping_path"].read_bytes(),
+        MODULE.COUNTY2ZONE_PATHS["z90"]: z90_mapping,
     }
     if mode == "population":
         payloads[MODULE.COUNTY_POPULATION_PATH] = county_inputs["county_population_path"].read_bytes()
@@ -152,13 +155,22 @@ def test_county_cli_records_only_the_inputs_each_output_used(
         destination.write_bytes(value)
 
     monkeypatch.chdir(tmp_path)
-    args = ["build_new_pg_dg_inputs.py", "--sources-lock", str(lockfile), "--cache-dir", str(cache)]
+    args = [
+        "build_new_pg_dg_inputs.py", "--sources-lock", str(lockfile), "--cache-dir", str(cache),
+        "--output-dir", ".",
+    ]
     args.extend(["--skip-profiles"] if mode == "skip" else ["--weight-by", mode])
     monkeypatch.setattr(sys, "argv", args)
     MODULE.main()
 
     capacity = json.loads(receipt_path("distributed_capacity.parquet").read_text())
-    assert set(capacity["input_pins"]) == {MODULE.DISTPV_CAP_PATH, MODULE.COUNTY2ZONE_PATH}
+    assert set(capacity["input_pins"]) == {MODULE.DISTPV_CAP_PATH, *MODULE.COUNTY2ZONE_PATHS.values()}
+    table = pd.read_parquet("distributed_capacity.parquet")
+    assert table.columns.tolist() == ["region", "capacity_mw", "year", "zone_set"]
+    totals = table.groupby(["zone_set", "region"], observed=True)["capacity_mw"].sum()
+    assert totals.to_dict() == pytest.approx(
+        {("z134", "p1"): 4 / 1.1, ("z134", "p2"): 2 / 1.1, ("z90", "AL"): 6 / 1.1}, abs=0.05
+    )
     receipt = receipt_path("distributed_profiles.parquet")
     if mode == "skip":
         assert not receipt.exists()
@@ -166,5 +178,10 @@ def test_county_cli_records_only_the_inputs_each_output_used(
         profiles = json.loads(receipt.read_text())
         weights = MODULE.COUNTY_POPULATION_PATH if mode == "population" else MODULE.DISTPV_CAP_PATH
         assert set(profiles["input_pins"]) == {
-            MODULE.DISTPV_CF_FILENAME, MODULE.REMOTE_FILES_PATH, MODULE.COUNTY2ZONE_PATH, weights,
+            MODULE.DISTPV_CF_FILENAME, MODULE.REMOTE_FILES_PATH, *MODULE.COUNTY2ZONE_PATHS.values(),
+            weights,
+        }
+        profiles = pd.read_parquet("distributed_profiles.parquet")
+        assert profiles.groupby("zone_set", observed=True)["region"].unique().map(sorted).to_dict() == {
+            "z134": ["p1", "p2"], "z90": ["AL"],
         }
