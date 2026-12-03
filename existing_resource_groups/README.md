@@ -10,23 +10,48 @@ Generation profiles for existing wind and solar resources were generated with NR
 - **Existing onshore wind** — Vestas V82-1.65 MW turbine (rotor diameter 82 m, hub height 80 m), representative of the older existing onshore fleet, modeled as a 32-turbine, 52.8 MW farm.
 - **Existing offshore wind** — NREL Reference 12 MW turbine (rotor diameter 214 m, hub height 137 m) modeled as a 32-turbine, 384 MW farm.
 
-**Hydro (conventional and run-of-river)** was not simulated with reV: hourly profiles are based on monthly generation within each balancing area, with resources categorized by ReEDS hydro technology (see `scripts/transform_reeds_generators.py`), interpolated to hourly and smoothed with a 1-week window.
+### Hydro by ReEDS zone set
 
-Monthly capacity factors are derived from PUDL `out_eia__monthly_generators.parquet`. Only generators with `prime_mover_code = 'HY'` are used (pumped-storage `'PS'` and co-located thermal generators are excluded, since they report negative or non-hydro net generation that would corrupt the hydro profile). The hours-in-month divisor is computed as the true calendar-month length, so December (and every month) gets a valid non-zero capacity factor.
+Run `uv run python scripts/build_hydro_profiles.py` to rebuild hydro for every zone
+set in `data/plant_region_map.csv`. Use `--metadata-only` to rebuild the CSVs and
+resource group descriptors from local fleet data.
 
-Because the profiles are built from the PUDL `nightly` parquet, the exact numbers depend on the snapshot fetched at build time; the 2026.09.24 profiles were built from the nightly available on 2026-09-24.
+Both zone sets share one pair of descriptors (`regional_hydro_True.json` and
+`regional_small_hydro_True.json`), metadata CSVs and profile Parquets. Each metadata
+CSV has one row per `zone_set` and `region`. Its `id`, the profile `site_id`, is the
+region's ReEDS county-footprint hash from `data/reeds_zone_geography.csv`. Regions
+with the same counties in different zone sets (e.g. z134 `p12` and z90 `NV_N`)
+share one profile. If their profiles would differ, which happens only when a site
+borrows donor data, the first zone set's is kept and the builder warns.
 
-All resulting hourly profiles are aggregated to ReEDS balancing areas. Existing resource capacity by ReEDS BA is carried in the `existing_<tech>_reeds_ba_metadata.csv` files.
+PowerGenome selects existing sites by region name. Current zone sets never reuse a
+name, so its region filter picks only the model's zone set. If a future zone set
+reuses a name, the builder warns, and PowerGenome must filter the metadata on
+`zone_set`. When reading the files directly, filter metadata on `zone_set` so
+capacity is not counted twice. The metadata totals come from the modeled generator
+fleet, assigned using each zone set's map.
+
+Monthly capacity factors use the pinned PUDL v2026.11.0 EIA generator data.
+Only conventional hydro prime movers with reported generation contribute.
+At mixed-type plants, the builder matches monthly rows by generator ID to
+assign generation to the correct hydro type. It fills missing historical
+months using the same region's monthly averages, 2014–2025 data, or same-type
+donors in the state or nationally. It then repeats monthly values hourly,
+applies a one-week smoothing window, and checks that each metadata site
+has 8,760 hours for each of weather years 2007–2013.
+
+Generated profile Parquets are local build outputs, published with this
+collection on Zenodo. Existing wind and solar groups are z134 only.
 
 ## Files
 
-**Resource metadata (per technology)** — `existing_<tech>_reeds_ba_metadata.csv`: existing capacity by ReEDS balancing area, one row per site, with columns `region`, `capacity_mw` and `id` (the profile `site_id`; offshore wind also has `notes`).
+**Resource metadata (per technology)** — `existing_<tech>_reeds_ba_metadata.csv`: existing capacity by ReEDS balancing area, one row per site, with columns `region`, `capacity_mw` and `id` (the profile `site_id`; offshore wind also has `notes`, and hydro has `zone_set`).
 
 **Hourly generation profiles (per technology)** — `existing_<tech>_reeds_ba_profiles_20250513_tidy.parquet` and `existing_osw_profiles_tidy.parquet`: hourly generation profiles for existing renewables by ReEDS balancing area, generated as described in *Method* above.
 
 **Hydro profiles** — `hydro_conventional_2007_2013.parquet` and `hydro_run_of_river_2007_2013.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013.
 
-**Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) share `existing_hydro_reeds_ba_metadata.csv` and point at the matching hydro profile parquet.
+**Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) each point at their matching metadata CSV and profile Parquet.
 
 ## Notes
 

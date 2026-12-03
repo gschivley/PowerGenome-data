@@ -1,17 +1,39 @@
 {
-  "data_version": "2026.11.19",
+  "data_version": "2026.12.01",
   "files": {
-    "existing_hydro_reeds_ba_metadata.csv": {
+    "existing_hydro_conventional_reeds_ba_metadata.csv": {
       "history": [],
-      "last_updated": "2026-08-31",
+      "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "b1a20e05842fda1981a09c4b6c6b6ef9",
+      "md5": "dd50f4e1f04405d5ede6735a809f50c0",
+      "scripts": [
+        "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
       "sources": [
         {
-          "source": "Existing hydro resource metadata by ReEDS balancing area (capacity, id, etc.)."
+          "source": "Modeled conventional hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
-      "version": "2026-08-31"
+      "version": "2026-12-01"
+    },
+    "existing_hydro_run_of_river_reeds_ba_metadata.csv": {
+      "history": [],
+      "last_updated": "2026-12-01",
+      "license": "cc-by-4.0",
+      "md5": "ddadd8efa086ea2e86d68c5a72a5a2e7",
+      "scripts": [
+        "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
+      "sources": [
+        {
+          "source": "Modeled run-of-river hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
+        }
+      ],
+      "version": "2026-12-01"
     },
     "existing_offshorewind_reeds_ba_metadata.csv": {
       "history": [],
@@ -114,21 +136,50 @@
           "last_updated": "2026-09-24",
           "md5": "b14d026d1b4ec6cd51eec21c009cabd7",
           "version": "2026-09-24"
+        },
+        {
+          "last_updated": "2026-11-19",
+          "md5": "36780b764b9282cca8ade50e2cf1e1a6",
+          "version": "2026-11-19"
         }
       ],
-      "last_updated": "2026-11-19",
+      "input_pins": {
+        "pudl/out_eia__monthly_generators.parquet": {
+          "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "zones/z134/hierarchy.csv": {
+          "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/hierarchy.csv": {
+          "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
+      "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "36780b764b9282cca8ade50e2cf1e1a6",
+      "md5": "72203d19b2e5ee678906e66ccce24136",
       "scripts": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "Hourly conventional hydro generation profiles by ReEDS balancing area for weather years 2007-2013, derived from PUDL monthly net generation of hydro generators (prime_mover_code='HY' only) within each balancing area, categorized by ReEDS hydro technology (see build_hydro_profiles.py and transform_reeds_generators.py), interpolated to hourly and smoothed with a 1-week window."
+          "source": "Hourly conventional hydro capacity factors for weather years 2007\u20132013, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-01"
     },
     "hydro_run_of_river_2007_2013.parquet": {
       "history": [
@@ -141,33 +192,71 @@
           "last_updated": "2026-09-24",
           "md5": "bfb8dac7611c08666be6afa136619641",
           "version": "2026-09-24"
+        },
+        {
+          "last_updated": "2026-11-19",
+          "md5": "c882a5172e36079c15456227fb47de21",
+          "version": "2026-11-19"
         }
       ],
-      "last_updated": "2026-11-19",
+      "input_pins": {
+        "pudl/out_eia__monthly_generators.parquet": {
+          "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        },
+        "zones/z134/hierarchy.csv": {
+          "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/hierarchy.csv": {
+          "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
+      "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
-      "md5": "c882a5172e36079c15456227fb47de21",
+      "md5": "fbd7cf655180995c3e82576dcabeb4f8",
       "scripts": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py"
       ],
       "sources": [
         {
-          "source": "Hourly run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007-2013, derived from PUDL monthly net generation of hydro generators (prime_mover_code='HY' only) within each balancing area, categorized by ReEDS hydro technology (see build_hydro_profiles.py and transform_reeds_generators.py), interpolated to hourly and smoothed with a 1-week window."
+          "source": "Hourly run_of_river hydro capacity factors for weather years 2007\u20132013, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-01"
     },
     "regional_hydro_True.json": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-zero",
-      "md5": "931c086cec1d314c2c58fed9ad758833",
-      "sources": [
+      "history": [
         {
-          "source": "PowerGenome resource group definition for existing conventional hydro (technology 'hydro', small=false): links existing_hydro_reeds_ba_metadata.csv to hydro_conventional_2007_2013.parquet."
+          "last_updated": "2026-08-31",
+          "md5": "931c086cec1d314c2c58fed9ad758833",
+          "version": "2026-08-31"
         }
       ],
-      "version": "2026-08-31"
+      "last_updated": "2026-12-01",
+      "license": "cc-zero",
+      "md5": "2f29b3591f171eeeed8e4bdce6b01147",
+      "scripts": [
+        "scripts/build_hydro_profiles.py"
+      ],
+      "sources": [
+        {
+          "source": "PowerGenome group definition linking the conventional hydro metadata and hourly profiles, shared by every ReEDS zone set."
+        }
+      ],
+      "version": "2026-12-01"
     },
     "regional_offshorewind_True.json": {
       "history": [],
@@ -182,16 +271,25 @@
       "version": "2026-08-31"
     },
     "regional_small_hydro_True.json": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-zero",
-      "md5": "6dd235fd40cba22e9b21fa9aa5c79fd4",
-      "sources": [
+      "history": [
         {
-          "source": "PowerGenome resource group definition for existing run-of-river hydro (technology 'hydro', small=true): links existing_hydro_reeds_ba_metadata.csv to hydro_run_of_river_2007_2013.parquet."
+          "last_updated": "2026-08-31",
+          "md5": "6dd235fd40cba22e9b21fa9aa5c79fd4",
+          "version": "2026-08-31"
         }
       ],
-      "version": "2026-08-31"
+      "last_updated": "2026-12-01",
+      "license": "cc-zero",
+      "md5": "81fba4cb56018a8a5e917bf4f42eff13",
+      "scripts": [
+        "scripts/build_hydro_profiles.py"
+      ],
+      "sources": [
+        {
+          "source": "PowerGenome group definition linking the run_of_river hydro metadata and hourly profiles, shared by every ReEDS zone set."
+        }
+      ],
+      "version": "2026-12-01"
     },
     "regional_solar_photovoltaic_True.json": {
       "history": [],
@@ -218,6 +316,6 @@
       "version": "2026-08-31"
     }
   },
-  "generated_at_utc": "2026-11-19T02:57:47.737432+00:00",
+  "generated_at_utc": "2026-12-01T23:22:04.681542+00:00",
   "manifest_version": 1
 }

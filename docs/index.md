@@ -12,8 +12,9 @@ This short guide explains how the Python scripts in `scripts/` fetch, extract, a
 
 | Script | Main outputs | External inputs & sources | Notes |
 | --- | --- | --- | --- |
-| `scripts/transform_reeds_generators.py` | `data/reeds_generators_transformed.csv`, `data/plant_region_map.csv` | ReEDS generator database CSV from ReEDS-Model/ReEDS GitHub; PUDL yearly generators parquet (`out_eia__yearly_generators.parquet`); ReEDS `zones/z134/county2zone.csv` | Cleans generator tech names (handles run-of-river), filters retired units, computes capacities, builds plant→region map. |
-| `scripts/build_hydro_profiles.py` | `existing_resource_groups/hydro_run_of_river_2007_2013.parquet`, `existing_resource_groups/hydro_conventional_2007_2013.parquet` | `data/plant_region_map.csv`, `data/reeds_generators_transformed.csv`; PUDL monthly generators parquet (`s3://pudl.catalyst.coop/nightly/out_eia__monthly_generators.parquet`) | Derives monthly capacity factors per region/type, interpolates to hourly, smooths with a 1-week window. |
+| `scripts/transform_reeds_generators.py` | `data/reeds_generators_transformed.csv`, `data/plant_region_map.csv`, `data/generator_project_inventory.csv` | Pinned ReEDS fleet, county maps and pumped-storage capacities, plus versioned PUDL yearly generator and EIA-860M changelog Parquets | Refreshes the modeled fleet and records proposals and records needing review. |
+| `scripts/build_reeds_geography.py` | `data/reeds_zone_geography.csv`, `data/reeds_zone_counties.csv` | Pinned ReEDS `county2zone.csv`, `zonehash.csv` and `hierarchy.csv` for each zone set, and `zones/state_groups.csv` | One row per zone set and region with its official county-footprint hash, state, census division and other ReEDS groupings; verifies each hash against county membership. The hydro builder uses its hashes as site ids. |
+| `scripts/build_hydro_profiles.py` | Conventional and run-of-river metadata (with a `zone_set` column), profiles and resource group descriptors in `existing_resource_groups/`, covering every zone set | Plant-region and generator CSVs, the zone catalog's footprint hashes, pinned PUDL monthly generator Parquet, and pinned ReEDS hierarchy for donor selection | Builds matching metadata and 2007–2013 hourly profiles for each selected zone set. |
 | `scripts/build_reeds_load.py` | `data/reeds_load_transformed.parquet` | ReEDS EER2025 IRA-low state hourly profiles, county population and ReEDS zone mappings | Precomputes z134 and z90 profiles in one Zstd Parquet. |
 | `scripts/build_new_pg_dg_inputs.py` | `distributed_capacity.parquet`, `distributed_profiles.parquet` | ReEDS (ReEDS-Model/ReEDS) `dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv`; `zones/z134/county2zone.csv`; `disaggregation/county_population.csv`; hourly county-level distpv CF HDF5 (`cf_distpv_county.h5`, hosted on Zenodo and resolved via ReEDS `remote_files.csv`) | County-level inputs are aggregated to ReEDS BA regions: county capacity is summed and converted from DC to AC (ILR=1.1); county capacity-factor profiles are averaged per BA (capacity-weighted by default, or population-weighted via `--weight-by`) and shifted from fixed ReEDS CST to UTC. Profiles download can be skipped via `--skip-profiles`; cache the large HDF5 between runs with `--cache-dir`. |
 | `scripts/extract_location_variation.py` | `data/eia_location_variation_raw.csv`, `data/regional_cost_multipliers.csv`, `data/reeds_region_technology_location_variation_pivot.csv` | EIA capital cost PDF (`cache_data/capital_cost_AEO2025.pdf`); region→city map (`cache_data/reeds_region_to_eia_city.csv` from `scripts/match_reeds_regions_to_cities.py`) | Reads tables 1-1–1-19, maps EIA technologies to PowerGenome techs, merges with regions, and pivots to region×technology multipliers. |
@@ -29,6 +30,7 @@ All scripts are regular Python entry points. Examples (run from repo root):
 
 ```bash
 uv run python scripts/transform_reeds_generators.py
+uv run python scripts/build_reeds_geography.py
 uv run python scripts/build_hydro_profiles.py
 uv run python scripts/build_reeds_load.py
 uv run python scripts/build_new_pg_dg_inputs.py --skip-profiles  # avoid large HDF5 download
@@ -41,6 +43,25 @@ uv run python scripts/build_atb_data.py            # rebuild ATB costs + heat ra
 ```
 
 `scripts/match_reeds_regions_to_cities.py` is usually run once before `scripts/extract_location_variation.py` to build the region→city map and geocode cache. Many scripts expect the referenced PDFs/CSVs to already exist under `cache_data/` or will download them on first run.
+
+### Generator fleet refresh
+
+The builder uses the reporting month recorded in the lockfile to reconstruct the EIA-860M
+snapshot. It overlays matched units on the ReEDS fleet and adds geographically resolved
+utility and independent power producer units. Proposed units are eligible for the modeled fleet
+once construction is underway, with capacity entering in the reported service year or later.
+The project inventory retains earlier-stage proposals, unmatched records that need review,
+and the disposition of each planned unit. Missing retirement dates on new rows are left blank.
+
+For existing pumped hydro, county duration is the ratio of maximum energy to operational
+generation capacity in `cap_existing_psh.csv`. The builder applies that duration to each
+matched unit's modeled MW. It uses explicitly reported EIA storage energy when the county
+duration is unavailable and flags the 15.5-hour fallback. Proposed pumped hydro uses reported
+EIA storage energy or the flagged fallback.
+
+To advance PUDL, choose a versioned S3 prefix and verify both files against the version-specific
+Zenodo `pudl_parquet_datapackage.json`. Update the lock entries and the EIA reporting month,
+rerun the builder, and refresh the data manifest.
 
 ## ReEDS source versions
 
@@ -56,11 +77,12 @@ In the table, `5bdbb89b` refers to ReEDS-Model/ReEDS commit
 | Builder | Locked inputs and versions |
 | --- | --- |
 | `scripts/build_new_pg_dg_inputs.py` | `stscen2023_mid_case` county capacity, z134 county map, county population for population weighting, and `inputs/remote_files.csv` at `5bdbb89b`. The catalog's county PV row must agree with Zenodo record [18636038, v2](https://zenodo.org/records/18636038) for `cf_distpv_county.h5`. |
+| `scripts/build_reeds_geography.py` | Both zone sets' `county2zone.csv`, `zonehash.csv` and `hierarchy.csv`, and `zones/state_groups.csv`, at `5bdbb89b`. |
 | `scripts/build_reeds_load.py` | County-to-state, county population, and z134/z90 county maps at `5bdbb89b`. `demand_EER2025_IRAlow.h5` is from Zenodo record [18435264, v1](https://zenodo.org/records/18435264). |
 | `scripts/build_reeds_transmission.py` | `itl_NARIS.csv`, `hvdc_existing.csv`, `transmission_cost_distance.csv`, `dollaryear.csv`, and both zone sets' `zonehash.csv`, `interfaces_r.csv`, `county2zone.csv`, and `b2b.csv` at `5bdbb89b`. The 2022 Census TIGER county boundary ZIP has a SHA-256 pin. |
 | `scripts/build_operational_constraints_reeds.py` | `pcm_defaults.json` at `5bdbb89b`. |
 | `scripts/match_reeds_regions_to_cities.py` | `US_PCA` shapefile, index, attribute table and projection at `5bdbb89b`. |
-| `scripts/transform_reeds_generators.py` | ReEDS EIA-NEMS generator database and z134 county map at `5bdbb89b`. The PUDL generator input is listed below. |
+| `scripts/transform_reeds_generators.py` | ReEDS fleet, z134 and z90 county mapping inputs, and `cap_existing_psh.csv` at `5bdbb89b`. PUDL `v2026.11.0` EIA-860M (September 2026) and yearly generators Parquets with SHA-256 verified against Zenodo record 24119965. |
 | `scripts/transform_reeds_load.py`, `scripts/merge_transmission_capacity.py` | Legacy `EER_IRAlow_load_hourly.h5` and initial AC/non-AC transmission capacity CSVs from NatLabRockies/ReEDS-2.0 release `v2025.7.0`. Use the z134/z90 builders for the current load and transmission products. |
 
 The current builders use ReEDS-Model/ReEDS and its associated Zenodo records. The legacy load and
@@ -96,7 +118,7 @@ investigating, remove a corrupt cache copy to retry the same pinned download.
 | Builder or workflow | Source and how it is versioned |
 | --- | --- |
 | `scripts/build_atb_data.py` | OEDI ATB tidy Parquet uses a year-only 2023 object, a 2024 `v4.0.0` object, and a 2025 `v2.0.0` object. The battery workbooks have separate versioned filenames (2023 `v9.0`, 2024 `v3`, 2025 `v1`). The hosted 2023 Parquet was revised in place, so the 2023 build currently reuses historical committed rows. |
-| `scripts/transform_reeds_generators.py`, `scripts/build_hydro_profiles.py` | PUDL `out_eia__yearly_generators.parquet` and `out_eia__monthly_generators.parquet` use moving nightly object paths. Full historical reproduction requires the original yearly/monthly snapshots. Hydro also reads the local generator and plant-region products. |
+| `scripts/build_hydro_profiles.py` | PUDL `v2026.11.0` monthly generators Parquet, verified against Zenodo record 24119965. The current generator and plant-region CSVs supply the fleet and geography. |
 | `scripts/fetch_gdp_ipd_data.py`, `scripts/fetch_cpi_data.py` | FRED series `A191RD3A086NBEA` and `CPIAUCNS`, with BEA NIPA table `T10109` and BLS series `CUUR0000SA0` as respective fallbacks. These endpoints identify series whose historical values can be revised. |
 | EIA fuel-price helper and regional cost extraction | EIA bulk ZIPs are addressed by AEO edition (the manifest cites AEO 2026). The regional cost builders use a local copy of the edition-addressed AEO 2025 capital-cost PDF. The derived region-to-city map depends on the PDF, the locked ReEDS shapefile, and live Nominatim geocoding or a local JSON cache with no upstream snapshot ID. |
 | NERC reserve-margin helper | Uses the edition-addressed 2025 Long-Term Reliability Assessment PDF. |
@@ -104,13 +126,32 @@ investigating, remove a corrupt cache copy to retry the same pinned download.
 
 ## Selecting a ReEDS zone set
 
-`data/reeds_load_transformed.parquet` and `data/transmission_capacity_reeds.csv`
-contain both zone sets from the same pinned ReEDS sources. Filter **both** tables
-on `zone_set = 'z134'` or `zone_set = 'z90'`; do not mix endpoints or load across
-zone sets. For readers that cannot filter by `zone_set`, export only the matching
-rows. `scripts/cluster_regions.py` selects z134 by default; pass `--zone-set z90` with
-its matching hierarchy to cluster z90 zones. Other PowerGenome datasets are not
-necessarily available in both resolutions.
+`data/plant_region_map.csv`, `data/reeds_load_transformed.parquet`, and
+`data/transmission_capacity_reeds.csv` contain both zone sets from pinned ReEDS sources.
+Use the same `zone_set` for all three tables. The plant map has one assignment per
+`(zone_set, plant_id)`, using that zone set's official region names. For PowerGenome,
+filter the input before it joins the plant map to generators by `plant_id`.
+
+```yaml
+plant_region_table:
+  table_name: plant_region_map.csv
+  filters:
+    - - [zone_set, "=", z90]
+```
+
+For readers without table filters, export the selected zone set first.
+`scripts/cluster_regions.py` selects z134 by default. Pass `--zone-set z90` with its
+matching hierarchy to cluster z90 zones. The existing hydro resource groups cover
+every zone set in one set of files; PowerGenome selects the model's sites by region
+(see the [resource group README](../existing_resource_groups/README.md)). Existing
+wind and solar resource groups are z134 only. Check the zone coverage of other
+inputs before configuring a z90 case.
+
+`data/reeds_zone_geography.csv` lists every (zone_set, region) with its official
+ReEDS county-footprint hash (`county_fips_md5`), state, census division and other
+ReEDS groupings; `data/reeds_zone_counties.csv` lists each region's counties.
+Regions with the same hash cover the same counties in different zone sets, e.g.
+z134 `p12` and z90 `NV_N`.
 
 `uv run python scripts/build_reeds_load.py` rebuilds the combined Zstandard Parquet from
 scratch. Both zone sets use `EER2025_IRAlow`: published ReEDS state-hourly end-use

@@ -42,6 +42,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from build_reeds_geography import COUNTIES_FILE, GEOGRAPHY_FILE, ZONE_SETS
 from locked_sources import RECEIPT_SUFFIX, read_output_pins
 
 MANIFEST_VERSION = 1
@@ -168,46 +169,32 @@ SOURCES: dict[str, list[dict[str, str]]] = {
     ],
     "plant_region_map.csv": [
         {
-            "source": (
-                "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) "
-                "as the plant list, joined to ReEDS zones by scripts/transform_reeds_generators.py."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/"
-                "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
-            ),
+            "source": "ReEDS fleet and z134/z90 county mappings, extended to plants from PUDL EIA-860M.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones",
         },
         {
-            "source": (
-                "ReEDS county-to-zone mapping (county2zone.csv) used to assign each plant "
-                "to a model region."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/"
-                "county2zone.csv"
-            ),
+            "source": "PUDL EIA-860M generator state and county for new plant locations.",
+            "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html",
         },
     ],
     "reeds_generators_transformed.csv": [
         {
-            "source": (
-                "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) "
-                "cleaned and transformed by scripts/transform_reeds_generators.py."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/"
-                "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
-            ),
+            "source": "ReEDS EIA–NEMS fleet with engineering characteristics and modeled vintages.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/capacity_exogenous",
         },
         {
-            "source": (
-                "PUDL/EIA yearly generators parquet, used for retirement info on existing "
-                "units."
-            ),
-            "source_url": (
-                "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/"
-                "out_eia__yearly_generators.parquet"
-            ),
+            "source": "PUDL EIA-860M generator status, dates and capacity, plus yearly technology lookup.",
+            "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html",
+        },
+        {
+            "source": "ReEDS county pumped-storage power and energy for existing unit durations.",
+            "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/storage/cap_existing_psh.csv",
+        },
+    ],
+    "generator_project_inventory.csv": [
+        {
+            "source": "ReEDS and PUDL EIA-860M generator proposals and fleet records requiring review.",
+            "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html",
         },
     ],
     "reeds_load_transformed.parquet": [
@@ -248,6 +235,31 @@ SOURCES: dict[str, list[dict[str, str]]] = {
                 "capital_cost_AEO2025.pdf"
             ),
         },
+    ],
+    GEOGRAPHY_FILE: [
+        {
+            "source": f"{zone_set}: {name}",
+            "source_url": REEDS_ZONE_INPUTS + f"zones/{zone_set}/{filename}",
+        }
+        for zone_set in ZONE_SETS
+        for filename, name in (
+            ("county2zone.csv", "ReEDS county membership used to verify each region hash."),
+            ("zonehash.csv", "Official ReEDS MD5 hashes of sorted county FIPS codes."),
+            ("hierarchy.csv", "ReEDS region hierarchy (state, NERC region, transmission groups)."),
+        )
+    ]
+    + [
+        {
+            "source": "ReEDS state groups (census division, USDA region, H2 PTC and gas regions), joined on state.",
+            "source_url": REEDS_ZONE_INPUTS + "zones/state_groups.csv",
+        },
+    ],
+    COUNTIES_FILE: [
+        {
+            "source": f"{zone_set}: ReEDS county membership by region.",
+            "source_url": REEDS_ZONE_INPUTS + f"zones/{zone_set}/county2zone.csv",
+        }
+        for zone_set in ZONE_SETS
     ],
     "technology_costs_atb.parquet": [
         {
@@ -418,9 +430,12 @@ SCRIPTS: dict[str, list[str]] = {
     ],
     "operational_constraints_reeds.csv": ["scripts/build_operational_constraints_reeds.py"],
     "plant_region_map.csv": ["scripts/transform_reeds_generators.py"],
+    "generator_project_inventory.csv": ["scripts/transform_reeds_generators.py"],
     "reeds_generators_transformed.csv": ["scripts/transform_reeds_generators.py"],
     "reeds_load_transformed.parquet": ["scripts/build_reeds_load.py"],
     "regional_cost_multipliers.csv": ["scripts/extract_location_variation.py"],
+    GEOGRAPHY_FILE: ["scripts/build_reeds_geography.py"],
+    COUNTIES_FILE: ["scripts/build_reeds_geography.py"],
     "technology_costs_atb.parquet": ["scripts/build_atb_data.py"],
     "technology_heat_rates_nrelatb.csv": ["scripts/build_atb_data.py"],
     "transmission_capacity_reeds.csv": ["scripts/build_reeds_transmission.py"],
@@ -428,13 +443,49 @@ SCRIPTS: dict[str, list[str]] = {
     # Existing resource groups (existing_resource_groups/) ---------------------------
     "hydro_conventional_2007_2013.parquet": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py",
     ],
     "hydro_run_of_river_2007_2013.parquet": [
         "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py",
     ],
 }
+
+
+for hydro_type, descriptor in {
+    "conventional": "regional_hydro_True.json",
+    "run_of_river": "regional_small_hydro_True.json",
+}.items():
+    SOURCES[descriptor] = [
+        {
+            "source": f"PowerGenome group definition linking the {hydro_type} hydro metadata "
+            "and hourly profiles, shared by every ReEDS zone set."
+        }
+    ]
+    SCRIPTS[descriptor] = ["scripts/build_hydro_profiles.py"]
+    SOURCES[f"hydro_{hydro_type}_2007_2013.parquet"] = [
+        {
+            "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013, "
+            "from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county "
+            "footprint (hash from reeds_zone_geography.csv) across every zone set."
+        }
+    ]
+    metadata_name = f"existing_hydro_{hydro_type}_reeds_ba_metadata.csv"
+    SOURCES[metadata_name] = [
+        {
+            "source": f"Modeled {hydro_type.replace('_', '-')} hydro capacity from "
+            "reeds_generators_transformed.csv, assigned to each ReEDS zone set "
+            "(zone_set column) using plant_region_map.csv; id is the region's county-footprint "
+            "hash from reeds_zone_geography.csv."
+        }
+    ]
+    SCRIPTS[metadata_name] = [
+        "scripts/build_hydro_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py",
+    ]
 
 
 def md5_of(path: Path) -> str:
