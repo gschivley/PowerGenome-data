@@ -467,7 +467,8 @@ for hydro_type, descriptor in {
     SCRIPTS[descriptor] = ["scripts/build_hydro_profiles.py"]
     SOURCES[f"hydro_{hydro_type}_2007_2013.parquet"] = [
         {
-            "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013, "
+            "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013 "
+            "and 2015–2023, "
             "from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county "
             "footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
