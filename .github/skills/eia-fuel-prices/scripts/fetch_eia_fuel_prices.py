@@ -32,7 +32,7 @@ FUEL_MAP = {
     "Hydrogen": "hydrogen",
 }
 
-# EIA census division name (as it appears in series names) → hierarchy.csv cendiv value
+# EIA census division name (as it appears in series names) → zone geography cendiv value
 CENDIV_MAP = {
     "New England": "New_England",
     "Middle Atlantic": "Mid_Atlantic",
@@ -100,12 +100,35 @@ def read_bulk_file(zip_path: Path) -> pd.DataFrame:
     return df
 
 
+OUTPUT_COLUMNS = [
+    "year",
+    "price",
+    "data_year",
+    "scenario",
+    "fuel",
+    "region",
+    "dollar_year",
+    "zone_set",
+]
+DEDUP_KEYS = ["year", "data_year", "scenario", "fuel", "region", "zone_set"]
+# Rows written before the table had a zone_set column used z134 regions.
+LEGACY_ZONE_SET = "z134"
+
+
+def load_zone_regions(geography_path: Path) -> pd.DataFrame:
+    """ReEDS regions of every zone set with their census division."""
+    regions = pd.read_csv(geography_path, usecols=["zone_set", "region", "cendiv"], dtype=str)
+    if regions.isna().any().any() or regions.duplicated(["zone_set", "region"]).any():
+        raise ValueError(f"{geography_path} must map each zone_set/region to one cendiv")
+    return regions
+
+
 def extract_prices_from_bulk(
-    bulk_df: pd.DataFrame, aeo_year: int, hierarchy_df: pd.DataFrame
+    bulk_df: pd.DataFrame, aeo_year: int, zone_regions: pd.DataFrame
 ) -> pd.DataFrame:
     """
     Filter the bulk DataFrame to electric power fuel price series and expand
-    to one row per (year, scenario, fuel, ReEDS BA).
+    to one row per (year, scenario, fuel, zone set, ReEDS region).
 
     Series name format expected:
         "AEO{year} : {Scenario Name} : Energy Prices : Electric Power : {Fuel} : {Census Division}"
@@ -153,10 +176,10 @@ def extract_prices_from_bulk(
 
         scenario = normalize_scenario(scenario_raw)
 
-        # Get ReEDS BAs for this census division
-        bas = hierarchy_df.loc[hierarchy_df["cendiv"] == cendiv, "ba"].tolist()
-        if not bas:
-            print(f"  WARNING: No BAs found for cendiv={cendiv!r}", file=sys.stderr)
+        # Get the ReEDS regions of every zone set in this census division
+        regions = zone_regions.loc[zone_regions["cendiv"] == cendiv, ["zone_set", "region"]]
+        if regions.empty:
+            print(f"  WARNING: No regions found for cendiv={cendiv!r}", file=sys.stderr)
             continue
 
         # Parse time series data: list of [year, price] pairs
@@ -176,15 +199,12 @@ def extract_prices_from_bulk(
         if ts.empty:
             continue
 
-        # Replicate price for each BA in this census division
-        for ba in bas:
-            ba_ts = ts.copy()
-            ba_ts["data_year"] = aeo_year
-            ba_ts["scenario"] = scenario
-            ba_ts["fuel"] = fuel
-            ba_ts["region"] = ba
-            ba_ts["dollar_year"] = aeo_year - 1
-            rows.append(ba_ts)
+        # Replicate price for each region in this census division
+        ts["data_year"] = aeo_year
+        ts["scenario"] = scenario
+        ts["fuel"] = fuel
+        ts["dollar_year"] = aeo_year - 1
+        rows.append(ts.merge(regions, how="cross"))
 
     if skipped_fuels:
         print(f"  INFO: Unmapped EIA fuel names (skipped): {sorted(skipped_fuels)}")
@@ -193,23 +213,11 @@ def extract_prices_from_bulk(
 
     if not rows:
         print("  WARNING: No price data extracted!", file=sys.stderr)
-        return pd.DataFrame(
-            columns=[
-                "year",
-                "price",
-                "data_year",
-                "scenario",
-                "fuel",
-                "region",
-                "dollar_year",
-            ]
-        )
+        return pd.DataFrame(columns=OUTPUT_COLUMNS)
 
     result = pd.concat(rows, ignore_index=True)
     result["year"] = result["year"].astype(int)
-    return result[
-        ["year", "price", "data_year", "scenario", "fuel", "region", "dollar_year"]
-    ]
+    return result[OUTPUT_COLUMNS]
 
 
 def main() -> None:
@@ -230,10 +238,11 @@ def main() -> None:
         help="Path to output parquet file (default: data/fuel_prices.parquet)",
     )
     parser.add_argument(
-        "--hierarchy",
+        "--geography",
         type=Path,
-        default=Path("cache_data/hierarchy.csv"),
-        help="ReEDS hierarchy CSV with 'ba' and 'cendiv' columns (default: cache_data/hierarchy.csv)",
+        default=Path("data/reeds_zone_geography.csv"),
+        help="ReEDS zone catalog with zone_set, region and cendiv columns "
+        "(default: data/reeds_zone_geography.csv)",
     )
     parser.add_argument(
         "--cache-dir",
@@ -243,11 +252,11 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    # Load hierarchy
-    if not args.hierarchy.exists():
-        print(f"ERROR: Hierarchy file not found: {args.hierarchy}", file=sys.stderr)
+    # Load the regions of every zone set
+    if not args.geography.exists():
+        print(f"ERROR: Zone geography not found: {args.geography}", file=sys.stderr)
         sys.exit(1)
-    hierarchy_df = pd.read_csv(args.hierarchy, usecols=["ba", "cendiv"])
+    zone_regions = load_zone_regions(args.geography)
 
     # Load existing fuel prices (parquet preferred; fall back to CSV for migration)
     csv_path = args.output.with_suffix(".csv")
@@ -259,25 +268,17 @@ def main() -> None:
         existing = pd.read_csv(csv_path)
         print(f"Loaded {len(existing):,} rows from CSV")
     else:
-        existing = pd.DataFrame(
-            columns=[
-                "year",
-                "price",
-                "data_year",
-                "scenario",
-                "fuel",
-                "region",
-                "dollar_year",
-            ]
-        )
+        existing = pd.DataFrame(columns=OUTPUT_COLUMNS)
         print(f"No existing file at {args.output}; will create it")
+    if "zone_set" not in existing:
+        existing["zone_set"] = LEGACY_ZONE_SET
 
     all_new = []
     for year in args.years:
         print(f"\nProcessing AEO{year} ...")
         zip_path = download_bulk(year, args.cache_dir)
         bulk_df = read_bulk_file(zip_path)
-        new_df = extract_prices_from_bulk(bulk_df, year, hierarchy_df)
+        new_df = extract_prices_from_bulk(bulk_df, year, zone_regions)
         print(f"  Extracted {len(new_df):,} rows for AEO{year}")
         all_new.append(new_df)
 
@@ -289,9 +290,9 @@ def main() -> None:
 
     # Combine with existing data and deduplicate
     combined = pd.concat([existing, new_data], ignore_index=True)
-    dedup_keys = ["year", "data_year", "scenario", "fuel", "region"]
     before = len(combined)
-    combined = combined.drop_duplicates(subset=dedup_keys, keep="last")
+    combined = combined.drop_duplicates(subset=DEDUP_KEYS, keep="last")
+    combined = combined.sort_values(DEDUP_KEYS, kind="stable")[OUTPUT_COLUMNS]
     after = len(combined)
     if before != after:
         print(f"\nRemoved {before - after:,} duplicate rows")
@@ -299,9 +300,6 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     combined.to_parquet(args.output, index=False, compression="zstd")
     print(f"\nSaved {len(combined):,} rows to {args.output}")
-    new_net = after - (
-        len(existing) - (before - after - (len(new_data) - (before - after)))
-    )
     print(
         f"Net new rows added: {len(new_data):,} extracted, {before - after:,} were duplicates"
     )

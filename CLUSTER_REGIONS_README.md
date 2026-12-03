@@ -51,7 +51,7 @@ pip install networkx scipy scikit-learn pandas pyyaml numpy geopandas matplotlib
 ### Required Arguments
 
 - **hierarchy_file**: Path to hierarchy.csv (typically `cache_data/hierarchy.csv`)
-- **transmission_file**: Path to transmission capacity file (typically `data/transmission_capacity_reeds.csv`). When this file contains multiple zone sets, the script selects `z134` by default. To cluster z90, pass `--zone-set z90` with the corresponding ReEDS z90 hierarchy.
+- **transmission_file**: Path to transmission capacity file (typically `data/transmission_capacity_reeds.csv`). When this file contains multiple zone sets, the script selects `z134` by default. To cluster z90, pass `--zone-set z90` with `data/reeds_zone_geography.csv` as the hierarchy file; it holds both zone sets and is filtered by `--zone-set`. Map generation needs a shapefile for the same zone set, and only z134 (`US_PCA`) has one.
 - **target_regions**: Target number of clusters (integer)
 - **grouping_column**: Hierarchy column for regional grouping (see Available Columns below)
 

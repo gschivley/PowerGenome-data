@@ -1,5 +1,5 @@
 {
-  "data_version": "2026.12.01",
+  "data_version": "2026.12.03",
   "files": {
     "cpi_data.csv": {
       "history": [],
@@ -20,25 +20,57 @@
           "last_updated": "2026-08-11",
           "md5": "d8c206063044ea93edb80e8cae100357",
           "version": "2026-08-11"
+        },
+        {
+          "last_updated": "2026-11-19",
+          "md5": "86713a54bbd61578b0128ff1c34a2553",
+          "version": "2026-11-19"
         }
       ],
-      "last_updated": "2026-11-19",
+      "input_pins": {
+        "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv": {
+          "checksum": "sha256:eacd062724eab9082ac5ea778a9f22e5ceae0786a0b4c990c2ba3a00b2e84d3a",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/county2zone.csv": {
+          "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/county2zone.csv": {
+          "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
+      "last_updated": "2026-12-03",
       "license": "cc-by-4.0",
-      "md5": "86713a54bbd61578b0128ff1c34a2553",
+      "md5": "8aa625b9fb502d0429939c971bd1ceca",
       "scripts": [
         "scripts/build_new_pg_dg_inputs.py"
       ],
       "sources": [
         {
-          "source": "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), aggregated county -> BA and converted DC to AC (ILR 1.1) by build_new_pg_dg_inputs.py.",
-          "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+          "source": "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), aggregated to each zone set's regions (zone_set column) and converted DC to AC (ILR 1.1) by scripts/build_new_pg_dg_inputs.py.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
         },
         {
-          "source": "ReEDS county-to-zone mapping used to aggregate capacity to balancing areas.",
-          "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/county2zone.csv"
+          "source": "z134: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+        },
+        {
+          "source": "z90: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-03"
     },
     "distributed_profiles.parquet": {
       "history": [
@@ -50,6 +82,40 @@
         {
           "last_updated": "2026-11-19",
           "md5": "f1b768dc3a404e651766a63ffbc33e79",
+          "version": "2026-11-19"
+        },
+        {
+          "input_pins": {
+            "cf_distpv_county.h5": {
+              "checksum": "md5:39be391056bd6b04afcaeed237c2dcf2",
+              "filename": "cf_distpv_county.h5",
+              "kind": "zenodo",
+              "record_id": 18636038
+            },
+            "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv": {
+              "checksum": "sha256:eacd062724eab9082ac5ea778a9f22e5ceae0786a0b4c990c2ba3a00b2e84d3a",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "remote_files.csv": {
+              "checksum": "sha256:1a2d0da9d2a95f8abbf3417a094e7509040500b273abcb962487112af464cfae",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/remote_files.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z134/county2zone.csv": {
+              "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z134/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            }
+          },
+          "last_updated": "2026-11-19",
+          "md5": "691755f533e6195d72f77bd2740c6112",
           "version": "2026-11-19"
         }
       ],
@@ -80,17 +146,24 @@
           "kind": "github",
           "path": "inputs/zones/z134/county2zone.csv",
           "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/county2zone.csv": {
+          "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
         }
       },
-      "last_updated": "2026-11-19",
+      "last_updated": "2026-12-03",
       "license": "cc-by-4.0",
-      "md5": "691755f533e6195d72f77bd2740c6112",
+      "md5": "795e89ae3b9a1f710954e04701976e24",
       "scripts": [
         "scripts/build_new_pg_dg_inputs.py"
       ],
       "sources": [
         {
-          "source": "ReEDS hourly county distributed PV capacity factors (cf_distpv_county.h5), resolved via ReEDS inputs/remote_files.csv and aggregated to z134 balancing areas by build_new_pg_dg_inputs.py; fixed UTC\u221206:00 values shifted six hours later within each weather year and labeled on the cyclic 8,760-hour UTC calendar.",
+          "source": "ReEDS hourly county distributed PV capacity factors (cf_distpv_county.h5), resolved via ReEDS inputs/remote_files.csv and aggregated to each zone set's regions (zone_set column) by scripts/build_new_pg_dg_inputs.py; fixed UTC\u221206:00 values shifted six hours later within each weather year and labeled on the cyclic 8,760-hour UTC calendar.",
           "source_url": "https://zenodo.org/records/18636038/files/cf_distpv_county.h5"
         },
         {
@@ -98,11 +171,15 @@
           "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
         },
         {
-          "source": "ReEDS county-to-zone mapping for z134 balancing areas.",
+          "source": "z134: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
           "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+        },
+        {
+          "source": "z90: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-03"
     },
     "dollar_year_adjustment.csv": {
       "history": [],
@@ -123,21 +200,27 @@
           "last_updated": "2026-08-11",
           "md5": "a5393175e8eabda1134e849ceeb6f5e1",
           "version": "2026-08-11"
+        },
+        {
+          "last_updated": "2026-11-19",
+          "md5": "c41248f16a56de361a3bacb6a71bd5e6",
+          "version": "2026-11-19"
         }
       ],
-      "last_updated": "2026-11-19",
+      "last_updated": "2026-12-03",
       "license": "public-domain",
-      "md5": "c41248f16a56de361a3bacb6a71bd5e6",
+      "md5": "40fcfab0ac70afdcbe4fdfe57540978d",
       "scripts": [
-        ".github/skills/eia-fuel-prices/scripts/fetch_eia_fuel_prices.py"
+        ".github/skills/eia-fuel-prices/scripts/fetch_eia_fuel_prices.py",
+        "scripts/build_reeds_geography.py"
       ],
       "sources": [
         {
-          "source": "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric Power' series by census division / scenario / fuel, mapped to ReEDS Balancing Areas by .github/skills/eia-fuel-prices.",
+          "source": "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric Power' series by census division / scenario / fuel, mapped to the regions of each ReEDS zone set (zone_set column) by .github/skills/eia-fuel-prices using each region's census division in reeds_zone_geography.csv.",
           "source_url": "https://www.eia.gov/opendata/bulk/AEO2026.zip"
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-03"
     },
     "generator_project_inventory.csv": {
       "history": [],
@@ -498,6 +581,57 @@
     },
     "reeds_zone_counties.csv": {
       "history": [],
+      "input_pins": {
+        "zones/state_groups.csv": {
+          "checksum": "sha256:f7d5d80c301ec5f0d4ed03ad3760436e38b369e3778641f2425468647c9d6684",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/state_groups.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/county2zone.csv": {
+          "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/hierarchy.csv": {
+          "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/zonehash.csv": {
+          "checksum": "sha256:95bbf855c4a2fbac1544220dd793185dc3619bd472753ab03cc9f0bc5882b0ed",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/zonehash.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/county2zone.csv": {
+          "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/hierarchy.csv": {
+          "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/zonehash.csv": {
+          "checksum": "sha256:6691df7386d793f0ea2ca0ddda017c432bf6ae462d1d6591fe091b46dd56a811",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/zonehash.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
       "last_updated": "2026-12-01",
       "license": "BSD-3-Clause",
       "md5": "6af4ab4112ccd25e74b6ad293ac21173",
@@ -518,6 +652,57 @@
     },
     "reeds_zone_geography.csv": {
       "history": [],
+      "input_pins": {
+        "zones/state_groups.csv": {
+          "checksum": "sha256:f7d5d80c301ec5f0d4ed03ad3760436e38b369e3778641f2425468647c9d6684",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/state_groups.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/county2zone.csv": {
+          "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/hierarchy.csv": {
+          "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z134/zonehash.csv": {
+          "checksum": "sha256:95bbf855c4a2fbac1544220dd793185dc3619bd472753ab03cc9f0bc5882b0ed",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z134/zonehash.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/county2zone.csv": {
+          "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/county2zone.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/hierarchy.csv": {
+          "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/hierarchy.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        },
+        "zones/z90/zonehash.csv": {
+          "checksum": "sha256:6691df7386d793f0ea2ca0ddda017c432bf6ae462d1d6591fe091b46dd56a811",
+          "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+          "kind": "github",
+          "path": "inputs/zones/z90/zonehash.csv",
+          "repository": "ReEDS-Model/ReEDS"
+        }
+      },
       "last_updated": "2026-12-01",
       "license": "BSD-3-Clause",
       "md5": "2ea5d4e05cb5887680c9c36e40e187d3",
@@ -557,20 +742,35 @@
       "version": "2026-12-01"
     },
     "regional_cost_multipliers.csv": {
-      "history": [],
-      "last_updated": "2026-08-11",
+      "history": [
+        {
+          "last_updated": "2026-08-11",
+          "md5": "6c46df3480cbecd82ac1d724f4255658",
+          "version": "2026-08-11"
+        }
+      ],
+      "last_updated": "2026-12-03",
       "license": "public-domain",
-      "md5": "6c46df3480cbecd82ac1d724f4255658",
+      "md5": "6f123cfd45f8a63b84eb42a60c75957c",
       "scripts": [
-        "scripts/extract_location_variation.py"
+        "scripts/extract_location_variation.py",
+        "scripts/match_reeds_regions_to_cities.py"
       ],
       "sources": [
         {
-          "source": "EIA capital cost AEO2025 PDF tables mapped to PowerGenome technologies/regions by extract_location_variation.py.",
+          "source": "EIA capital cost AEO2025 PDF tables mapped to PowerGenome technologies/regions by scripts/extract_location_variation.py.",
           "source_url": "https://www.eia.gov/analysis/studies/powerplants/capitalcost/pdf/capital_cost_AEO2025.pdf"
+        },
+        {
+          "source": "z134 region polygons from the ReEDS US_PCA shapefile, used to match each region to an EIA city by scripts/match_reeds_regions_to_cities.py.",
+          "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/shapefiles/US_PCA/US_PCA.shp"
+        },
+        {
+          "source": "Other zone sets: 2022 Census TIGER county boundaries dissolved by reeds_zone_counties.csv; regions with the same county footprint as a z134 region reuse its city.",
+          "source_url": "https://www2.census.gov/geo/tiger/TIGER2022/COUNTY/tl_2022_us_county.zip"
         }
       ],
-      "version": "2026-08-11"
+      "version": "2026-12-03"
     },
     "technology_costs_atb.parquet": {
       "history": [
@@ -834,6 +1034,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-01T23:19:21.016709+00:00",
+  "generated_at_utc": "2026-12-03T17:20:10.608116+00:00",
   "manifest_version": 1
 }

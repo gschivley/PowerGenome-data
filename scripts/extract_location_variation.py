@@ -268,6 +268,7 @@ def merge_with_region_mapping(location_var_df, region_city_map_path):
             "location_variation",
             "match_method",
             "distance_km",
+            "zone_set",
         ]
     ]
     result = result.rename(columns={"location_variation": "value"})
@@ -297,7 +298,7 @@ def create_pivot_table(df):
     """
     pivot = df.pivot_table(
         values="value",
-        index="region",
+        index=["zone_set", "region"],
         columns="technology",
         aggfunc="first",  # Use first value if duplicates
     )
