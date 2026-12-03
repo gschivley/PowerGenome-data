@@ -1070,8 +1070,8 @@ class ScriptProvenanceTests(unittest.TestCase):
         files = {
             name: manifest["files"][name]
             for name in (
-                "hydro_conventional_2007_2013.parquet",
-                "hydro_run_of_river_2007_2013.parquet",
+                "hydro_conventional.parquet",
+                "hydro_run_of_river.parquet",
             )
         }
         with tempfile.TemporaryDirectory() as tmp:

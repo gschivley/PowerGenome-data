@@ -96,7 +96,7 @@ HYDRO_TYPES = {
 
 METADATA_FILENAME = "existing_hydro_{hydro_type}_reeds_ba_metadata.csv"
 METADATA_COLUMNS = ["zone_set", "region", "capacity_mw", "id"]
-PROFILE_FILENAME = "hydro_{hydro_type}_2007_2013.parquet"
+PROFILE_FILENAME = "hydro_{hydro_type}.parquet"
 DESCRIPTOR_FILENAMES = {
     "conventional": "regional_hydro_True.json",
     "run_of_river": "regional_small_hydro_True.json",

@@ -125,7 +125,7 @@
       ],
       "version": "2026-11-19"
     },
-    "hydro_conventional_2007_2013.parquet": {
+    "hydro_conventional.parquet": {
       "history": [
         {
           "last_updated": "2026-08-31",
@@ -209,7 +209,7 @@
       ],
       "version": "2026-12-03"
     },
-    "hydro_run_of_river_2007_2013.parquet": {
+    "hydro_run_of_river.parquet": {
       "history": [
         {
           "last_updated": "2026-08-31",
@@ -299,11 +299,16 @@
           "last_updated": "2026-08-31",
           "md5": "931c086cec1d314c2c58fed9ad758833",
           "version": "2026-08-31"
+        },
+        {
+          "last_updated": "2026-12-01",
+          "md5": "2f29b3591f171eeeed8e4bdce6b01147",
+          "version": "2026-12-01"
         }
       ],
-      "last_updated": "2026-12-01",
+      "last_updated": "2026-12-03",
       "license": "cc-zero",
-      "md5": "2f29b3591f171eeeed8e4bdce6b01147",
+      "md5": "5dfbc65faf5e377aacc836c8d4eafdd8",
       "scripts": [
         "scripts/build_hydro_profiles.py"
       ],
@@ -312,7 +317,7 @@
           "source": "PowerGenome group definition linking the conventional hydro metadata and hourly profiles, shared by every ReEDS zone set."
         }
       ],
-      "version": "2026-12-01"
+      "version": "2026-12-03"
     },
     "regional_offshorewind_True.json": {
       "history": [],
@@ -332,11 +337,16 @@
           "last_updated": "2026-08-31",
           "md5": "6dd235fd40cba22e9b21fa9aa5c79fd4",
           "version": "2026-08-31"
+        },
+        {
+          "last_updated": "2026-12-01",
+          "md5": "81fba4cb56018a8a5e917bf4f42eff13",
+          "version": "2026-12-01"
         }
       ],
-      "last_updated": "2026-12-01",
+      "last_updated": "2026-12-03",
       "license": "cc-zero",
-      "md5": "81fba4cb56018a8a5e917bf4f42eff13",
+      "md5": "414305b420c2f4ed9eb965d489b0c903",
       "scripts": [
         "scripts/build_hydro_profiles.py"
       ],
@@ -345,7 +355,7 @@
           "source": "PowerGenome group definition linking the run_of_river hydro metadata and hourly profiles, shared by every ReEDS zone set."
         }
       ],
-      "version": "2026-12-01"
+      "version": "2026-12-03"
     },
     "regional_solar_photovoltaic_True.json": {
       "history": [],
@@ -372,6 +382,6 @@
       "version": "2026-08-31"
     }
   },
-  "generated_at_utc": "2026-12-03T15:03:57.464542+00:00",
+  "generated_at_utc": "2026-12-03T15:46:27.025048+00:00",
   "manifest_version": 1
 }

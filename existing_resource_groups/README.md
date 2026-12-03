@@ -41,8 +41,6 @@ applies a one-week smoothing window, and checks that each metadata site
 has 8,760 hours for each of weather years 2007–2013 and 2015–2023. 2014 is
 left out, matching the gap in the ReEDS weather-year profiles. Each of the two
 periods is filled and smoothed separately, so smoothing never spans the gap.
-The file names keep their original `2007_2013` suffix so existing resource
-group settings still resolve.
 
 Generated profile Parquets are local build outputs, published with this
 collection on Zenodo. Existing wind and solar groups are z134 only.
@@ -53,7 +51,7 @@ collection on Zenodo. Existing wind and solar groups are z134 only.
 
 **Hourly generation profiles (per technology)** — `existing_<tech>_reeds_ba_profiles_20250513_tidy.parquet` and `existing_osw_profiles_tidy.parquet`: hourly generation profiles for existing renewables by ReEDS balancing area, generated as described in *Method* above.
 
-**Hydro profiles** — `hydro_conventional_2007_2013.parquet` and `hydro_run_of_river_2007_2013.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013 and 2015–2023.
+**Hydro profiles** — `hydro_conventional.parquet` and `hydro_run_of_river.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013 and 2015–2023.
 
 **Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) each point at their matching metadata CSV and profile Parquet.
 
