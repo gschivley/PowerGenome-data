@@ -50,6 +50,12 @@
       "path": "inputs/plant_characteristics/pcm_defaults.json",
       "repository": "ReEDS-Model/ReEDS"
     },
+    "powergenome/existing_osw_profiles_tidy.parquet": {
+      "checksum": "md5:8fdd420cca0818afe38d978ee8fb12f7",
+      "filename": "existing_osw_profiles_tidy.parquet",
+      "kind": "zenodo",
+      "record_id": 24514140
+    },
     "pudl/core_eia860m__changelog_generators.parquet": {
       "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
       "kind": "https",

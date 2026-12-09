@@ -845,7 +845,7 @@ def build_hydro_profiles(zone_sets, parquet_path, sources) -> None:
         if output_df.isnull().any().any():
             raise ValueError(f"{hydro_type}: profiles contain null values")
         output_file = OUTPUT_DIR / PROFILE_FILENAME.format(hydro_type=hydro_type)
-        with sources.output(output_file, input_ids) as staged:
+        with sources.output(output_file, input_ids, outside_receipt=True) as staged:
             output_df.to_parquet(staged, compression="zstd", index=False)
         logger.info(
             f"Saved {hydro_type} profiles to {output_file}: {len(output_df):,} rows, "
