@@ -1,5 +1,5 @@
 {
-  "data_version": "2026.12.03",
+  "data_version": "2026.12.09",
   "files": {
     "existing_hydro_conventional_reeds_ba_metadata.csv": {
       "history": [],
@@ -36,94 +36,73 @@
       "version": "2026-12-01"
     },
     "existing_offshorewind_reeds_ba_metadata.csv": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-by-4.0",
-      "md5": "b0999fa2d364df9fcaf4b66faa65b5d3",
-      "sources": [
-        {
-          "source": "Existing offshore wind resource metadata by ReEDS balancing area."
-        }
-      ],
-      "version": "2026-08-31"
-    },
-    "existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet": {
       "history": [
         {
           "last_updated": "2026-08-31",
-          "md5": "a7a027f6b129ccf7b6515d6bc122dbd3",
+          "md5": "b0999fa2d364df9fcaf4b66faa65b5d3",
           "version": "2026-08-31"
         }
       ],
-      "last_updated": "2026-11-19",
+      "last_updated": "2026-12-09",
       "license": "cc-by-4.0",
-      "md5": "50b46cdd8fef0204cf0affa1e008af82",
+      "md5": "08c2a0600724206708bac24e74ccf31c",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
       "sources": [
         {
-          "source": "Hourly generation profiles for existing onshore wind by ReEDS balancing area, generated with NREL reV/SAM from WTK weather data and aggregated to balancing areas."
+          "source": "Modeled existing offshore wind capacity (the four operating plants with profiles) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-09"
     },
     "existing_onshorewind_reeds_ba_metadata.csv": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-by-4.0",
-      "md5": "463324ce80672d53403b88c4d4280822",
-      "sources": [
-        {
-          "source": "Existing onshore wind resource metadata by ReEDS balancing area."
-        }
-      ],
-      "version": "2026-08-31"
-    },
-    "existing_osw_profiles_tidy.parquet": {
       "history": [
         {
           "last_updated": "2026-08-31",
-          "md5": "8fdd420cca0818afe38d978ee8fb12f7",
+          "md5": "463324ce80672d53403b88c4d4280822",
           "version": "2026-08-31"
         }
       ],
-      "last_updated": "2026-11-19",
+      "last_updated": "2026-12-09",
       "license": "cc-by-4.0",
-      "md5": "b1273370dfa527c071343dc5ee4a4930",
+      "md5": "a9aec549630cad6a63f93202d87ea632",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
       "sources": [
         {
-          "source": "Offshore wind generation profiles by ReEDS balancing area (tidy parquet form)."
+          "source": "Modeled existing onshore wind capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-09"
     },
     "existing_solar_reeds_ba_metadata.csv": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-by-4.0",
-      "md5": "becd05df8595259008ad19fb2e95ce33",
-      "sources": [
-        {
-          "source": "Existing solar resource metadata by ReEDS balancing area."
-        }
-      ],
-      "version": "2026-08-31"
-    },
-    "existing_solar_reeds_ba_profiles_20250513_tidy.parquet": {
       "history": [
         {
           "last_updated": "2026-08-31",
-          "md5": "e379a8228a779290122285276a8b760b",
+          "md5": "becd05df8595259008ad19fb2e95ce33",
           "version": "2026-08-31"
         }
       ],
-      "last_updated": "2026-11-19",
+      "last_updated": "2026-12-09",
       "license": "cc-by-4.0",
-      "md5": "31f203f62694807d4e7b4605b80d1edc",
+      "md5": "461209292ae3125fae228c8eef8e4f2b",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
       "sources": [
         {
-          "source": "Hourly generation profiles for existing solar by ReEDS balancing area, generated with NREL reV/SAM from NSRDB weather data and aggregated to balancing areas."
+          "source": "Modeled existing solar capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-09"
     },
     "hydro_conventional.parquet": {
       "history": [
@@ -293,6 +272,58 @@
       ],
       "version": "2026-12-03"
     },
+    "offshore_wind.parquet": {
+      "history": [],
+      "input_pins": {
+        "powergenome/existing_osw_profiles_tidy.parquet": {
+          "checksum": "md5:8fdd420cca0818afe38d978ee8fb12f7",
+          "filename": "existing_osw_profiles_tidy.parquet",
+          "kind": "zenodo",
+          "record_id": 24514140
+        }
+      },
+      "last_updated": "2026-12-09",
+      "license": "cc-by-4.0",
+      "md5": "2e4c6caf0890bacbd6f87bab46f5b056",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
+      "sources": [
+        {
+          "source": "Hourly offshore wind capacity factors for weather years 2007\u20132013 from the four operating-plant profiles in existing_osw_profiles_tidy.parquet (pinned Zenodo record 24514140), capacity-weighted to one site per ReEDS county footprint across every zone set."
+        }
+      ],
+      "version": "2026-12-09"
+    },
+    "onshore_wind.parquet": {
+      "history": [],
+      "input_pins": {
+        "pudl/core_eia860m__changelog_generators.parquet": {
+          "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "report_month": "2026-09",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        }
+      },
+      "last_updated": "2026-12-09",
+      "license": "cc-by-4.0",
+      "md5": "0d3fb00625ef8df13d01bc37421996e1",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
+      "sources": [
+        {
+          "source": "Hourly onshore wind capacity factors for weather years 2007\u20132013 and 2015\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
+        }
+      ],
+      "version": "2026-12-09"
+    },
     "regional_hydro_True.json": {
       "history": [
         {
@@ -320,16 +351,25 @@
       "version": "2026-12-03"
     },
     "regional_offshorewind_True.json": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-zero",
-      "md5": "79dd0b7c09fa92a36218270adb21ea9a",
-      "sources": [
+      "history": [
         {
-          "source": "PowerGenome resource group definition for existing offshore wind (technology 'offshorewind'): links existing_offshorewind_reeds_ba_metadata.csv to existing_osw_profiles_tidy.parquet."
+          "last_updated": "2026-08-31",
+          "md5": "79dd0b7c09fa92a36218270adb21ea9a",
+          "version": "2026-08-31"
         }
       ],
-      "version": "2026-08-31"
+      "last_updated": "2026-12-09",
+      "license": "cc-zero",
+      "md5": "9cca962215f7485a50f6ef761ae6f8f3",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py"
+      ],
+      "sources": [
+        {
+          "source": "PowerGenome group definition linking the existing offshore wind metadata and hourly profiles, shared by every ReEDS zone set."
+        }
+      ],
+      "version": "2026-12-09"
     },
     "regional_small_hydro_True.json": {
       "history": [
@@ -358,30 +398,75 @@
       "version": "2026-12-03"
     },
     "regional_solar_photovoltaic_True.json": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-zero",
-      "md5": "ac2ec864509fb2b7211ec0dcf3f53a3b",
-      "sources": [
+      "history": [
         {
-          "source": "PowerGenome resource group definition for existing utility-scale solar PV (technology 'utilitypv'): links existing_solar_reeds_ba_metadata.csv to existing_solar_reeds_ba_profiles_20250513_tidy.parquet."
+          "last_updated": "2026-08-31",
+          "md5": "ac2ec864509fb2b7211ec0dcf3f53a3b",
+          "version": "2026-08-31"
         }
       ],
-      "version": "2026-08-31"
+      "last_updated": "2026-12-09",
+      "license": "cc-zero",
+      "md5": "2a8506a6dd927f92f8e23b4075682b0e",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py"
+      ],
+      "sources": [
+        {
+          "source": "PowerGenome group definition linking the existing solar metadata and hourly profiles, shared by every ReEDS zone set."
+        }
+      ],
+      "version": "2026-12-09"
     },
     "regional_wind_True.json": {
-      "history": [],
-      "last_updated": "2026-08-31",
-      "license": "cc-zero",
-      "md5": "8ef3157cd915e12f3f0e75a149105d54",
-      "sources": [
+      "history": [
         {
-          "source": "PowerGenome resource group definition for existing onshore wind (technology 'landbasedwind'): links existing_onshorewind_reeds_ba_metadata.csv to existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet."
+          "last_updated": "2026-08-31",
+          "md5": "8ef3157cd915e12f3f0e75a149105d54",
+          "version": "2026-08-31"
         }
       ],
-      "version": "2026-08-31"
+      "last_updated": "2026-12-09",
+      "license": "cc-zero",
+      "md5": "4448997b86fea3530b052c7d22306cd3",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py"
+      ],
+      "sources": [
+        {
+          "source": "PowerGenome group definition linking the existing onshore wind metadata and hourly profiles, shared by every ReEDS zone set."
+        }
+      ],
+      "version": "2026-12-09"
+    },
+    "solar_photovoltaic.parquet": {
+      "history": [],
+      "input_pins": {
+        "pudl/core_eia860m__changelog_generators.parquet": {
+          "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "report_month": "2026-09",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
+        }
+      },
+      "last_updated": "2026-12-09",
+      "license": "cc-by-4.0",
+      "md5": "c8dde3eebab1a531194eea0333083fc9",
+      "scripts": [
+        "scripts/build_wind_solar_profiles.py",
+        "scripts/build_reeds_geography.py",
+        "scripts/transform_reeds_generators.py"
+      ],
+      "sources": [
+        {
+          "source": "Hourly utility-scale solar AC capacity factors for weather years 2007\u20132013 and 2015\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
+        }
+      ],
+      "version": "2026-12-09"
     }
   },
-  "generated_at_utc": "2026-12-03T15:46:27.025048+00:00",
+  "generated_at_utc": "2026-12-09T22:16:38.937694+00:00",
   "manifest_version": 1
 }

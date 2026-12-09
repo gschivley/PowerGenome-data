@@ -19,7 +19,9 @@ Onshore wind and solar profiles come from per-plant hourly capacity factors
 with the plant IDs in ``plant_id_eia``. A region's profile is the capacity-weighted
 mean of its plants' profiles. A plant without a profile (e.g. not yet operating)
 uses the profile of the nearest plant of the same technology that has one, by
-great-circle distance between the pinned PUDL EIA-860M plant coordinates.
+great-circle distance. Plants with profiles are located by the coordinates in the
+matching ``{tech}_{YEAR}_plants.csv``; the others by pinned PUDL EIA-860M
+coordinates.
 Offshore plants in ``wind_{YEAR}.h5`` are modeled as onshore plants, so they are
 never used.
 
@@ -265,6 +267,16 @@ def plant_profile_path(profile_dir: Path, tech: str, year: int) -> Path:
     return Path(profile_dir) / f"{TECHNOLOGIES[tech]['file_prefix']}_{year}.h5"
 
 
+def read_plant_locations(path: Path) -> pd.DataFrame:
+    """Latitude and longitude of each plant in the ``{tech}_{YEAR}_plants.csv`` beside ``path``."""
+    table = pd.read_csv(path.with_name(f"{path.stem}_plants.csv"),
+                        usecols=["plant_id_eia", "latitude", "longitude"])
+    table = table.dropna().drop_duplicates("plant_id_eia")
+    return table.set_index(table["plant_id_eia"].astype(np.int64).rename("plant_id"))[
+        ["latitude", "longitude"]
+    ]
+
+
 def read_plant_ids(path: Path) -> np.ndarray:
     with h5py.File(path, "r") as h5:
         return h5["plant_id_eia"][:].astype(np.int64)
@@ -301,6 +313,9 @@ def build_plant_profile_group(tech, sites, profile_dir, coordinates, offshore_pl
         ids = set(read_plant_ids(path).tolist())
         common = ids if common is None else common & ids
     profile_plants = sorted(common - set(offshore_plants))
+    # Profiled plants are located where their profiles were modeled; PUDL locates the rest.
+    modeled = read_plant_locations(paths[WEATHER_YEARS[0]])
+    coordinates = modeled.combine_first(coordinates)
     weights = profile_weights(sites, profile_plants, coordinates, tech)
     plants, matrix = weights.index.tolist(), weights.to_numpy(np.float32)
     frames = []

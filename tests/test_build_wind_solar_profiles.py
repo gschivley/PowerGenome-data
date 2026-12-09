@@ -64,6 +64,18 @@ def write_h5(path, plants, dataset="cf_profile"):
     with h5py.File(path, "w") as h5:
         h5[dataset] = values
         h5["plant_id_eia"] = np.asarray(plants, dtype=np.int64)
+    pd.DataFrame(
+        {"plant_id_eia": plants, "latitude": [PLANTS[p][4] for p in plants],
+         "longitude": [PLANTS[p][5] for p in plants]}
+    ).to_csv(path.with_name(f"{path.stem}_plants.csv"), index=False)
+
+
+def test_profiled_plants_without_pudl_coordinates_can_donate(repo):
+    for year in MODULE.WEATHER_YEARS:
+        write_h5(repo / f"wind_{year}.h5", [3, 1, 2])
+    pudl = coordinates().drop(index=[1, 2, 3])  # only the plants without profiles
+    profiles = MODULE.build_plant_profile_group("onshore_wind", wind_sites(), repo, pudl, set())
+    assert profiles.groupby("site_id")["value"].mean()["f2"] == pytest.approx(0.3)
 
 
 def wind_sites():
