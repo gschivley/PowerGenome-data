@@ -530,10 +530,10 @@ for label, metadata_name, profile_name, descriptor, profile_source in (
         "existing_offshorewind_reeds_ba_metadata.csv",
         "offshore_wind.parquet",
         "regional_offshorewind_True.json",
-        "Hourly offshore wind capacity factors for weather years 2007–2013 from the four "
-        "operating-plant profiles in existing_osw_profiles_tidy.parquet (pinned Zenodo "
-        "record 24514140), capacity-weighted to one site per ReEDS county footprint across "
-        "every zone set.",
+        "Hourly offshore wind capacity factors for weather years 2007–2013 and 2015–2023: "
+        "capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles "
+        "(operating plants use their modeled cell; other plants the nearest cell to pinned "
+        "PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set.",
     ),
 ):
     SOURCES[descriptor] = [
@@ -545,14 +545,9 @@ for label, metadata_name, profile_name, descriptor, profile_source in (
     SCRIPTS[descriptor] = ["scripts/build_wind_solar_profiles.py"]
     SOURCES[profile_name] = [{"source": profile_source}]
     SCRIPTS[profile_name] = WIND_SOLAR_SCRIPTS
-    scope = (
-        "the four operating plants with profiles"
-        if label == "offshore wind"
-        else "every modeled unit"
-    )
     SOURCES[metadata_name] = [
         {
-            "source": f"Modeled existing {label} capacity ({scope}) from "
+            "source": f"Modeled existing {label} capacity (every modeled unit) from "
             "reeds_generators_transformed.csv, assigned to each ReEDS zone set "
             "(zone_set column) using plant_region_map.csv; id is the region's county-footprint "
             "hash from reeds_zone_geography.csv."

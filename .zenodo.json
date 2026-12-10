@@ -29,7 +29,7 @@
           "hydro_run_of_river_2007_2013.parquet": "Renamed to hydro_run_of_river.parquet. The profiles now cover weather years 2007-2013 and 2015-2023, so the year range was dropped from the name; the 2007-2013 values are unchanged.",
           "existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet": "Replaced by onshore_wind.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2015-2023, built from per-plant profiles calibrated to EIA-923 for the current fleet.",
           "existing_solar_reeds_ba_profiles_20250513_tidy.parquet": "Replaced by solar_photovoltaic.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2015-2023, built from per-plant AC profiles calibrated to EIA-923 for the current fleet.",
-          "existing_osw_profiles_tidy.parquet": "Replaced by offshore_wind.parquet, which reuses these 2007-2013 plant profiles keyed by ReEDS county footprint so they serve both zone sets (z134 and z90)."
+          "existing_osw_profiles_tidy.parquet": "Replaced by offshore_wind.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2015-2023, built from offshore weather-cell profiles for every modeled offshore unit, including projects under construction or planned."
         },
         "title": "PowerGenome Existing Renewable Resource Groups"
       },

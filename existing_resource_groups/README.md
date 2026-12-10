@@ -32,12 +32,16 @@ under construction or planned (about 8 GW of wind and 36 GW of solar). Profiles 
 2015–2023 in UTC; 2014 is missing, as in the hydro and ReEDS weather-year
 profiles.
 
-Offshore wind keeps the 2007–2013 profiles from the previous release (reV/SAM,
-NREL Reference 12 MW turbine). Each of its four sites is one operating plant
-(Vineyard Wind 1, South Fork, the Coastal Virginia pilot and Block Island), so
-offshore metadata counts only those 971 MW. Planned offshore projects are left
-out until their profiles are built. Offshore profiles therefore do not cover
-2015–2023.
+Offshore wind profiles come from reV/SAM profiles of each offshore weather cell,
+in the same weather years. They are not calibrated, because EIA has too little
+offshore generation data. Offshore wind counts every modeled unit (about 6.1 GW),
+like onshore wind and solar. The operating plants (Vineyard Wind 1, South Fork, the
+Coastal Virginia pilot and Block Island) use the cell each was modeled in. The
+other projects, under construction or planned, use the cell nearest to their
+pinned PUDL EIA-860M coordinates, all within about 2 km.
+
+Every weather year has 8,760 hours from January 1 00:00 UTC. As in the hydro and
+load profiles, leap years keep February 29 and omit December 31.
 
 ### Hydro by ReEDS zone set
 
@@ -91,4 +95,4 @@ file in this folder as a resource group.
 ## Notes
 
 - All resources are keyed by ReEDS county footprint; PowerGenome selects existing sites by region name within the model's zone set.
-- Onshore wind and solar cover weather years 2007–2013 and 2015–2023; offshore wind covers 2007–2013 only.
+- Onshore wind, solar and offshore wind cover weather years 2007–2013 and 2015–2023.

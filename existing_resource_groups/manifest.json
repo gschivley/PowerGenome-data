@@ -43,9 +43,9 @@
           "version": "2026-08-31"
         }
       ],
-      "last_updated": "2026-12-09",
+      "last_updated": "2026-12-10",
       "license": "cc-by-4.0",
-      "md5": "08c2a0600724206708bac24e74ccf31c",
+      "md5": "f23c6985a8f06c8e0531fe9c353ca13b",
       "scripts": [
         "scripts/build_wind_solar_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -53,10 +53,10 @@
       ],
       "sources": [
         {
-          "source": "Modeled existing offshore wind capacity (the four operating plants with profiles) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
+          "source": "Modeled existing offshore wind capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
-      "version": "2026-12-09"
+      "version": "2026-12-10"
     },
     "existing_onshorewind_reeds_ba_metadata.csv": {
       "history": [
@@ -275,16 +275,18 @@
     "offshore_wind.parquet": {
       "history": [],
       "input_pins": {
-        "powergenome/existing_osw_profiles_tidy.parquet": {
-          "checksum": "md5:8fdd420cca0818afe38d978ee8fb12f7",
-          "filename": "existing_osw_profiles_tidy.parquet",
-          "kind": "zenodo",
-          "record_id": 24514140
+        "pudl/core_eia860m__changelog_generators.parquet": {
+          "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
+          "kind": "https",
+          "release_version": "v2026.11.0",
+          "report_month": "2026-09",
+          "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
+          "zenodo_doi": "10.5281/zenodo.24119965"
         }
       },
-      "last_updated": "2026-12-09",
+      "last_updated": "2026-12-10",
       "license": "cc-by-4.0",
-      "md5": "2e4c6caf0890bacbd6f87bab46f5b056",
+      "md5": "070315ca4defea08f05280f1f6e3c499",
       "scripts": [
         "scripts/build_wind_solar_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -292,10 +294,10 @@
       ],
       "sources": [
         {
-          "source": "Hourly offshore wind capacity factors for weather years 2007\u20132013 from the four operating-plant profiles in existing_osw_profiles_tidy.parquet (pinned Zenodo record 24514140), capacity-weighted to one site per ReEDS county footprint across every zone set."
+          "source": "Hourly offshore wind capacity factors for weather years 2007\u20132013 and 2015\u20132023: capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles (operating plants use their modeled cell; other plants the nearest cell to pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
         }
       ],
-      "version": "2026-12-09"
+      "version": "2026-12-10"
     },
     "onshore_wind.parquet": {
       "history": [],
@@ -311,7 +313,7 @@
       },
       "last_updated": "2026-12-10",
       "license": "cc-by-4.0",
-      "md5": "1b4cb8fffd23761093459727b1a10430",
+      "md5": "f2cf9c515099c771c4fad991c1890f2b",
       "scripts": [
         "scripts/build_wind_solar_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -467,6 +469,6 @@
       "version": "2026-12-10"
     }
   },
-  "generated_at_utc": "2026-12-10T05:22:47.839511+00:00",
+  "generated_at_utc": "2026-12-10T19:03:00.300020+00:00",
   "manifest_version": 1
 }

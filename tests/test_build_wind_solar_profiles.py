@@ -20,7 +20,10 @@ PLANTS = {
     5: ("Onshore Wind Turbine", 5.0, "p3", "B", 41.0, -100.0),  # region p3 has no profiled plant
     8: ("Solar Photovoltaic", 15.0, "p2", "B", 35.0, -90.0),
     9: ("Offshore Wind Turbine", 50.0, "p1", "A", 41.0, -70.0),
+    10: ("Offshore Wind Turbine", 30.0, "p1", "A", 41.0, -71.05),  # planned, no mapped cell
 }
+# Offshore cell -> (latitude, longitude, output column, capacity factor)
+CELLS = {0: (41.0, -70.0, 2, 0.2), 1: (41.0, -71.0, 0, 0.4), 2: (30.0, -60.0, 1, 0.6)}
 # z134 p1 and z90 A share counties; z90 B spans z134 p2 and p3.
 FOOTPRINTS = {("z134", "p1"): "f1", ("z134", "p2"): "f2", ("z134", "p3"): "f4",
               ("z90", "A"): "f1", ("z90", "B"): "f3"}
@@ -127,33 +130,60 @@ def test_missing_weather_year_file_is_an_error(repo):
         MODULE.build_plant_profile_group("onshore_wind", wind_sites(), repo, coordinates(), set())
 
 
-def test_offshore_keeps_only_plants_with_legacy_profiles(repo):
-    generators = pd.DataFrame(
-        [{"technology": "Offshore Wind Turbine", "plant_id": p, "capacity_mw": 10.0}
-         for p in [*MODULE.LEGACY_OFFSHORE_SITES.values(), 99999]]
-    )
+def write_offshore(repo, plant_cells={9: 2}, years=None):
+    offshore = repo / "offshore"
+    (offshore / "wind").mkdir(parents=True, exist_ok=True)
+    (offshore / "generation").mkdir(exist_ok=True)
+    pd.DataFrame(
+        [{"CPA_ID": c, "latitude": lat, "longitude": lon} for c, (lat, lon, *_rest) in CELLS.items()]
+    ).to_csv(offshore / "offshore_sites.csv", index=False)
+    pd.DataFrame(
+        [{"plant_id_eia": p, "CPA_ID": c} for p, c in plant_cells.items()]
+    ).to_csv(offshore / "existing_offshore_map.csv", index=False)
+    order = sorted(CELLS, key=lambda c: CELLS[c][2])
+    values = np.column_stack([np.full(HOURS, CELLS[c][3] * 1000) for c in order]).astype(np.uint16)
+    for year in years or MODULE.WEATHER_YEARS:
+        prefix = "wtk_conus" if year < 2014 else "bchrrr"
+        pd.DataFrame(
+            [{"CPA_ID": c, "output_col": CELLS[c][2]} for c in CELLS]
+        ).to_csv(offshore / "wind" / f"{prefix}_{year}_site_mapping.csv", index=False)
+        with h5py.File(offshore / "generation" / f"wind_{year}.h5", "w") as h5:
+            h5["cf_profile"] = values
+
+
+def offshore_sites():
+    generators = pd.read_csv(MODULE.GENERATORS_PATH)
     capacity = MODULE.fleet_capacity(generators, "offshore_wind")
-    assert set(capacity.index) == set(MODULE.LEGACY_OFFSHORE_SITES.values())
+    return MODULE.plant_sites(capacity, MODULE.load_plant_regions(), MODULE.load_footprint_ids())
 
-    regions = pd.DataFrame(
-        [{"zone_set": z, "plant_id": p, "region": r}
-         for p in capacity.index for z, r in (("z134", "p1"), ("z90", "A"))]
-    )
-    sites = MODULE.plant_sites(capacity, regions, MODULE.load_footprint_ids())
-    legacy = pd.DataFrame(
-        [{"site_id": site, "weather_year": year, "time_index": hour, "value": value}
-         for value, site in enumerate(MODULE.LEGACY_OFFSHORE_SITES, start=1)
-         for year in MODULE.OFFSHORE_WEATHER_YEARS for hour in range(1, HOURS + 1)]
-    )
-    legacy["value"] /= 10
-    legacy.to_parquet(repo / "legacy.parquet")
-    profiles = MODULE.build_offshore_profiles(sites, repo / "legacy.parquet")
+
+def test_offshore_uses_mapped_cells_then_nearest_cell(repo):
+    write_offshore(repo)
+    sites = offshore_sites()
+    assert set(sites["plant_id"]) == {9, 10}  # planned plants are kept
+    profiles = MODULE.build_offshore_profiles(sites, repo, coordinates())
     assert profiles["site_id"].unique().tolist() == ["f1"]
-    assert profiles["value"].mean() == pytest.approx(0.25)  # equal-capacity mean of 0.1-0.4
+    assert set(profiles["weather_year"]) == {2007, 2015}
+    # Plant 9 (50 MW) uses its mapped cell 2 (0.6), not the nearer cell 0; plant 10
+    # (30 MW) uses its nearest cell 1 (0.4), read through the column mapping.
+    assert profiles["value"].mean() == pytest.approx((50 * 0.6 + 30 * 0.4) / 80)
 
 
-def test_metadata_only_writes_descriptors_without_dates(repo, monkeypatch):
-    monkeypatch.setattr(MODULE, "LEGACY_OFFSHORE_SITES", {"p1": 9})
+def test_offshore_plant_far_from_every_cell_is_an_error(repo):
+    write_offshore(repo)
+    far = coordinates()
+    far.loc[10] = [10.0, -10.0]
+    with pytest.raises(ValueError, match=r"from any cell: \[10\]"):
+        MODULE.build_offshore_profiles(offshore_sites(), repo, far)
+
+
+def test_offshore_missing_year_mapping_is_an_error(repo):
+    write_offshore(repo, years=[2007])
+    with pytest.raises(FileNotFoundError, match="2015_site_mapping"):
+        MODULE.build_offshore_profiles(offshore_sites(), repo, coordinates())
+
+
+def test_metadata_only_writes_descriptors_without_dates(repo):
     MODULE.main(["--metadata-only"])
     folder = repo / "existing_resource_groups"
     wind = json.loads((folder / "regional_wind_True.json").read_text())
@@ -165,8 +195,8 @@ def test_metadata_only_writes_descriptors_without_dates(repo, monkeypatch):
     }
     offshore = pd.read_csv(folder / "existing_offshorewind_reeds_ba_metadata.csv")
     assert offshore.to_dict("records") == [
-        {"zone_set": "z134", "region": "p1", "capacity_mw": 50.0, "id": "f1"},
-        {"zone_set": "z90", "region": "A", "capacity_mw": 50.0, "id": "f1"},
+        {"zone_set": "z134", "region": "p1", "capacity_mw": 80.0, "id": "f1"},
+        {"zone_set": "z90", "region": "A", "capacity_mw": 80.0, "id": "f1"},
     ]
     assert not list(folder.glob("*.sources.json"))
 

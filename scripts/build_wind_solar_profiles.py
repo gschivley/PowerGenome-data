@@ -25,11 +25,14 @@ coordinates.
 Offshore plants in ``wind_{YEAR}.h5`` are modeled as onshore plants, so they are
 never used.
 
-Offshore wind keeps the 2007-2013 profiles of the previous release (pinned Zenodo
-file ``existing_osw_profiles_tidy.parquet``). Each of its four sites is one
-operating offshore plant (``LEGACY_OFFSHORE_SITES``), so offshore metadata counts
-only those plants. Planned offshore projects are left out until their profiles
-exist.
+Offshore wind profiles come from the per-cell files in ``offshore/`` under the same
+folder: ``generation/wind_{YEAR}.h5`` (dataset ``cf_profile``, one column per offshore
+grid cell, same format), with columns listed in ``wind/*_{YEAR}_site_mapping.csv``
+(``CPA_ID`` to ``output_col``). Existing plants use their cell from
+``existing_offshore_map.csv``; other plants, such as projects under construction or
+planned, use the nearest cell in ``offshore_sites.csv`` to their pinned PUDL
+EIA-860M coordinates. A region's profile is the capacity-weighted mean of its
+plants' cell profiles.
 
 Pass ``--metadata-only`` to rebuild just the metadata CSVs and descriptors.
 """
@@ -54,23 +57,21 @@ GENERATORS_PATH = Path("data/reeds_generators_transformed.csv")
 OUTPUT_DIR = Path("existing_resource_groups")
 
 PUDL_COORDINATES_SOURCE = "pudl/core_eia860m__changelog_generators.parquet"
-LEGACY_OFFSHORE_SOURCE = "powergenome/existing_osw_profiles_tidy.parquet"
 
-# Weather years of the per-plant onshore wind and solar profiles. 2014 is missing,
-# as in the ReEDS weather-year profiles and the hydro profiles.
+# Weather years of the per-plant and per-cell profiles. 2014 is missing, as in the
+# ReEDS weather-year profiles and the hydro profiles. Each year has 8760 hours from
+# Jan 1 00:00 UTC; leap years keep Feb 29 and omit Dec 31.
 WEATHER_PERIODS = ((2007, 2013), (2015, 2023))
 WEATHER_YEARS = [year for first, last in WEATHER_PERIODS for year in range(first, last + 1)]
-OFFSHORE_WEATHER_YEARS = list(range(2007, 2014))
 HOURS_PER_YEAR = 8760
 PROFILE_SCALE = 1000
 
-# Previous-release offshore profile sites, each one operating plant.
-LEGACY_OFFSHORE_SITES = {
-    "p131": 63093,  # Vineyard Wind 1
-    "p128": 65561,  # South Fork
-    "p99": 59693,  # Coastal Virginia Offshore Wind pilot
-    "p133": 58035,  # Block Island
-}
+OFFSHORE_DIR = "offshore"
+OFFSHORE_CELLS = "offshore_sites.csv"
+OFFSHORE_PLANT_CELLS = "existing_offshore_map.csv"
+# A plant farther than this from every offshore cell has suspect coordinates.
+MAX_OFFSHORE_CELL_KM = 25.0
+EARTH_RADIUS_KM = 6371.0
 
 METADATA_COLUMNS = ["zone_set", "region", "capacity_mw", "id"]
 PROFILE_COLUMNS = ["site_id", "weather_year", "time_index", "value"]
@@ -100,6 +101,7 @@ TECHNOLOGIES = {
         "metadata": "existing_offshorewind_reeds_ba_metadata.csv",
         "profiles": "offshore_wind.parquet",
         "descriptor": "regional_offshorewind_True.json",
+        "dataset": "cf_profile",
     },
 }
 
@@ -134,18 +136,6 @@ def fleet_capacity(generators: pd.DataFrame, tech: str) -> pd.Series:
     rows = generators.loc[generators["technology"].eq(technology)]
     capacity = rows.groupby("plant_id")["capacity_mw"].sum()
     capacity = capacity.loc[capacity > 0]
-    if tech == "offshore_wind":
-        legacy = set(LEGACY_OFFSHORE_SITES.values())
-        missing = legacy - set(capacity.index)
-        if missing:
-            raise ValueError(f"Offshore plants with legacy profiles missing from the fleet: {sorted(missing)}")
-        left_out = capacity.loc[~capacity.index.isin(legacy)]
-        if not left_out.empty:
-            logger.info(
-                "Offshore wind: leaving out %d planned plants (%.1f MW) without profiles: %s",
-                len(left_out), left_out.sum(), sorted(left_out.index),
-            )
-        capacity = capacity.loc[capacity.index.isin(legacy)]
     if capacity.empty:
         raise ValueError(f"No {technology} capacity in the generator fleet")
     return capacity.rename("capacity_mw")
@@ -190,6 +180,19 @@ def build_metadata(sites: pd.DataFrame) -> pd.DataFrame:
     return metadata[METADATA_COLUMNS].reset_index(drop=True)
 
 
+def unit_vectors(points: pd.DataFrame) -> np.ndarray:
+    lat = np.radians(points["latitude"].to_numpy(float))
+    lon = np.radians(points["longitude"].to_numpy(float))
+    return np.column_stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
+
+
+def nearest(points: pd.DataFrame, targets: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """Index into ``targets`` of the nearest target to each point, and its distance in km."""
+    # Chord distance between unit vectors orders points like great-circle distance.
+    chord, index = cKDTree(unit_vectors(targets)).query(unit_vectors(points))
+    return index, 2 * EARTH_RADIUS_KM * np.arcsin(np.minimum(chord / 2, 1.0))
+
+
 def nearest_donors(missing: list[int], donors: list[int], coordinates: pd.DataFrame) -> dict[int, int]:
     """Map each plant in ``missing`` to the nearest plant in ``donors``."""
     if not missing:
@@ -199,14 +202,7 @@ def nearest_donors(missing: list[int], donors: list[int], coordinates: pd.DataFr
     absent = sorted(set(missing + donors) - set(coordinates.index))
     if absent:
         raise ValueError(f"Plants without coordinates: {absent}")
-
-    def unit_vectors(ids):
-        lat = np.radians(coordinates.loc[ids, "latitude"].to_numpy())
-        lon = np.radians(coordinates.loc[ids, "longitude"].to_numpy())
-        return np.column_stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
-
-    # Chord distance between unit vectors orders points like great-circle distance.
-    _, index = cKDTree(unit_vectors(donors)).query(unit_vectors(missing))
+    index, _ = nearest(coordinates.loc[missing], coordinates.loc[donors])
     return dict(zip(missing, np.asarray(donors)[index].tolist()))
 
 
@@ -326,24 +322,84 @@ def build_plant_profile_group(tech, sites, profile_dir, coordinates, offshore_pl
     return pd.concat(frames, ignore_index=True)
 
 
-def build_offshore_profiles(sites, legacy_path) -> pd.DataFrame:
-    """Offshore wind profiles from the previous release's four plant sites."""
-    legacy = pd.read_parquet(legacy_path)
-    legacy["site_id"] = legacy["site_id"].astype(str)
-    unknown = set(legacy["site_id"]) - set(LEGACY_OFFSHORE_SITES)
+def offshore_paths(profile_dir: Path, year: int) -> tuple[Path, Path]:
+    """The offshore cell profile file for ``year`` and its column mapping."""
+    offshore = Path(profile_dir) / OFFSHORE_DIR
+    mappings = sorted((offshore / "wind").glob(f"*_{year}_site_mapping.csv"))
+    if len(mappings) != 1:
+        raise FileNotFoundError(
+            f"Expected one {offshore / 'wind'}/*_{year}_site_mapping.csv, found {len(mappings)}"
+        )
+    return offshore / "generation" / f"wind_{year}.h5", mappings[0]
+
+
+def assign_offshore_cells(plants: list[int], profile_dir: Path, coordinates: pd.DataFrame) -> pd.Series:
+    """Offshore grid cell (``CPA_ID``) of each plant.
+
+    Plants in ``existing_offshore_map.csv`` use its cell; the others use the cell
+    nearest to their coordinates.
+    """
+    offshore = Path(profile_dir) / OFFSHORE_DIR
+    mapped = pd.read_csv(offshore / OFFSHORE_PLANT_CELLS, usecols=["plant_id_eia", "CPA_ID"])
+    mapped = mapped.set_index(mapped["plant_id_eia"].astype(np.int64).rename("plant_id"))["CPA_ID"]
+    cells = pd.read_csv(offshore / OFFSHORE_CELLS, usecols=["CPA_ID", "latitude", "longitude"])
+    unknown = sorted(set(mapped) - set(cells["CPA_ID"]))
     if unknown:
-        raise ValueError(f"Unexpected sites in {legacy_path}: {sorted(unknown)}")
-    legacy["plant_id"] = legacy["site_id"].map(LEGACY_OFFSHORE_SITES)
-    plants = sorted(LEGACY_OFFSHORE_SITES.values())
+        raise ValueError(f"{OFFSHORE_PLANT_CELLS}: cells missing from {OFFSHORE_CELLS}: {unknown}")
+    others = [plant for plant in plants if plant not in mapped.index]
+    absent = sorted(set(others) - set(coordinates.index))
+    if absent:
+        raise ValueError(f"Offshore plants without coordinates: {absent}")
+    assigned = mapped.loc[mapped.index.isin(plants)]
+    if others:
+        index, km = nearest(coordinates.loc[others], cells)
+        far = [plant for plant, distance in zip(others, km) if distance > MAX_OFFSHORE_CELL_KM]
+        if far:
+            raise ValueError(
+                f"Offshore plants more than {MAX_OFFSHORE_CELL_KM:g} km from any cell: {far}"
+            )
+        logger.info(
+            "offshore_wind: %d plants use their nearest cell (at most %.1f km away)",
+            len(others), km.max(),
+        )
+        assigned = pd.concat([assigned, pd.Series(cells["CPA_ID"].to_numpy()[index], index=others)])
+    return assigned.astype(np.int64).loc[plants]
+
+
+def read_cell_profiles(path: Path, mapping_path: Path, cells) -> np.ndarray:
+    """Hours-by-cells capacity factors for ``cells`` (``CPA_ID`` values), in the order given."""
+    mapping = pd.read_csv(mapping_path, usecols=["CPA_ID", "output_col"])
+    if mapping["CPA_ID"].duplicated().any():
+        raise ValueError(f"{mapping_path}: duplicate cells")
+    column = mapping.set_index("CPA_ID")["output_col"].reindex(cells)
+    if column.isna().any():
+        raise ValueError(f"{mapping_path}: missing cells {column.index[column.isna()].tolist()}")
+    unique = np.unique(column.to_numpy(np.int64))
+    with h5py.File(path, "r") as h5:
+        values = h5["cf_profile"]
+        if values.shape != (HOURS_PER_YEAR, len(mapping)):
+            raise ValueError(
+                f"{path}: cf_profile has shape {values.shape}, expected ({HOURS_PER_YEAR}, {len(mapping)})"
+            )
+        data = values[:, unique]
+    return data[:, np.searchsorted(unique, column.to_numpy(np.int64))].astype(np.float32) / PROFILE_SCALE
+
+
+def build_offshore_profiles(sites, profile_dir, coordinates) -> pd.DataFrame:
+    """Offshore wind profiles from the per-cell offshore files."""
+    paths = {year: offshore_paths(profile_dir, year) for year in WEATHER_YEARS}
+    absent = [str(h5) for h5, _ in paths.values() if not h5.exists()]
+    if absent:
+        raise FileNotFoundError(f"Missing offshore profiles: {absent}")
+    plants = sorted(sites["plant_id"].unique().tolist())
     weights = profile_weights(sites, plants, None, "offshore_wind")
+    cells = assign_offshore_cells(weights.index.tolist(), profile_dir, coordinates)
+    matrix = weights.to_numpy(np.float32)
     frames = []
-    for year in OFFSHORE_WEATHER_YEARS:
-        rows = legacy.loc[legacy["weather_year"].eq(year)]
-        table = rows.pivot(index="time_index", columns="plant_id", values="value")
-        if table.shape != (HOURS_PER_YEAR, len(plants)) or table.isna().any().any():
-            raise ValueError(f"{legacy_path}: incomplete {year} profiles")
-        hourly = table[weights.index].to_numpy(np.float32) @ weights.to_numpy(np.float32)
+    for year, (h5, mapping) in paths.items():
+        hourly = read_cell_profiles(h5, mapping, cells.to_numpy()) @ matrix
         frames.append(tidy_profiles(hourly, weights.columns, year))
+        logger.info("offshore_wind %d: %d sites", year, weights.shape[1])
     return pd.concat(frames, ignore_index=True)
 
 
@@ -406,7 +462,7 @@ def main(argv: list[str] | None = None) -> None:
     add_source_options(parser)
     parser.add_argument(
         "--plant-profile-dir", type=Path,
-        help="Folder with the per-plant wind_{YEAR}.h5 and solar_{YEAR}.h5 files",
+        help="Folder with the per-plant wind_{YEAR}.h5 and solar_{YEAR}.h5 files and the offshore/ cell files",
     )
     parser.add_argument(
         "--metadata-only", action="store_true",
@@ -427,16 +483,14 @@ def main(argv: list[str] | None = None) -> None:
         )
         for tech, (sites, metadata) in groups.items():
             if tech == "offshore_wind":
-                profiles = build_offshore_profiles(sites, sources.fetch(LEGACY_OFFSHORE_SOURCE))
-                years, input_ids = OFFSHORE_WEATHER_YEARS, [LEGACY_OFFSHORE_SOURCE]
+                profiles = build_offshore_profiles(sites, args.plant_profile_dir, coordinates)
             else:
                 profiles = build_plant_profile_group(
                     tech, sites, args.plant_profile_dir, coordinates, offshore_plants
                 )
-                years, input_ids = WEATHER_YEARS, [PUDL_COORDINATES_SOURCE]
-            check_profiles(profiles, metadata, years, tech)
+            check_profiles(profiles, metadata, WEATHER_YEARS, tech)
             output = OUTPUT_DIR / TECHNOLOGIES[tech]["profiles"]
-            with sources.output(output, input_ids, outside_receipt=True) as staged:
+            with sources.output(output, [PUDL_COORDINATES_SOURCE], outside_receipt=True) as staged:
                 profiles.to_parquet(staged, compression="zstd", index=False)
             logger.info(
                 "Saved %s profiles to %s: %d sites, mean CF %.3f",
