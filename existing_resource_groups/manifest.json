@@ -1,5 +1,5 @@
 {
-  "data_version": "2026.12.09",
+  "data_version": "2026.12.10",
   "files": {
     "existing_hydro_conventional_reeds_ba_metadata.csv": {
       "history": [],
@@ -309,9 +309,9 @@
           "zenodo_doi": "10.5281/zenodo.24119965"
         }
       },
-      "last_updated": "2026-12-09",
+      "last_updated": "2026-12-10",
       "license": "cc-by-4.0",
-      "md5": "0d3fb00625ef8df13d01bc37421996e1",
+      "md5": "1b4cb8fffd23761093459727b1a10430",
       "scripts": [
         "scripts/build_wind_solar_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -322,7 +322,7 @@
           "source": "Hourly onshore wind capacity factors for weather years 2007\u20132013 and 2015\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
         }
       ],
-      "version": "2026-12-09"
+      "version": "2026-12-10"
     },
     "regional_hydro_True.json": {
       "history": [
@@ -451,9 +451,9 @@
           "zenodo_doi": "10.5281/zenodo.24119965"
         }
       },
-      "last_updated": "2026-12-09",
+      "last_updated": "2026-12-10",
       "license": "cc-by-4.0",
-      "md5": "c8dde3eebab1a531194eea0333083fc9",
+      "md5": "0c66e72198df105732d6d67556b838f4",
       "scripts": [
         "scripts/build_wind_solar_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -464,9 +464,9 @@
           "source": "Hourly utility-scale solar AC capacity factors for weather years 2007\u20132013 and 2015\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
         }
       ],
-      "version": "2026-12-09"
+      "version": "2026-12-10"
     }
   },
-  "generated_at_utc": "2026-12-09T22:16:38.937694+00:00",
+  "generated_at_utc": "2026-12-10T05:22:47.839511+00:00",
   "manifest_version": 1
 }

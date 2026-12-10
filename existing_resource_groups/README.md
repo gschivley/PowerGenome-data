@@ -25,9 +25,10 @@ characteristics and the nearest WTK/HRRR (wind) or NSRDB (solar) weather site,
 then calibrated to EIA-923 generation, with age degradation set to 2035 and no
 curtailment. Solar values are AC output divided by AC nameplate. A region's
 profile is the capacity-weighted mean of its plants' profiles. Plants without a
-per-plant profile, mostly units not yet operating, use the profile of the
-nearest plant of the same technology that has one, by distance between pinned
-PUDL EIA-860M plant coordinates. Profiles cover weather years 2007–2013 and
+per-plant profile use the profile of the nearest plant of the same technology
+that has one, by distance between pinned PUDL EIA-860M plant coordinates. Every
+operating or testing plant has its own profile; the plants that borrow one are
+under construction or planned (about 8 GW of wind and 36 GW of solar). Profiles cover weather years 2007–2013 and
 2015–2023 in UTC; 2014 is missing, as in the hydro and ReEDS weather-year
 profiles.
 
