@@ -12,7 +12,10 @@ The manifest (``data/manifest.json``) records, for every file in ``data/``:
   ``scripts/publish_zenodo.py`` can pin the data to the code version that produced it.
 * ``md5`` -- content hash of the file.
 * ``version`` and ``last_updated`` -- ISO date (``YYYY-MM-DD``) of the last change.
-* ``history`` -- append-only record of prior ``{version, last_updated, md5}`` entries.
+* ``changes`` -- the change note for this version: what changed, why, and what users
+  need to do differently (see ``scripts/change_notes.py``). Read from ``--notes``.
+* ``history`` -- append-only record of prior ``{version, last_updated, md5}`` entries,
+  each with its ``changes`` note when it had one.
 
 It also tracks two top-level versions:
 
@@ -25,6 +28,12 @@ Run from the repo root:
     uv run python scripts/update_data_manifest.py
     uv run python scripts/update_data_manifest.py --dry-run
     uv run python scripts/update_data_manifest.py --date 2026-08-11
+    uv run python scripts/update_data_manifest.py --notes changes.yml
+
+Every file the run adds or changes needs a change note in the ``--notes`` YAML file;
+without one the run stops and writes nothing (``--dry-run`` lists what is missing).
+A note with a ``version`` documents an earlier version that has none. The first run
+for a collection, which creates its manifest, needs no notes.
 
 Each Zenodo collection (see scripts/publish_zenodo.py) keeps its own manifest at the
 top of its folder, so update collections independently:
@@ -43,6 +52,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from build_reeds_geography import COUNTIES_FILE, GEOGRAPHY_FILE, ZONE_SETS
+from change_notes import ChangeNoteError, load_notes, stored_note
 from locked_sources import RECEIPT_SUFFIX, read_output_pins
 
 MANIFEST_VERSION = 1
@@ -605,8 +615,9 @@ def advance_entry(prior: dict, md5: str, date_str: str) -> dict:
     """Push the prior entry onto history and create a new current entry for a changed file."""
     history = list(prior.get("history", []))
     previous = {key: prior[key] for key in ("version", "last_updated", "md5")}
-    if "input_pins" in prior:
-        previous["input_pins"] = prior["input_pins"]
+    for key in ("input_pins", "changes"):
+        if key in prior:
+            previous[key] = prior[key]
     history.append(previous)
     entry = {
         "sources": _prior_sources(prior),
@@ -694,18 +705,68 @@ def write_manifest(manifest_path: Path, manifest: dict) -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
 
+class MissingChangeNotes(SystemExit):
+    """Raised when added or changed files have no change note; nothing is written."""
+
+
+def _apply_notes(files: dict[str, dict], notes: dict[str, list[dict]]) -> None:
+    """Attach each note to the manifest version it documents.
+
+    A note without ``version`` documents the file's current version, which for a
+    file this run changed is its new version. A note with ``version`` documents
+    that version. Every entry with that version gets the note, since changes
+    recorded on the same day share a version. A note given again for a version
+    that already has one replaces it.
+    """
+    unknown = sorted(set(notes) - set(files))
+    if unknown:
+        raise ChangeNoteError(
+            "notes name files that are not in this collection: " + ", ".join(unknown)
+        )
+    for filename, file_notes in notes.items():
+        entry = files[filename]
+        entries = [*entry.get("history", []), entry]
+        for note in file_notes:
+            version = note.get("version") or entry.get("version")
+            targets = [e for e in entries if e.get("version") == version]
+            if not targets:
+                raise ChangeNoteError(
+                    f"{filename}: no manifest version {version}; versions are "
+                    + ", ".join(str(e.get("version")) for e in entries)
+                )
+            new = stored_note(note)
+            replacing = any(t.get("changes") not in (None, new) for t in targets)
+            for target in targets:
+                target["changes"] = new
+            label = f"version {targets[-1].get('version')}"
+            if len(targets) > 1:
+                label += f", {len(targets)} entries"
+            print(f"[{'replaced' if replacing else 'noted'}]    {filename} ({label})")
+
+
 def update_manifest(
     data_dir: Path,
     manifest_path: Path,
     date_str: str,
     dry_run: bool = False,
     include_untracked: bool = False,
+    notes: dict[str, list[dict]] | None = None,
+    require_notes: bool = False,
 ) -> None:
+    """Rescan ``data_dir`` and write the manifest.
+
+    ``notes`` (from :func:`change_notes.load_notes`) are attached to the versions
+    they document. With ``require_notes``, every file this run adds or changes
+    must have a note, except on the run that creates the manifest; otherwise
+    nothing is written and :class:`MissingChangeNotes` is raised (a dry run only
+    reports it).
+    """
     existing = load_existing(manifest_path)
     old_files = existing.get("files", {})
     tracked = None if include_untracked else git_tracked_filenames(data_dir)
 
     files: dict[str, dict] = {}
+    recorded: set[str] = set()
     changed_any = False
     for path in sorted(data_dir.iterdir()):
         if (
@@ -728,6 +789,7 @@ def update_manifest(
         if prior is None:
             files[filename] = build_new_entry(filename, md5, date_str)
             print(f"[added]    {filename}")
+            recorded.add(filename)
             changed_any = True
         elif prior.get("md5") == md5 and (
             pins is None or prior.get("input_pins") in (None, pins)
@@ -740,6 +802,7 @@ def update_manifest(
         else:
             files[filename] = _advance_entry(filename, prior, md5, date_str)
             print(f"[changed]  {filename}")
+            recorded.add(filename)
             changed_any = True
         if pins is not None:
             files[filename]["input_pins"] = pins
@@ -753,6 +816,24 @@ def update_manifest(
             continue
         print(f"[removed]  {filename} (no longer in {data_dir.name}/)")
         changed_any = True
+
+    _apply_notes(files, notes or {})
+    if require_notes and existing:
+        missing = sorted(name for name in recorded if not files[name].get("changes"))
+        if missing:
+            message = (
+                "These files are new or changed but have no change note: "
+                + ", ".join(missing)
+                + ". Add a note for each to a YAML file and pass it with --notes, e.g.\n\n"
+                f"{missing[0]}:\n"
+                "  what: <what changed in the data: columns, rows, coverage, values>\n"
+                "  why: <the reason for the change>\n"
+                "  action: <optional: what users need to do differently>\n"
+            )
+            if dry_run:
+                print(f"\n[needs note] {message}")
+            else:
+                raise MissingChangeNotes(f"{message}\nNothing was written.")
 
     if changed_any:
         data_version = calver(date_str)
@@ -818,18 +899,32 @@ def parse_args(argv=None) -> argparse.Namespace:
         action="store_true",
         help="Include newly discovered files that git does not track.",
     )
+    parser.add_argument(
+        "--notes",
+        type=Path,
+        help=(
+            "YAML file of change notes (what, why, optional action and version) "
+            "keyed by file name. Required for every file the run adds or changes."
+        ),
+    )
     return parser.parse_args(argv)
 
 
 def main(argv=None) -> None:
     args = parse_args(argv)
-    update_manifest(
-        args.data_dir,
-        args.manifest,
-        args.date,
-        dry_run=args.dry_run,
-        include_untracked=args.include_untracked,
-    )
+    try:
+        notes = load_notes(args.notes) if args.notes else {}
+        update_manifest(
+            args.data_dir,
+            args.manifest,
+            args.date,
+            dry_run=args.dry_run,
+            include_untracked=args.include_untracked,
+            notes=notes,
+            require_notes=True,
+        )
+    except ChangeNoteError as exc:
+        raise SystemExit(f"Change notes: {exc}\nNothing was written.") from None
 
 
 if __name__ == "__main__":

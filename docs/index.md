@@ -305,6 +305,10 @@ where extra collections live in a top-level `sections` object of `data/manifest.
 - `input_pins` is the build's verified pin snapshot. It appears on per-file entries and, when
   available, on prior versions in their history. Older releases and mixed-source builds can have
   incomplete provenance.
+- `changes` is the change note for a version: `what` changed in the data (a sentence or a list of
+  bullets), `why`, and, optionally, an `action` users need to take. Each history entry keeps the
+  note of the version it records. Versions recorded before change notes existed have none until
+  one is added (see below).
 
 ### Update it
 
@@ -342,6 +346,50 @@ can add pin provenance without changing the release version.
   may be absent in a fresh checkout. Their existing records and checksums are retained. To intentionally
   retire an ignored artifact, remove its manifest entry and local file. Before running the publisher,
   build or download the manifest-listed Parquets locally; the publisher verifies their checksums.
+
+### Change notes
+
+Every file a run adds or changes needs a change note. Without one the run stops, lists the
+files, and writes nothing; `--dry-run` lists them without stopping. The run that creates a
+collection's manifest needs none. Write the notes in a YAML file keyed by file name and pass it
+with `--notes`:
+
+```yaml
+fuel_prices.parquet:
+  what:
+    - Adds a zone_set column. Rows for z134 are unchanged; z90 rows are new (262,350 rows).
+    - Prices are mapped to regions by census division from reeds_zone_geography.csv.
+  why: PowerGenome cases can now use the ReEDS z90 zone set.
+  action: Filter on zone_set, or select regions from one zone set, so prices are not doubled.
+```
+
+```bash
+uv run python scripts/update_data_manifest.py --notes changes.yml
+```
+
+A good note lets someone who uses the file decide whether they need to rerun anything:
+
+- **what:** columns added, removed or renamed; rows, regions, zone sets or weather years added or
+  removed; the size and direction of value changes against the previous version; method changes.
+- **why:** the reason: a new source vintage, a bug fix, new coverage.
+- **action:** anything users must do differently, such as new filters, renamed settings or a
+  rebuilt cache. Leave it out when nothing changes for them.
+
+A note can also document an earlier version that has none, by naming its `version`. Changes
+recorded on the same day share a version, and one note covers them all. A note given again for a
+version replaces the old one:
+
+```yaml
+plant_region_map.csv:
+  version: "2026-12-01"
+  what: Assigns each plant to a z134 and a z90 region (one row per zone_set and plant_id).
+  why: Support for the ReEDS z90 zone set.
+  action: Filter on zone_set before joining to generators.
+```
+
+`scripts/publish_zenodo.py` lists each file's notes, for every version since the last release,
+in the change list at the top of the Zenodo description. A production release stops when any of
+those versions has no note; see [Publishing to Zenodo](#publishing-to-zenodo).
 
 Run the tests with:
 
@@ -405,7 +453,13 @@ whole description.
   individual files retain their underlying-source license), plus a per-file table of each data element's own
   `version` (the date that element was last updated), `last_updated`, `md5`, its `license`, its
   `sources`, and its `scripts` (each rendered as `script @ <code tag>`, where the code tag is the
-  git tag the release was built from).
+  git tag the release was built from). Each added or updated file in the change list shows its
+  [change notes](#change-notes) for every version since the last release.
+- Requires a **change note** for every version of every file added or updated since the last
+  release, and a removal note (`removal_notes` in the release metadata) for every removed file. A
+  production release stops when one is missing, unless `--allow-missing-change-notes` is passed;
+  the sandbox warns. The first release of a collection needs none. `--dry-run` lists each change
+  with its note status for the environment it targets (`--production` for production).
 - Uploads **only files that changed** since the last published release (compared by `md5`), so the
   initial release uploads everything and later releases upload just the new/updated files. Files that
   were released before but are no longer in the manifest are removed from the draft.
