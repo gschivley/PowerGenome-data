@@ -309,5 +309,121 @@ class GitTrackedTests(unittest.TestCase):
         self.assertEqual(manifest["files"][SINGLE_SOURCE_FILE]["version"], "2026-08-12")
 
 
+NOTE = {"what": ["Adds a zone_set column."], "why": "Support z90.", "action": "Filter it."}
+
+
+class ChangeNoteTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data_dir = Path(tmp.name) / "data"
+        self.data_dir.mkdir()
+        self.manifest_path = self.data_dir / "manifest.json"
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("a")
+        MODULE.update_manifest(
+            self.data_dir, self.manifest_path, "2026-08-11", require_notes=True
+        )
+
+    def _update(self, date_str, notes=None, **kwargs):
+        MODULE.update_manifest(
+            self.data_dir, self.manifest_path, date_str,
+            notes=notes, require_notes=True, **kwargs,
+        )
+        return json.loads(self.manifest_path.read_text())["files"]
+
+    def test_first_run_needs_no_notes(self):
+        files = json.loads(self.manifest_path.read_text())["files"]
+        self.assertNotIn("changes", files[SINGLE_SOURCE_FILE])
+
+    def test_changed_file_without_note_writes_nothing(self):
+        before = self.manifest_path.read_text()
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        (self.data_dir / "new.csv").write_text("n")
+        with self.assertRaises(MODULE.MissingChangeNotes) as raised:
+            self._update("2026-08-12")
+        self.assertIn(f"{SINGLE_SOURCE_FILE}, new.csv", str(raised.exception))
+        self.assertEqual(self.manifest_path.read_text(), before)
+
+    def test_dry_run_reports_missing_notes_without_raising(self):
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        self._update("2026-08-12", dry_run=True)
+
+    def test_note_is_stored_and_moves_to_history_with_its_version(self):
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        files = self._update("2026-08-12", {SINGLE_SOURCE_FILE: [NOTE]})
+        self.assertEqual(files[SINGLE_SOURCE_FILE]["changes"], NOTE)
+
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("c")
+        later = {"what": "Rebuilt.", "why": "New source."}
+        files = self._update("2026-08-13", {SINGLE_SOURCE_FILE: [later]})
+        entry = files[SINGLE_SOURCE_FILE]
+        self.assertEqual(entry["changes"], later)
+        self.assertEqual(entry["history"][-1]["version"], "2026-08-12")
+        self.assertEqual(entry["history"][-1]["changes"], NOTE)
+        self.assertNotIn("changes", entry["history"][0])
+
+    def test_version_note_backfills_an_earlier_version(self):
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        current = {"what": "Rebuilt.", "why": "New source."}
+        backfill = dict(NOTE, version="2026-08-11")
+        files = self._update(
+            "2026-08-12", {SINGLE_SOURCE_FILE: [current, backfill]}
+        )
+        entry = files[SINGLE_SOURCE_FILE]
+        self.assertEqual(entry["changes"], current)
+        self.assertEqual(entry["history"][0]["changes"], NOTE)
+
+    def test_one_note_covers_changes_recorded_on_the_same_day(self):
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        files = self._update("2026-08-12", {SINGLE_SOURCE_FILE: [NOTE]})
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("c")
+        later = {"what": "Fixed the same-day build.", "why": "Bug."}
+        files = self._update("2026-08-12", {SINGLE_SOURCE_FILE: [later]})
+        entry = files[SINGLE_SOURCE_FILE]
+        self.assertEqual(entry["history"][-1]["version"], "2026-08-12")
+        self.assertEqual(entry["history"][-1]["changes"], later)
+        self.assertEqual(entry["changes"], later)
+
+    def test_note_on_unchanged_file_documents_its_current_version(self):
+        files = self._update("2026-08-12", {SINGLE_SOURCE_FILE: [NOTE]})
+        self.assertEqual(files[SINGLE_SOURCE_FILE]["changes"], NOTE)
+        self.assertEqual(files[SINGLE_SOURCE_FILE]["version"], "2026-08-11")
+
+    def test_notes_for_unknown_files_or_versions_are_errors(self):
+        for notes, message in (
+            ({"typo.csv": [NOTE]}, "not in this collection"),
+            ({SINGLE_SOURCE_FILE: [dict(NOTE, version="1999-01-01")]}, "no manifest version"),
+        ):
+            with self.subTest(notes=notes):
+                with self.assertRaisesRegex(MODULE.ChangeNoteError, message):
+                    self._update("2026-08-12", notes)
+
+    def test_cli_reads_notes_from_yaml(self):
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        notes_path = self.data_dir.parent / "notes.yml"
+        notes_path.write_text(
+            f"{SINGLE_SOURCE_FILE}:\n  what: Rebuilt.\n  why: New source.\n"
+        )
+        args = [
+            "--data-dir", str(self.data_dir), "--manifest", str(self.manifest_path),
+            "--date", "2026-08-12", "--notes", str(notes_path), "--include-untracked",
+        ]
+        MODULE.main(args)
+        files = json.loads(self.manifest_path.read_text())["files"]
+        self.assertEqual(
+            files[SINGLE_SOURCE_FILE]["changes"], {"what": "Rebuilt.", "why": "New source."}
+        )
+
+    def test_cli_without_notes_stops_on_a_change(self):
+        (self.data_dir / SINGLE_SOURCE_FILE).write_text("b")
+        args = [
+            "--data-dir", str(self.data_dir), "--manifest", str(self.manifest_path),
+            "--date", "2026-08-12", "--include-untracked",
+        ]
+        with self.assertRaises(SystemExit) as raised:
+            MODULE.main(args)
+        self.assertIn("--notes", str(raised.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

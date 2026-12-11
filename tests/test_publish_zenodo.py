@@ -302,6 +302,7 @@ class EnvironmentPersistenceTests(unittest.TestCase):
                         "version": "v1",
                         "license": "cc-zero",
                         "sources": [{"source": "Test fixture"}],
+                        "changes": {"what": "Test fixture data.", "why": "Testing."},
                     }
                 },
             }
@@ -425,6 +426,53 @@ class EnvironmentPersistenceTests(unittest.TestCase):
         sent = self.remote["set_metadata"].call_args.args[3]
         self.assertNotIn("removal_notes", sent)
         self.assertIn("Replaced by example.csv.", sent["description"])
+
+    def _drop_fixture_note(self, section="core"):
+        manifest = json.loads(self.manifests[section].read_text())
+        manifest["files"]["example.csv"].pop("changes")
+        self.manifests[section].write_text(json.dumps(manifest))
+
+    def _release_with_flags(self, environment, *extra):
+        flags = ["--collection", "core", "--sleep-seconds", "0", *extra]
+        if environment == "production":
+            flags.append("--production")
+        MODULE.run_release(MODULE.build_parser().parse_args(flags))
+
+    def test_production_release_refuses_an_added_file_without_a_change_note(self):
+        self._drop_fixture_note()
+        self.write_state({"releases": {"core": self.payload("production")}})
+        with self.assertRaises(SystemExit) as raised:
+            self._release_with_flags("production")
+        self.assertIn("example.csv (v1)", str(raised.exception))
+        self.assertIn("--allow-missing-change-notes", str(raised.exception))
+        self.remote["set_metadata"].assert_not_called()
+
+    def test_override_flag_and_sandbox_allow_a_missing_change_note(self):
+        self._drop_fixture_note()
+        for environment, extra in (
+            ("production", ("--allow-missing-change-notes",)),
+            ("sandbox", ()),
+        ):
+            with self.subTest(environment=environment):
+                self.write_state({"releases": {"core": self.payload(environment)}})
+                self._release_with_flags(environment, *extra)
+                description = self.remote["set_metadata"].call_args.args[3]["description"]
+                self.assertIn("no change note", description)
+
+    def test_production_release_refuses_a_removed_file_without_a_removal_note(self):
+        payload = self.payload("production")
+        payload.pop("removal_notes")
+        self.write_state({"releases": {"core": payload}})
+        with self.assertRaises(SystemExit) as raised:
+            self._release_with_flags("production")
+        self.assertIn("old.csv (removed)", str(raised.exception))
+
+    def test_change_note_reaches_the_release_description(self):
+        self.write_state({"releases": {"core": self.payload("production")}})
+        self._release_with_flags("production")
+        description = self.remote["set_metadata"].call_args.args[3]["description"]
+        self.assertIn("Test fixture data.", description)
+        self.assertIn("<strong>Why:</strong> Testing.", description)
 
     def test_alternating_environments_preserve_lineage_and_independent_histories(self):
         for original_env, target_env in (
@@ -656,6 +704,72 @@ class DescriptionTests(unittest.TestCase):
         self.assertIn("Files updated in this release", description)
         self.assertIn("Files removed in this release", description)
         self.assertIn("gone.csv", description)
+
+    def test_description_lists_notes_for_every_version_since_release(self):
+        info = {
+            "version": "2026-12-03",
+            "md5": "m3",
+            "changes": {
+                "what": ["Adds z90 rows.", "Adds a zone_set column."],
+                "why": "Support z90 & z134.",
+                "action": "Filter on zone_set.",
+            },
+            "history": [
+                {"version": "2026-11-01", "md5": "m1",
+                 "changes": {"what": "Released change.", "why": "Old."}},
+                {"version": "2026-11-19", "md5": "m2",
+                 "changes": {"what": "Refreshed the fleet.", "why": "New PUDL."}},
+            ],
+        }
+        manifest = {"data_version": "2026.12.03", "files": {"fuel.parquet": info}}
+        description = MODULE.build_description(
+            manifest, "core", manifest["files"], [], ["fuel.parquet"], [], False,
+            released_files={"fuel.parquet": {"md5": "m1"}},
+        )
+        self.assertNotIn("Released change.", description)
+        for text in (
+            "Refreshed the fleet.", "<li>Adds z90 rows.</li>",
+            "Support z90 &amp; z134.", "<strong>What to do:</strong> Filter on zone_set.",
+        ):
+            self.assertIn(text, description)
+        self.assertLess(
+            description.index("Refreshed the fleet."), description.index("Adds z90 rows.")
+        )
+
+    def test_metadata_hash_tracks_notes_but_not_for_unnoted_manifests(self):
+        manifest = deepcopy(MANIFEST)
+        before = MODULE.manifest_meta_hash(manifest)
+        # An absent note leaves the pre-notes hash alone.
+        manifest["files"]["core_a.csv"]["history"] = [{"version": "v0", "md5": "x"}]
+        self.assertEqual(MODULE.manifest_meta_hash(manifest), before)
+        manifest["files"]["core_a.csv"]["changes"] = {"what": "A.", "why": "B."}
+        with_note = MODULE.manifest_meta_hash(manifest)
+        self.assertNotEqual(with_note, before)
+        manifest["files"]["core_a.csv"]["changes"]["why"] = "C."
+        self.assertNotEqual(MODULE.manifest_meta_hash(manifest), with_note)
+
+    def test_release_missing_notes(self):
+        files = {
+            "new.csv": {"version": "v2", "md5": "n"},
+            "kept.csv": {"version": "v2", "md5": "b", "changes": {"what": "x", "why": "y"},
+                         "history": [{"version": "v1", "md5": "a"}]},
+        }
+        args = (files, ["new.csv"], ["kept.csv"], ["gone.csv", "noted.csv"])
+        released = {"kept.csv": {"md5": "a"}}
+        self.assertEqual(
+            MODULE.release_missing_notes(*args, True, released, {}), []
+        )
+        self.assertEqual(
+            MODULE.release_missing_notes(*args, False, released, {"noted.csv": "Why."}),
+            ["new.csv (v2)", "gone.csv (removed)"],
+        )
+
+    def test_parser_exposes_allow_missing_change_notes(self):
+        parser = MODULE.build_parser()
+        self.assertTrue(
+            parser.parse_args(["--allow-missing-change-notes"]).allow_missing_change_notes
+        )
+        self.assertFalse(parser.parse_args([]).allow_missing_change_notes)
 
     def test_readme_body_sits_below_change_note(self):
         import tempfile as _tempfile
