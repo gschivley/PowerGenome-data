@@ -2,6 +2,15 @@
   "data_version": "2026.12.15",
   "files": {
     "existing_hydro_conventional_reeds_ba_metadata.csv": {
+      "changes": {
+        "action": "Filter on zone_set. Region names repeat across zone sets.",
+        "what": [
+          "Adds a zone_set column, with 60 z134 and 56 z90 regions (previously 58 rows, z134 only).",
+          "id is now the region's county-footprint hash instead of the region name.",
+          "Capacities are rebuilt from the refreshed fleet, so some z134 values move (for example p1 3,712.8 to 3,633.8 MW)."
+        ],
+        "why": "Support for the ReEDS z90 zone set."
+      },
       "history": [],
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
@@ -19,6 +28,15 @@
       "version": "2026-12-01"
     },
     "existing_hydro_run_of_river_reeds_ba_metadata.csv": {
+      "changes": {
+        "action": "Filter on zone_set. Region names repeat across zone sets.",
+        "what": [
+          "Adds a zone_set column, with 87 z134 and 69 z90 regions (previously 87 rows, z134 only).",
+          "id is now the region's county-footprint hash instead of the region name.",
+          "Capacities are rebuilt from the refreshed fleet, so some z134 values move (for example p2 6,727.8 to 6,419.8 MW)."
+        ],
+        "why": "Support for the ReEDS z90 zone set."
+      },
       "history": [],
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
@@ -628,6 +646,10 @@
       "version": "2026-12-15"
     },
     "regional_hydro_True.json": {
+      "changes": {
+        "what": "Points to hydro_conventional.parquet instead of hydro_conventional_2007_2013.parquet.",
+        "why": "The profile file was renamed when more weather years were added."
+      },
       "history": [
         {
           "last_updated": "2026-08-31",
@@ -679,6 +701,10 @@
       "version": "2026-12-09"
     },
     "regional_small_hydro_True.json": {
+      "changes": {
+        "what": "Points to hydro_run_of_river.parquet instead of hydro_run_of_river_2007_2013.parquet.",
+        "why": "The profile file was renamed when more weather years were added."
+      },
       "history": [
         {
           "last_updated": "2026-08-31",
@@ -837,6 +863,6 @@
       "version": "2026-12-15"
     }
   },
-  "generated_at_utc": "2026-12-15T17:19:36.182726+00:00",
+  "generated_at_utc": "2026-12-15T17:20:07.295596+00:00",
   "manifest_version": 1
 }
