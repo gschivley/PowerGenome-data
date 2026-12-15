@@ -1,5 +1,5 @@
 """
-Generate hourly hydroelectric generation profiles by region for 2007-13 and 2015-23.
+Generate hourly hydroelectric generation profiles by region for 2007-13 and 2016-23.
 
 This script:
 1. Merges plant-region mappings with generator data to identify hydro plants
@@ -10,10 +10,10 @@ This script:
 6. Outputs tidy parquet files with site_id, weather_year, time_index, value
 7. Writes one resource-group metadata CSV per hydro type (zone_set, region, capacity_mw, id)
 
-Weather years come in two periods, 2007-13 and 2015-23 (``WEATHER_PERIODS``).
-2014 is left out, matching the gap in the ReEDS weather-year profiles. Each period
-is filled and smoothed on its own, so adding 2015-23 leaves 2007-13 unchanged and
-the weekly smoothing never runs across the missing year.
+Weather years come in two periods, 2007-13 and 2016-23 (``WEATHER_PERIODS``).
+2014 and 2015 are left out, matching the ReEDS weather-year profiles. Each period
+is filled and smoothed on its own, so the second period leaves 2007-13 unchanged and
+the weekly smoothing never runs across the missing years.
 
 Within each period, months come from, in order of preference:
 
@@ -65,9 +65,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 PUDL_MONTHLY_SOURCE = "pudl/out_eia__monthly_generators.parquet"
-# Weather-year periods, each built separately. 2014 is missing from the ReEDS
-# weather-year profiles, so the hydro profiles skip it too.
-WEATHER_PERIODS = ((2007, 2013), (2015, 2023))
+# Weather-year periods, each built separately. 2014 and 2015 are missing from the
+# ReEDS weather-year profiles, so the hydro profiles skip them too.
+WEATHER_PERIODS = ((2007, 2013), (2016, 2023))
 WEATHER_YEARS = [year for first, last in WEATHER_PERIODS for year in range(first, last + 1)]
 START_YEAR = WEATHER_PERIODS[0][0]
 HOURS_PER_WEEK = 168

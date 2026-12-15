@@ -29,8 +29,8 @@ per-plant profile use the profile of the nearest plant of the same technology
 that has one, by distance between pinned PUDL EIA-860M plant coordinates. Every
 operating or testing plant has its own profile; the plants that borrow one are
 under construction or planned (about 8 GW of wind and 36 GW of solar). Profiles cover weather years 2007–2013 and
-2015–2023 in UTC; 2014 is missing, as in the hydro and ReEDS weather-year
-profiles.
+2016–2023 in UTC; 2014 and 2015 are missing, as in the hydro and ReEDS
+weather-year profiles.
 
 Offshore wind profiles come from reV/SAM profiles of each offshore weather cell,
 in the same weather years. They are not calibrated, because EIA has too little
@@ -71,8 +71,8 @@ assign generation to the correct hydro type. It fills missing historical
 months using the same region's monthly averages, 2014–2025 data, or same-type
 donors in the state or nationally. It then repeats monthly values hourly,
 applies a one-week smoothing window, and checks that each metadata site
-has 8,760 hours for each of weather years 2007–2013 and 2015–2023. 2014 is
-left out, matching the gap in the ReEDS weather-year profiles. Each of the two
+has 8,760 hours for each of weather years 2007–2013 and 2016–2023. 2014 and
+2015 are left out, matching the ReEDS weather-year profiles. Each of the two
 periods is filled and smoothed separately, so smoothing never spans the gap.
 
 Generated profile Parquets are local build outputs, published with this
@@ -84,7 +84,7 @@ collection on Zenodo.
 
 **Wind and solar profiles** — `onshore_wind.parquet`, `solar_photovoltaic.parquet` and `offshore_wind.parquet`: hourly capacity factors (`site_id`, `weather_year`, `time_index`, `value`), one site per county footprint, built as described in *Method* above.
 
-**Hydro profiles** — `hydro_conventional.parquet` and `hydro_run_of_river.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013 and 2015–2023.
+**Hydro profiles** — `hydro_conventional.parquet` and `hydro_run_of_river.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013 and 2016–2023.
 
 **Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) each point at their matching metadata CSV and profile Parquet.
 
@@ -95,4 +95,4 @@ file in this folder as a resource group.
 ## Notes
 
 - All resources are keyed by ReEDS county footprint; PowerGenome selects existing sites by region name within the model's zone set.
-- Onshore wind, solar and offshore wind cover weather years 2007–2013 and 2015–2023.
+- Onshore wind, solar and offshore wind cover weather years 2007–2013 and 2016–2023.

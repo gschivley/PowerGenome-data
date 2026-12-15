@@ -58,10 +58,10 @@ OUTPUT_DIR = Path("existing_resource_groups")
 
 PUDL_COORDINATES_SOURCE = "pudl/core_eia860m__changelog_generators.parquet"
 
-# Weather years of the per-plant and per-cell profiles. 2014 is missing, as in the
+# Weather years of the per-plant and per-cell profiles. 2014 and 2015 are missing, as in the
 # ReEDS weather-year profiles and the hydro profiles. Each year has 8760 hours from
 # Jan 1 00:00 UTC; leap years keep Feb 29 and omit Dec 31.
-WEATHER_PERIODS = ((2007, 2013), (2015, 2023))
+WEATHER_PERIODS = ((2007, 2013), (2016, 2023))
 WEATHER_YEARS = [year for first, last in WEATHER_PERIODS for year in range(first, last + 1)]
 HOURS_PER_YEAR = 8760
 PROFILE_SCALE = 1000
