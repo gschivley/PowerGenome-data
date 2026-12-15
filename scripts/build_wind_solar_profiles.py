@@ -491,7 +491,17 @@ def main(argv: list[str] | None = None) -> None:
             check_profiles(profiles, metadata, WEATHER_YEARS, tech)
             output = OUTPUT_DIR / TECHNOLOGIES[tech]["profiles"]
             with sources.output(output, [PUDL_COORDINATES_SOURCE], outside_receipt=True) as staged:
-                profiles.to_parquet(staged, compression="zstd", index=False)
+                profiles.to_parquet(
+                    staged,
+                    compression="zstd",
+                    compression_level=9,
+                    index=False,
+                    # time_index counts 1-8760 for every site, so delta encoding stores it in
+                    # almost nothing; a dictionary would not. Capacity-weighted values are
+                    # nearly all distinct, so a dictionary does not help them either.
+                    use_dictionary=["site_id", "weather_year"],
+                    column_encoding={"time_index": "DELTA_BINARY_PACKED"},
+                )
             logger.info(
                 "Saved %s profiles to %s: %d sites, mean CF %.3f",
                 tech, output, profiles["site_id"].nunique(), profiles["value"].mean(),

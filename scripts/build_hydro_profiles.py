@@ -72,6 +72,7 @@ WEATHER_YEARS = [year for first, last in WEATHER_PERIODS for year in range(first
 START_YEAR = WEATHER_PERIODS[0][0]
 HOURS_PER_WEEK = 168
 HOURS_PER_YEAR = 8760
+PROFILE_DECIMALS = 3
 
 # Years used to build a monthly shape for regions without usable data in a period.
 # Keep the fallback years fixed across PUDL releases.
@@ -844,9 +845,25 @@ def build_hydro_profiles(zone_sets, parquet_path, sources) -> None:
         )
         if output_df.isnull().any().any():
             raise ValueError(f"{hydro_type}: profiles contain null values")
+        # Match the wind and solar profiles: capacity factors to three decimals (their
+        # per-plant inputs are stored as capacity factor x 1000) in the same dtypes.
+        # Monthly EIA data carries no finer precision.
+        output_df = output_df.astype(
+            {"weather_year": "int16", "time_index": "int16", "value": "float32"}
+        )
+        output_df["value"] = output_df["value"].round(PROFILE_DECIMALS)
         output_file = OUTPUT_DIR / PROFILE_FILENAME.format(hydro_type=hydro_type)
         with sources.output(output_file, input_ids, outside_receipt=True) as staged:
-            output_df.to_parquet(staged, compression="zstd", index=False)
+            output_df.to_parquet(
+                staged,
+                compression="zstd",
+                compression_level=9,
+                index=False,
+                # time_index counts 1-8760 for every site, so delta encoding stores it in
+                # almost nothing; a dictionary would not.
+                use_dictionary=["site_id", "weather_year", "value"],
+                column_encoding={"time_index": "DELTA_BINARY_PACKED"},
+            )
         logger.info(
             f"Saved {hydro_type} profiles to {output_file}: {len(output_df):,} rows, "
             f"{output_df['site_id'].nunique()} sites, values "
