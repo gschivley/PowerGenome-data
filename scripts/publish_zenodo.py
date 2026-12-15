@@ -56,6 +56,13 @@ Files missing a "license" or carrying only placeholder sources ("Unknown -
 document me") are flagged: a warning in the sandbox, and a refusal in
 production unless --allow-undocumented is passed.
 
+Each file added or updated since the last release must have a change note
+("changes": what changed, why, and what users need to do) on every manifest
+version recorded since then, and each removed file a removal note. The notes
+are listed under each file in the description's change list. Missing notes
+are a warning in the sandbox and a refusal in production unless
+--allow-missing-change-notes is passed. See scripts/change_notes.py.
+
 Defaults to the Zenodo sandbox. Production requires --production or
 USE_PRODUCTION=true. Publishing requires --publish; without it a draft is
 created/updated and the draft URL is printed.
@@ -82,6 +89,13 @@ import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
+
+from change_notes import (
+    missing_change_notes,
+    unreleased_versions,
+    version_entries,
+    versions_html,
+)
 
 try:
     import requests
@@ -513,6 +527,15 @@ def manifest_meta_hash(
             for script, info in (provenance or {}).get("scripts", {}).items()
         },
     }
+    # Change notes are in the description too. Add the key only when some file
+    # has a note, so manifests from before notes existed keep their earlier hash.
+    notes = {
+        name: [entry.get("changes") for entry in version_entries(info)]
+        for name, info in manifest["files"].items()
+        if any(entry.get("changes") for entry in version_entries(info))
+    }
+    if notes:
+        relevant["changes"] = notes
     payload = json.dumps(relevant, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()
 
@@ -557,6 +580,30 @@ def undocumented_files(manifest_files: dict) -> list[str]:
         ):
             bad.append(name)
     return bad
+
+
+def release_missing_notes(
+    files: dict,
+    added: list[str],
+    updated: list[str],
+    removed: list[str],
+    initial: bool,
+    released_files: dict[str, dict] | None,
+    removal_notes: dict[str, str] | None,
+) -> list[str]:
+    """Changes in a release that have no note, as readable labels.
+
+    Added and updated files need a ``changes`` note on every version recorded
+    since the last release; removed files need a removal note. The first
+    release of a collection needs none.
+    """
+    if initial:
+        return []
+    missing = missing_change_notes(files, added, updated, released_files)
+    missing += [
+        f"{name} (removed)" for name in removed if not (removal_notes or {}).get(name)
+    ]
+    return missing
 
 
 def licensing_paragraph(files: dict) -> str:
@@ -633,22 +680,29 @@ def build_description(
     else:
         changes_html = []
         if added:
+            added_items = [
+                f"<li><code>{esc(name)}</code>"
+                f"{versions_html(unreleased_versions(files[name], None))}</li>"
+                for name in added
+            ]
             changes_html.append(
-                f"<p><strong>Files added in this release:</strong></p><ul>{names_html(added)}</ul>"
+                "<p><strong>Files added in this release:</strong></p><ul>"
+                + "".join(added_items)
+                + "</ul>"
             )
         if updated:
             updated_items = []
             for name in updated:
                 info = files[name]
-                previous = previous_released_version(
-                    info, (released_files or {}).get(name, {}).get("md5")
-                )
+                released_md5 = (released_files or {}).get(name, {}).get("md5")
+                previous = previous_released_version(info, released_md5)
                 suffix = (
                     f" ({esc(previous)} &rarr; {esc(info.get('version') or 'Unknown')})"
                     if previous
                     else ""
                 )
-                updated_items.append(f"<li><code>{esc(name)}</code>{suffix}</li>")
+                notes = versions_html(unreleased_versions(info, released_md5))
+                updated_items.append(f"<li><code>{esc(name)}</code>{suffix}{notes}</li>")
             changes_html.append(
                 "<p><strong>Files updated in this release:</strong></p><ul>"
                 + "".join(updated_items)
@@ -1564,6 +1618,31 @@ def release_section(
             )
         log(f"[{section}] warning: {message}")
 
+    # Every added, updated or removed file needs a change note, so the record
+    # says what changed and why (production only; sandbox warns). The first
+    # release of a collection has nothing to compare against.
+    unnoted = release_missing_notes(
+        manifest_files,
+        added,
+        updated,
+        removed,
+        initial,
+        released_files,
+        released.get("removal_notes")
+        or section_metadata(state, section).get("removal_notes"),
+    )
+    if unnoted:
+        message = "versions without a change note: " + ", ".join(unnoted)
+        if environment == "production" and not getattr(
+            args, "allow_missing_change_notes", False
+        ):
+            sys.exit(
+                f"[{section}] Refusing production release: {message}. Add notes with "
+                "update_data_manifest.py --notes (removed files take a removal note), "
+                "or re-run with --allow-missing-change-notes."
+            )
+        log(f"[{section}] warning: {message}")
+
     # Publishing files that aren't in git history leaves a record with no
     # reproducible commit behind it. Refuse unless --allow-dirty is passed.
     dirty = uncommitted_release_files(manifest_files, data_dir, manifest_path)
@@ -1943,6 +2022,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--allow-missing-change-notes",
+        action="store_true",
+        help=(
+            "Proceed even when files added, updated or removed since the last "
+            "release lack a change note (only needed for production releases; "
+            "the sandbox only warns)."
+        ),
+    )
+    parser.add_argument(
         "--collection",
         action="append",
         choices=list(COLLECTIONS),
@@ -1962,6 +2050,65 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def print_change_notes(
+    args, section: str, files: dict, state: dict, environment: str
+) -> bool:
+    """Print each change since the last release with its note status.
+
+    Returns True when missing notes would block a production release.
+    """
+    released = section_release(state, section, environment)
+    released_files = (
+        normalize_released_files(released.get("files", {}))
+        if released.get("published")
+        else {}
+    )
+    if not released_files:
+        print(f"  change notes: first {environment} release; none required")
+        return False
+    added = [name for name in files if name not in released_files]
+    updated = [
+        name
+        for name, info in files.items()
+        if name in released_files and released_files[name].get("md5") != info.get("md5")
+    ]
+    removed = [name for name in released_files if name not in files]
+    if not (added or updated or removed):
+        print(f"  change notes: no file changes since the last {environment} release")
+        return False
+    removal_notes = released.get("removal_notes") or section_metadata(
+        state, section
+    ).get("removal_notes")
+    unnoted = release_missing_notes(
+        files, added, updated, removed, False, released_files, removal_notes
+    )
+    print(f"  changes since the last {environment} release:")
+    for kind, names in (("added", added), ("updated", updated)):
+        for name in sorted(names):
+            released_md5 = (
+                released_files[name].get("md5") if kind == "updated" else None
+            )
+            for entry in unreleased_versions(files[name], released_md5):
+                label = f"{name} ({entry.get('version') or 'unknown version'})"
+                status = "noted" if label not in unnoted else "NO CHANGE NOTE"
+                print(f"    {kind:<8}{label}: {status}")
+    for name in sorted(removed):
+        status = "NO REMOVAL NOTE" if f"{name} (removed)" in unnoted else "noted"
+        print(f"    removed {name}: {status}")
+    if not unnoted:
+        return False
+    if environment == "production" and not getattr(
+        args, "allow_missing_change_notes", False
+    ):
+        print(
+            f"  ERROR: {len(unnoted)} change(s) without a note would block a "
+            "production release"
+        )
+        return True
+    print(f"  WARNING: {len(unnoted)} change(s) without a note")
+    return False
+
+
 def dry_run(args) -> None:
     project_root = Path.cwd()
     manifests = load_manifests(args, project_root)
@@ -1969,6 +2116,18 @@ def dry_run(args) -> None:
     sections = requested_sections(args)
     print(f"data version: {manifests[CORE_SECTION]['data_version']}")
     blocked = False
+    state_path = project_root / ".zenodo.json"
+    state = (
+        normalize_release_state(json.loads(state_path.read_text(encoding="utf-8")))
+        if state_path.exists()
+        else {}
+    )
+    environment = (
+        "production"
+        if getattr(args, "use_production", False) or truthy_env("USE_PRODUCTION")
+        else "sandbox"
+    )
+    notes_blocked = False
     for section in sections:
         if section not in manifests:
             print(f"\n[{section}] not present in manifest; skipping")
@@ -1997,6 +2156,8 @@ def dry_run(args) -> None:
             (data_dir / n).stat().st_size for n in files if (data_dir / n).exists()
         )
         print(f"  total bytes: {total / 1e6:.1f} MB")
+        if print_change_notes(args, section, files, state, environment):
+            notes_blocked = True
         manifest_path = collection_manifest_path(project_root, section, flag_manifest)
         print(
             f"  ships with deposit: {MANIFEST_FILENAME}"
@@ -2021,6 +2182,8 @@ def dry_run(args) -> None:
             blocked = True
     if blocked:
         sys.exit("script provenance check failed; see errors above")
+    if notes_blocked:
+        sys.exit("change notes are missing for a production release; see errors above")
 
 
 def main() -> None:

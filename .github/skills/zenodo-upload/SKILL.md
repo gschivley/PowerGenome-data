@@ -76,6 +76,11 @@ Recommended defaults if the user does not specify:
   recommended).
 - The script verifies manifest md5s against the files on disk; run
   `scripts/update_data_manifest.py` before releasing if they mismatch.
+- A production release refuses to run when a file added or updated since the
+  last release has a version without a change note (`changes` in the manifest),
+  or a removed file has no removal note; add the notes or pass
+  `--allow-missing-change-notes` (not recommended). Never write a note's
+  content yourself without the user confirming what changed and why.
 - Zenodo limits: at most 100 files and 50 GB per record (checked by the script).
 
 ## Workflow
@@ -90,10 +95,15 @@ hand-edited lists and backfills known files from a seed map. Update the manifest
 after changing data files:
 
 ```bash
-uv run python scripts/update_data_manifest.py
-uv run python scripts/update_data_manifest.py --data-dir resource_profiles --manifest resource_profiles/manifest.json
-uv run python scripts/update_data_manifest.py --data-dir existing_resource_groups --manifest existing_resource_groups/manifest.json
+uv run python scripts/update_data_manifest.py --notes changes.yml
+uv run python scripts/update_data_manifest.py --data-dir resource_profiles --manifest resource_profiles/manifest.json --notes changes.yml
+uv run python scripts/update_data_manifest.py --data-dir existing_resource_groups --manifest existing_resource_groups/manifest.json --notes changes.yml
 ```
+
+Every file a run adds or changes needs a change note (`what`, `why`, optional
+`action`) in the `--notes` YAML file, or the run writes nothing. See "Change
+notes" in `docs/index.md` for the format and for adding a note to an earlier
+version.
 
 ### 2. Dry run
 
@@ -186,6 +196,7 @@ Re-running `--publish` after an identical release is a no-op.
 | `--collection` | Only release this collection; repeatable. Choices: `core`, `profiles`, `existing_resource_groups`. |
 | `--allow-dirty` | Publish even when release files differ from git HEAD. |
 | `--allow-script-drift` | Publish even when referenced scripts changed since the latest git tag or a declared script path is not tracked (a reachable tag is still required; the description marks the drift). |
+| `--allow-missing-change-notes` | Publish to production even when files added, updated or removed since the last release lack a change note (the description marks each version with no note). |
 | `--sleep-seconds` | Delay between file uploads (default 1.0). |
 | `--upload-retries` | Retries for a failed file upload (default 3). |
 | `--upload-retry-delay` | Base delay in seconds between upload retries (default 5.0; doubles each retry). |
