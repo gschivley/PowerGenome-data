@@ -60,26 +60,40 @@ def test_county_profiles_roll_within_year_and_preserve_index(
     result.to_parquet(parquet, index=False)
     actual = pd.read_parquet(parquet)
     assert list(actual.columns) == ["time_index", "region", "weather_year", "value", "datetime_utc"]
-    assert actual.dtypes.astype(str).tolist() == ["int64", "category", "int32", "float32", "datetime64[ns, UTC]"]
+    assert actual.dtypes.astype(str).tolist() == ["int32", "category", "int16", "float32", "datetime64[ns, UTC]"]
     assert actual.region.drop_duplicates().tolist() == ["p1", "p2"]
     expected_regions = {
-        "p1": np.average(values[:, :2], weights=weights, axis=1).astype("float32"),
+        "p1": np.average(values[:, :2], weights=weights, axis=1),
         "p2": values[:, 2],
     }
     for region, unshifted in expected_regions.items():
         regional = actual[actual.region == region]
-        assert regional.weather_year.unique().tolist() == list(years[:3])
-        np.testing.assert_array_equal(regional.time_index, np.arange(3 * 8760))
+        # Every year is kept, across the 2013-2016 gap, with one index running through them.
+        assert regional.weather_year.unique().tolist() == list(years)
+        np.testing.assert_array_equal(regional.time_index, np.arange(len(years) * 8760))
         assert regional.datetime_utc.is_unique
-        for i, year in enumerate(years[:3]):
+        for i, year in enumerate(years):
             block = regional[regional.weather_year == year]
             source_year = unshifted[i * 8760:(i + 1) * 8760]
-            np.testing.assert_array_equal(block.value.iloc[:6], source_year[-6:])
-            np.testing.assert_array_equal(block.value.iloc[6:], source_year[:-6])
-            assert block.value.to_numpy().sum(dtype=np.float64) == source_year.sum(dtype=np.float64)
+            # Values sit on the rounding grid; ties may round either way, so allow one step.
+            step = 10.0 ** -MODULE.PROFILE_DECIMALS
+            scaled = block.value.to_numpy(dtype=np.float64) / step
+            assert np.abs(scaled - np.round(scaled)).max() < 1e-2
+            np.testing.assert_allclose(block.value.iloc[:6], source_year[-6:], rtol=0, atol=step * 1.01)
+            np.testing.assert_allclose(block.value.iloc[6:], source_year[:-6], rtol=0, atol=step * 1.01)
             expected_end = f"{year}-12-{'31' if year == 2007 else '30'} 23:00"
             expected_labels = pd.date_range(f"{year}-01-01", expected_end, freq="h", tz="UTC")
             pd.testing.assert_index_equal(pd.DatetimeIndex(block.datetime_utc), expected_labels.rename("datetime_utc"))
+
+
+def test_max_weather_year_drops_later_years(county_inputs):
+    dates = [
+        pd.date_range(f"{year}-01-01", periods=8760, freq="h", tz="Etc/GMT+6")
+        for year in (2013, 2016)
+    ]
+    write_county_h5(county_inputs["generation_profiles_path"], dates[0].append(dates[1]).map(str))
+    result = MODULE.build_distributed_profiles(**county_inputs, max_weather_year=2013)
+    assert result.weather_year.unique().tolist() == [2013]
 
 
 @pytest.mark.parametrize("offset", ["", "+00:00", "-05:00", "-06:30"])
@@ -115,9 +129,12 @@ def test_county_cli_records_only_the_inputs_each_output_used(
 ):
     days = pd.date_range("2013-01-01", periods=8760, freq="h", tz="Etc/GMT+6")
     write_county_h5(county_inputs["generation_profiles_path"], days.map(str))
+    # z90 merges both counties of the z134 fixture's p1 and p2 into one zone.
+    z90_mapping = b"FIPS,r\n01001,AL\n01003,AL\n02001,AL\n"
     payloads = {
         MODULE.DISTPV_CAP_PATH: county_inputs["county_capacity_path"].read_bytes(),
-        MODULE.COUNTY2ZONE_PATH: county_inputs["mapping_path"].read_bytes(),
+        MODULE.COUNTY2ZONE_PATHS["z134"]: county_inputs["mapping_path"].read_bytes(),
+        MODULE.COUNTY2ZONE_PATHS["z90"]: z90_mapping,
     }
     if mode == "population":
         payloads[MODULE.COUNTY_POPULATION_PATH] = county_inputs["county_population_path"].read_bytes()
@@ -152,13 +169,22 @@ def test_county_cli_records_only_the_inputs_each_output_used(
         destination.write_bytes(value)
 
     monkeypatch.chdir(tmp_path)
-    args = ["build_new_pg_dg_inputs.py", "--sources-lock", str(lockfile), "--cache-dir", str(cache)]
+    args = [
+        "build_new_pg_dg_inputs.py", "--sources-lock", str(lockfile), "--cache-dir", str(cache),
+        "--output-dir", ".",
+    ]
     args.extend(["--skip-profiles"] if mode == "skip" else ["--weight-by", mode])
     monkeypatch.setattr(sys, "argv", args)
     MODULE.main()
 
     capacity = json.loads(receipt_path("distributed_capacity.parquet").read_text())
-    assert set(capacity["input_pins"]) == {MODULE.DISTPV_CAP_PATH, MODULE.COUNTY2ZONE_PATH}
+    assert set(capacity["input_pins"]) == {MODULE.DISTPV_CAP_PATH, *MODULE.COUNTY2ZONE_PATHS.values()}
+    table = pd.read_parquet("distributed_capacity.parquet")
+    assert table.columns.tolist() == ["region", "capacity_mw", "year", "zone_set"]
+    totals = table.groupby(["zone_set", "region"], observed=True)["capacity_mw"].sum()
+    assert totals.to_dict() == pytest.approx(
+        {("z134", "p1"): 4 / 1.1, ("z134", "p2"): 2 / 1.1, ("z90", "AL"): 6 / 1.1}, abs=0.05
+    )
     receipt = receipt_path("distributed_profiles.parquet")
     if mode == "skip":
         assert not receipt.exists()
@@ -166,5 +192,10 @@ def test_county_cli_records_only_the_inputs_each_output_used(
         profiles = json.loads(receipt.read_text())
         weights = MODULE.COUNTY_POPULATION_PATH if mode == "population" else MODULE.DISTPV_CAP_PATH
         assert set(profiles["input_pins"]) == {
-            MODULE.DISTPV_CF_FILENAME, MODULE.REMOTE_FILES_PATH, MODULE.COUNTY2ZONE_PATH, weights,
+            MODULE.DISTPV_CF_FILENAME, MODULE.REMOTE_FILES_PATH, *MODULE.COUNTY2ZONE_PATHS.values(),
+            weights,
+        }
+        profiles = pd.read_parquet("distributed_profiles.parquet")
+        assert profiles.groupby("zone_set", observed=True)["region"].unique().map(sorted).to_dict() == {
+            "z134": ["p1", "p2"], "z90": ["AL"],
         }

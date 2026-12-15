@@ -32,3 +32,18 @@ def test_transmission_resolution_is_opt_in(tmp_path):
     assert legacy["region_from"].tolist() == ["p1"]
     with pytest.raises(SystemExit, match="without zone_set"):
         load_and_validate_data(hierarchy_path, tx_path, "z90")
+
+
+def test_zone_catalog_hierarchy_is_filtered_by_zone_set(tmp_path):
+    catalog = tmp_path / "reeds_zone_geography.csv"
+    catalog.write_text("zone_set,region,st\nz134,p1,AA\nz90,A,AA\nz90,B,BB\n")
+    tx_path = tmp_path / "transmission.csv"
+    tx_path.write_text(
+        "region_from,region_to,firm_ttc_mw,zone_set\nA,B,10,z90\np1,p2,5,z134\n"
+    )
+    hierarchy, tx = load_and_validate_data(catalog, tx_path, "z90")
+    assert hierarchy["ba"].tolist() == ["A", "B"]
+    assert tx["region_from"].tolist() == ["A"]
+    tx_path.write_text("region_from,region_to,firm_ttc_mw,zone_set\nX,Y,1,z48\n")
+    with pytest.raises(SystemExit, match="No hierarchy rows"):
+        load_and_validate_data(catalog, tx_path, "z48")

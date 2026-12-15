@@ -2,8 +2,12 @@
 Build distributed generation inputs for PowerGenome.
 
 Creates two tables:
-1. distributed_capacity: region, capacity_mw, year
-2. distributed_profiles: time_index, region, weather_year, value, datetime_utc
+1. distributed_capacity: region, capacity_mw, year, zone_set
+2. distributed_profiles: time_index, region, weather_year, value, datetime_utc, zone_set
+
+Both tables hold every ReEDS zone set in ``ZONE_SETS`` (z134 and z90). Filter on
+``zone_set`` before use; regions are aggregated from the same county data with
+each zone set's own county map.
 
 The command verifies its ReEDS inputs against sources.lock.json.
 The transformation functions accept local paths. ReEDS provides
@@ -13,12 +17,16 @@ distributed PV data at the *county* level rather than by BA region:
 - hourly county-level capacity factors: cf_distpv_county.h5 (hosted on
   Zenodo; the download URL is resolved from inputs/remote_files.csv)
 - county population: inputs/disaggregation/county_population.csv
-- county-to-BA mapping: inputs/zones/z134/county2zone.csv
+- county-to-zone mappings: inputs/zones/<zone_set>/county2zone.csv
 
 Outputs are kept at the BA (ReEDS region) level: county capacities are
 summed to each BA, and the county capacity-factor profiles are averaged
 to each BA weighted by county capacity (the same weighting ReEDS uses in
 calculate_regional_distpv_cf) or optionally by county population.
+
+Profiles cover every weather year in the county file up to ``--max-weather-year``
+(default 2023): 2007-2013 and 2016-2023, the ReEDS weather years. The file has no
+2014 or 2015.
 
 Note that capacity is in MWdc. Use an ILR of 1.1 (from ReEDS discussion)
 https://github.com/NREL/ReEDS-2.0/discussions/227#discussioncomment-13069190
@@ -32,12 +40,13 @@ from typing import Union
 import numpy as np
 import pandas as pd
 
+from build_reeds_geography import ZONE_SETS
 from locked_sources import SourceLock, add_source_options
 
 REMOTE_FILES_PATH = "remote_files.csv"
 DISTPV_SCEN = "stscen2023_mid_case"
 DISTPV_CAP_PATH = f"dgen_model_inputs/{DISTPV_SCEN}/distpvcap_{DISTPV_SCEN}.csv"
-COUNTY2ZONE_PATH = "zones/z134/county2zone.csv"
+COUNTY2ZONE_PATHS = {zone_set: f"zones/{zone_set}/county2zone.csv" for zone_set in ZONE_SETS}
 COUNTY_POPULATION_PATH = "disaggregation/county_population.csv"
 DISTPV_CF_FILENAME = "cf_distpv_county.h5"
 
@@ -46,6 +55,24 @@ DISTPV_CF_FILENAME = "cf_distpv_county.h5"
 CAP_MIN = 0.0001
 HOURS_PER_WEATHER_YEAR = 8760
 SOURCE_UTC_OFFSET_HOURS = -6
+# The last weather year in the ReEDS county file.
+MAX_WEATHER_YEAR = 2023
+# County capacity factors come in steps of 0.0005, so four decimals keep every source step
+# while dropping the spurious digits that capacity-weighted averaging adds.
+PROFILE_DECIMALS = 4
+# Parquet settings shared with the other profile files: Zstandard level 9; time_index and
+# datetime_utc rise steadily within each region, so delta encoding stores them in almost
+# nothing. Rounded values take about 8,000 distinct values, so a dictionary suits them too
+# (as in the hydro profiles); it cuts the file from 44 to 29 MB.
+PROFILE_PARQUET_OPTIONS = {
+    "compression": "zstd",
+    "compression_level": 9,
+    "use_dictionary": ["region", "weather_year", "value", "zone_set"],
+    "column_encoding": {
+        "time_index": "DELTA_BINARY_PACKED",
+        "datetime_utc": "DELTA_BINARY_PACKED",
+    },
+}
 
 
 def read_county2zone(mapping_path: Union[str, Path]) -> pd.Series:
@@ -199,14 +226,15 @@ def build_distributed_profiles(
     mapping_path: Union[str, Path],
     weight_year: int = 2035,
     weight_by: str = "capacity",
-    max_weather_year: int = 2013,
+    max_weather_year: int = MAX_WEATHER_YEAR,
 ) -> pd.DataFrame:
     """
     Build hourly BA capacity-factor profiles with timezone-aware UTC labels.
 
     Reads county-level capacity factors, aggregates them to BA regions using
     a capacity-weighted (or population-weighted) average, and cyclically shifts
-    each weather year from fixed UTC−06:00 to UTC. Values are not rescaled.
+    each weather year from fixed UTC−06:00 to UTC. Values are rounded to
+    ``PROFILE_DECIMALS`` but not rescaled.
     """
     # Defer heavy imports so script can run without them if skipping profiles
     import h5py
@@ -277,14 +305,28 @@ def build_distributed_profiles(
 
     distributed_profiles = pd.concat(df_list, ignore_index=True)
     distributed_profiles["region"] = distributed_profiles["region"].astype("category")
+    distributed_profiles["time_index"] = distributed_profiles["time_index"].astype("int32")
     distributed_profiles["weather_year"] = distributed_profiles["weather_year"].astype(
-        "int32"
+        "int16"
     )
-    distributed_profiles["value"] = distributed_profiles["value"].astype("float32")
+    distributed_profiles["value"] = (
+        distributed_profiles["value"].round(PROFILE_DECIMALS).astype("float32")
+    )
 
     return distributed_profiles[
         ["time_index", "region", "weather_year", "value", "datetime_utc"]
     ]
+
+
+def with_zone_sets(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Stack one table per zone set, labelled by a categorical zone_set column."""
+    combined = pd.concat(
+        [table.assign(zone_set=zone_set) for zone_set, table in tables.items()],
+        ignore_index=True,
+    )
+    combined["region"] = combined["region"].astype(str).astype("category")
+    combined["zone_set"] = combined["zone_set"].astype("category")
+    return combined
 
 
 def main():
@@ -320,26 +362,42 @@ def main():
     parser.add_argument(
         "--max-weather-year",
         type=int,
-        default=2013,
-        help="Include weather years up to and including this year (default: 2013)",
+        default=MAX_WEATHER_YEAR,
+        help=f"Include weather years up to and including this year (default: {MAX_WEATHER_YEAR})",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("data"),
+        help="Directory for both Parquet outputs (default: data)",
     )
     add_source_options(parser)
     args = parser.parse_args()
     sources = SourceLock(args.cache_dir, args.sources_lock)
 
-    print("Building distributed capacity table...")
+    output_dir = args.output_dir
     county_capacity_path = sources.fetch(DISTPV_CAP_PATH)
-    mapping_path = sources.fetch(COUNTY2ZONE_PATH)
-    distributed_capacity = build_distributed_capacity(
-        county_capacity_path=county_capacity_path,
-        mapping_path=mapping_path,
-        ilr=args.ilr,
+    mapping_paths = {zone_set: sources.fetch(path) for zone_set, path in COUNTY2ZONE_PATHS.items()}
+
+    print("Building distributed capacity table...")
+    distributed_capacity = with_zone_sets(
+        {
+            zone_set: build_distributed_capacity(
+                county_capacity_path=county_capacity_path,
+                mapping_path=mapping_path,
+                ilr=args.ilr,
+            )
+            for zone_set, mapping_path in mapping_paths.items()
+        }
     )
 
     # Save distributed capacity
-    output_capacity_path = "distributed_capacity.parquet"
-    with sources.output(output_capacity_path, (DISTPV_CAP_PATH, COUNTY2ZONE_PATH)) as output:
-        distributed_capacity.to_parquet(output, index=False, compression="zstd")
+    output_capacity_path = output_dir / "distributed_capacity.parquet"
+    capacity_pins = (DISTPV_CAP_PATH, *COUNTY2ZONE_PATHS.values())
+    with sources.output(output_capacity_path, capacity_pins) as output:
+        distributed_capacity.to_parquet(
+            output, index=False, compression="zstd", compression_level=9
+        )
     print(f"Saved distributed capacity to {output_capacity_path}")
     print(f"  Shape: {distributed_capacity.shape}")
     print(f"  Columns: {list(distributed_capacity.columns)}")
@@ -354,20 +412,25 @@ def main():
         weight_pin = COUNTY_POPULATION_PATH if args.weight_by == "population" else DISTPV_CAP_PATH
         population_path = sources.fetch(weight_pin) if args.weight_by == "population" else None
 
-        distributed_profiles = build_distributed_profiles(
-            generation_profiles_path=distpv_h5,
-            county_capacity_path=county_capacity_path,
-            county_population_path=population_path,
-            mapping_path=mapping_path,
-            weight_year=args.weight_year,
-            weight_by=args.weight_by,
-            max_weather_year=args.max_weather_year,
+        distributed_profiles = with_zone_sets(
+            {
+                zone_set: build_distributed_profiles(
+                    generation_profiles_path=distpv_h5,
+                    county_capacity_path=county_capacity_path,
+                    county_population_path=population_path,
+                    mapping_path=mapping_path,
+                    weight_year=args.weight_year,
+                    weight_by=args.weight_by,
+                    max_weather_year=args.max_weather_year,
+                )
+                for zone_set, mapping_path in mapping_paths.items()
+            }
         )
         # Save distributed profiles
-        output_profiles_path = "distributed_profiles.parquet"
-        profile_pins = (DISTPV_CF_FILENAME, REMOTE_FILES_PATH, COUNTY2ZONE_PATH, weight_pin)
+        output_profiles_path = output_dir / "distributed_profiles.parquet"
+        profile_pins = (DISTPV_CF_FILENAME, REMOTE_FILES_PATH, *COUNTY2ZONE_PATHS.values(), weight_pin)
         with sources.output(output_profiles_path, profile_pins) as output:
-            distributed_profiles.to_parquet(output, index=False, compression="zstd")
+            distributed_profiles.to_parquet(output, index=False, **PROFILE_PARQUET_OPTIONS)
         print(f"Saved distributed profiles to {output_profiles_path}")
         print(f"  Shape: {distributed_profiles.shape}")
         print(f"  Columns: {list(distributed_profiles.columns)}")
