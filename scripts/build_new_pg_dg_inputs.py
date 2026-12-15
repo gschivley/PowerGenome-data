@@ -28,8 +28,12 @@ Profiles cover every weather year in the county file up to ``--max-weather-year`
 (default 2023): 2007-2013 and 2016-2023, the ReEDS weather years. The file has no
 2014 or 2015.
 
-Note that capacity is in MWdc. Use an ILR of 1.1 (from ReEDS discussion)
-https://github.com/NREL/ReEDS-2.0/discussions/227#discussioncomment-13069190
+ReEDS county capacity is in MW DC, and the county capacity factors are per MW DC
+(clipped at the inverter limit, 1/ILR). Both outputs are put on an AC basis with
+ReEDS' distributed PV inverter loading ratio (``ilr_dist`` in the pinned
+inputs/scalars.csv): capacity is divided by it and capacity factors are multiplied
+by it, so AC capacity times the AC profile equals ReEDS' DC capacity times its DC
+capacity factor.
 """
 
 import argparse
@@ -49,6 +53,8 @@ DISTPV_CAP_PATH = f"dgen_model_inputs/{DISTPV_SCEN}/distpvcap_{DISTPV_SCEN}.csv"
 COUNTY2ZONE_PATHS = {zone_set: f"zones/{zone_set}/county2zone.csv" for zone_set in ZONE_SETS}
 COUNTY_POPULATION_PATH = "disaggregation/county_population.csv"
 DISTPV_CF_FILENAME = "cf_distpv_county.h5"
+SCALARS_PATH = "scalars.csv"
+ILR_SCALAR = "ilr_dist"
 
 # A tiny capacity floor used when weighting profiles, matching ReEDS, so
 # counties/BAs with (near) zero capacity don't produce divide-by-zero NaNs.
@@ -57,8 +63,9 @@ HOURS_PER_WEATHER_YEAR = 8760
 SOURCE_UTC_OFFSET_HOURS = -6
 # The last weather year in the ReEDS county file.
 MAX_WEATHER_YEAR = 2023
-# County capacity factors come in steps of 0.0005, so four decimals keep every source step
-# while dropping the spurious digits that capacity-weighted averaging adds.
+# County capacity factors come in steps of 0.0005 (0.000605 once converted to AC), so four
+# decimals keep every source step while dropping the spurious digits that capacity-weighted
+# averaging adds.
 PROFILE_DECIMALS = 4
 # Parquet settings shared with the other profile files: Zstandard level 9; time_index and
 # datetime_utc rise steadily within each region, so delta encoding stores them in almost
@@ -96,10 +103,26 @@ def read_county2zone(mapping_path: Union[str, Path]) -> pd.Series:
     return county2zone
 
 
+def read_ilr(scalars_path: Union[str, Path], name: str = ILR_SCALAR) -> float:
+    """Read an inverter loading ratio (MW DC per MW AC) from ReEDS' scalars.csv.
+
+    The file has no header: each line is ``name,value,description``, and some
+    descriptions hold unbalanced quotes, so only the first two fields are parsed.
+    """
+    for line in Path(scalars_path).read_text().splitlines():
+        key, _, rest = line.partition(",")
+        if key.strip() == name:
+            value = float(rest.split(",", 1)[0])
+            if not 1 <= value <= 2:
+                raise ValueError(f"Implausible {name} in {scalars_path}: {value}")
+            return value
+    raise ValueError(f"{name} not found in {scalars_path}")
+
+
 def build_distributed_capacity(
     county_capacity_path: Union[str, Path],
     mapping_path: Union[str, Path],
-    ilr: float = 1.1,
+    ilr: float,
 ) -> pd.DataFrame:
     """
     Build distributed capacity table with columns: region, capacity_mw, year.
@@ -224,6 +247,7 @@ def build_distributed_profiles(
     county_capacity_path: Union[str, Path],
     county_population_path: Union[str, Path, None],
     mapping_path: Union[str, Path],
+    ilr: float,
     weight_year: int = 2035,
     weight_by: str = "capacity",
     max_weather_year: int = MAX_WEATHER_YEAR,
@@ -233,8 +257,9 @@ def build_distributed_profiles(
 
     Reads county-level capacity factors, aggregates them to BA regions using
     a capacity-weighted (or population-weighted) average, and cyclically shifts
-    each weather year from fixed UTC−06:00 to UTC. Values are rounded to
-    ``PROFILE_DECIMALS`` but not rescaled.
+    each weather year from fixed UTC−06:00 to UTC. The county capacity factors are
+    per MW DC; multiplying by ``ilr`` gives capacity factors per MW AC, matching
+    the AC capacity table. Values are rounded to ``PROFILE_DECIMALS``.
     """
     # Defer heavy imports so script can run without them if skipping profiles
     import h5py
@@ -283,6 +308,8 @@ def build_distributed_profiles(
         .sum()
         .T.div(regional_weights, axis=1)
     )
+    # Per MW DC to per MW AC.
+    regional_cf = regional_cf * ilr
 
     # Rotate each validated year independently, including across the year boundary.
     hours_by_year = np.arange(len(utc_index)).reshape(-1, HOURS_PER_WEATHER_YEAR)
@@ -342,8 +369,9 @@ def main():
     parser.add_argument(
         "--ilr",
         type=float,
-        default=1.1,
-        help="Inverter loading ratio to convert DC to AC (default: 1.1)",
+        default=None,
+        help="Inverter loading ratio (MW DC per MW AC) for the AC conversion "
+        f"(default: {ILR_SCALAR} from the pinned ReEDS scalars.csv)",
     )
     parser.add_argument(
         "--weight-year",
@@ -378,6 +406,9 @@ def main():
     output_dir = args.output_dir
     county_capacity_path = sources.fetch(DISTPV_CAP_PATH)
     mapping_paths = {zone_set: sources.fetch(path) for zone_set, path in COUNTY2ZONE_PATHS.items()}
+    ilr_pins = () if args.ilr is not None else (SCALARS_PATH,)
+    ilr = args.ilr if args.ilr is not None else read_ilr(sources.fetch(SCALARS_PATH))
+    print(f"Inverter loading ratio for the AC conversion: {ilr}")
 
     print("Building distributed capacity table...")
     distributed_capacity = with_zone_sets(
@@ -385,7 +416,7 @@ def main():
             zone_set: build_distributed_capacity(
                 county_capacity_path=county_capacity_path,
                 mapping_path=mapping_path,
-                ilr=args.ilr,
+                ilr=ilr,
             )
             for zone_set, mapping_path in mapping_paths.items()
         }
@@ -393,7 +424,7 @@ def main():
 
     # Save distributed capacity
     output_capacity_path = output_dir / "distributed_capacity.parquet"
-    capacity_pins = (DISTPV_CAP_PATH, *COUNTY2ZONE_PATHS.values())
+    capacity_pins = (DISTPV_CAP_PATH, *COUNTY2ZONE_PATHS.values(), *ilr_pins)
     with sources.output(output_capacity_path, capacity_pins) as output:
         distributed_capacity.to_parquet(
             output, index=False, compression="zstd", compression_level=9
@@ -419,6 +450,7 @@ def main():
                     county_capacity_path=county_capacity_path,
                     county_population_path=population_path,
                     mapping_path=mapping_path,
+                    ilr=ilr,
                     weight_year=args.weight_year,
                     weight_by=args.weight_by,
                     max_weather_year=args.max_weather_year,
@@ -428,7 +460,9 @@ def main():
         )
         # Save distributed profiles
         output_profiles_path = output_dir / "distributed_profiles.parquet"
-        profile_pins = (DISTPV_CF_FILENAME, REMOTE_FILES_PATH, *COUNTY2ZONE_PATHS.values(), weight_pin)
+        profile_pins = (
+            DISTPV_CF_FILENAME, REMOTE_FILES_PATH, *COUNTY2ZONE_PATHS.values(), weight_pin, *ilr_pins,
+        )
         with sources.output(output_profiles_path, profile_pins) as output:
             distributed_profiles.to_parquet(output, index=False, **PROFILE_PARQUET_OPTIONS)
         print(f"Saved distributed profiles to {output_profiles_path}")

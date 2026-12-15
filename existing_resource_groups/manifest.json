@@ -11,7 +11,13 @@
         ],
         "why": "Support for the ReEDS z90 zone set."
       },
-      "history": [],
+      "history": [
+        {
+          "last_updated": "2026-11-24",
+          "md5": "5f55d56f89a880c6507fc7d674efe2ec",
+          "version": "2026-11-24"
+        }
+      ],
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
       "md5": "dd50f4e1f04405d5ede6735a809f50c0",
@@ -37,7 +43,13 @@
         ],
         "why": "Support for the ReEDS z90 zone set."
       },
-      "history": [],
+      "history": [
+        {
+          "last_updated": "2026-11-24",
+          "md5": "18c78e9c0a757cdb4ba06ffa005d4407",
+          "version": "2026-11-24"
+        }
+      ],
       "last_updated": "2026-12-01",
       "license": "cc-by-4.0",
       "md5": "ddadd8efa086ea2e86d68c5a72a5a2e7",
@@ -156,127 +168,13 @@
           "Replaces hydro_conventional_2007_2013.parquet.",
           "Weather years are now 2007-2013 and 2016-2023 (15 years). 2014 and 2015 are skipped, and each period is gap-filled and smoothed separately.",
           "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 108 sites (previously 58).",
-          "Built from PUDL v2026.11.0 monthly generation and the refreshed plant-region map.",
-          "Compared with the 2026-12-03 build, which included 2015, 2015 is removed and only the first 84 hours of 2016 change, because the one-week smoothing no longer reaches back into December 2015.",
-          "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32; weather_year and time_index are int16. Values change by at most 0.0005, and 212 hours below 0.0005 become 0.",
-          "Stored with Zstandard level 9 and delta-encoded time_index."
+          "Rebuilt from PUDL v2026.11.0 monthly generation and the refreshed plant-region map. For z134, the 2007-2013 mean capacity factor changes by more than 1% in 4 of 58 regions (more than 5% in 1); the mean is 0.372, previously 0.373.",
+          "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32 (previously float64); weather_year and time_index are int16 (previously int32).",
+          "Stored with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
-        "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years. 2015 is dropped because ReEDS has no load or new-build profiles for it."
+        "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years. 2015 is left out because ReEDS has no load or new-build profiles for it."
       },
-      "history": [
-        {
-          "last_updated": "2026-08-31",
-          "md5": "a1a3d2ce5507293f8f7d0917e7d07877",
-          "version": "2026-08-31"
-        },
-        {
-          "last_updated": "2026-09-24",
-          "md5": "b14d026d1b4ec6cd51eec21c009cabd7",
-          "version": "2026-09-24"
-        },
-        {
-          "last_updated": "2026-11-19",
-          "md5": "36780b764b9282cca8ade50e2cf1e1a6",
-          "version": "2026-11-19"
-        },
-        {
-          "input_pins": {
-            "pudl/out_eia__monthly_generators.parquet": {
-              "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            },
-            "zones/z134/hierarchy.csv": {
-              "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z134/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            },
-            "zones/z90/hierarchy.csv": {
-              "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z90/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            }
-          },
-          "last_updated": "2026-12-01",
-          "md5": "72203d19b2e5ee678906e66ccce24136",
-          "version": "2026-12-01"
-        },
-        {
-          "input_pins": {
-            "pudl/out_eia__monthly_generators.parquet": {
-              "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            },
-            "zones/z134/hierarchy.csv": {
-              "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z134/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            },
-            "zones/z90/hierarchy.csv": {
-              "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z90/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            }
-          },
-          "last_updated": "2026-12-03",
-          "md5": "9216c80b75253b0074580ab4e4f7028d",
-          "version": "2026-12-03"
-        },
-        {
-          "changes": {
-            "action": "Use the new file name in any settings that name the profile directly. Join to the metadata on id, which is now the footprint hash.",
-            "what": [
-              "Replaces hydro_conventional_2007_2013.parquet.",
-              "Weather years are now 2007-2013 and 2016-2023 (15 years). 2014 and 2015 are skipped, and each period is gap-filled and smoothed separately.",
-              "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 108 sites (previously 58).",
-              "Built from PUDL v2026.11.0 monthly generation and the refreshed plant-region map.",
-              "Compared with the 2026-12-03 build, which included 2015, 2015 is removed and only the first 84 hours of 2016 change, because the one-week smoothing no longer reaches back into December 2015.",
-              "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32; weather_year and time_index are int16. Values change by at most 0.0005, and 212 hours below 0.0005 become 0.",
-              "Stored with Zstandard level 9 and delta-encoded time_index."
-            ],
-            "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years. 2015 is dropped because ReEDS has no load or new-build profiles for it."
-          },
-          "input_pins": {
-            "pudl/out_eia__monthly_generators.parquet": {
-              "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            },
-            "zones/z134/hierarchy.csv": {
-              "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z134/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            },
-            "zones/z90/hierarchy.csv": {
-              "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z90/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            }
-          },
-          "last_updated": "2026-12-15",
-          "md5": "41db4c9c83ef49d7a07ecf6ebd61bd67",
-          "version": "2026-12-15"
-        }
-      ],
+      "history": [],
       "input_pins": {
         "pudl/out_eia__monthly_generators.parquet": {
           "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
@@ -322,127 +220,13 @@
           "Replaces hydro_run_of_river_2007_2013.parquet.",
           "Weather years are now 2007-2013 and 2016-2023 (15 years). 2014 and 2015 are skipped, and each period is gap-filled and smoothed separately.",
           "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 143 sites (previously 87).",
-          "Built from PUDL v2026.11.0 monthly generation and the refreshed plant-region map.",
-          "Compared with the 2026-12-03 build, which included 2015, 2015 is removed and only the first 84 hours of 2016 change, because the one-week smoothing no longer reaches back into December 2015.",
-          "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32; weather_year and time_index are int16. Values change by at most 0.0005, and 32,264 hours below 0.0005 (about 0.2%) become 0.",
-          "Stored with Zstandard level 9 and delta-encoded time_index."
+          "Rebuilt from PUDL v2026.11.0 monthly generation and the refreshed plant-region map. For z134, the 2007-2013 mean capacity factor changes by more than 1% in 13 of 87 regions (more than 5% in 8); the mean is 0.375, previously 0.378.",
+          "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32 (previously float64); weather_year and time_index are int16 (previously int32).",
+          "Stored with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
-        "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years. 2015 is dropped because ReEDS has no load or new-build profiles for it."
+        "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years. 2015 is left out because ReEDS has no load or new-build profiles for it."
       },
-      "history": [
-        {
-          "last_updated": "2026-08-31",
-          "md5": "31afc0f401c76b47ba02a994fc9f24ec",
-          "version": "2026-08-31"
-        },
-        {
-          "last_updated": "2026-09-24",
-          "md5": "bfb8dac7611c08666be6afa136619641",
-          "version": "2026-09-24"
-        },
-        {
-          "last_updated": "2026-11-19",
-          "md5": "c882a5172e36079c15456227fb47de21",
-          "version": "2026-11-19"
-        },
-        {
-          "input_pins": {
-            "pudl/out_eia__monthly_generators.parquet": {
-              "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            },
-            "zones/z134/hierarchy.csv": {
-              "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z134/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            },
-            "zones/z90/hierarchy.csv": {
-              "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z90/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            }
-          },
-          "last_updated": "2026-12-01",
-          "md5": "fbd7cf655180995c3e82576dcabeb4f8",
-          "version": "2026-12-01"
-        },
-        {
-          "input_pins": {
-            "pudl/out_eia__monthly_generators.parquet": {
-              "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            },
-            "zones/z134/hierarchy.csv": {
-              "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z134/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            },
-            "zones/z90/hierarchy.csv": {
-              "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z90/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            }
-          },
-          "last_updated": "2026-12-03",
-          "md5": "376a9b9fa572eef7eb9fdd351b85a9e2",
-          "version": "2026-12-03"
-        },
-        {
-          "changes": {
-            "action": "Use the new file name in any settings that name the profile directly. Join to the metadata on id, which is now the footprint hash.",
-            "what": [
-              "Replaces hydro_run_of_river_2007_2013.parquet.",
-              "Weather years are now 2007-2013 and 2016-2023 (15 years). 2014 and 2015 are skipped, and each period is gap-filled and smoothed separately.",
-              "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 143 sites (previously 87).",
-              "Built from PUDL v2026.11.0 monthly generation and the refreshed plant-region map.",
-              "Compared with the 2026-12-03 build, which included 2015, 2015 is removed and only the first 84 hours of 2016 change, because the one-week smoothing no longer reaches back into December 2015.",
-              "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32; weather_year and time_index are int16. Values change by at most 0.0005, and 32,264 hours below 0.0005 (about 0.2%) become 0.",
-              "Stored with Zstandard level 9 and delta-encoded time_index."
-            ],
-            "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years. 2015 is dropped because ReEDS has no load or new-build profiles for it."
-          },
-          "input_pins": {
-            "pudl/out_eia__monthly_generators.parquet": {
-              "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/out_eia__monthly_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            },
-            "zones/z134/hierarchy.csv": {
-              "checksum": "sha256:058c41c75f1c959c797afb2e9440a0df3330fa7f67337cf72c88b622f3403cd5",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z134/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            },
-            "zones/z90/hierarchy.csv": {
-              "checksum": "sha256:4b6fae6d4be6d33ab8a1c8fc41315b436ad2edc6463086b0b8321a3d1bb45f45",
-              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
-              "kind": "github",
-              "path": "inputs/zones/z90/hierarchy.csv",
-              "repository": "ReEDS-Model/ReEDS"
-            }
-          },
-          "last_updated": "2026-12-15",
-          "md5": "d2c343c44281153b49315c78d5c41108",
-          "version": "2026-12-15"
-        }
-      ],
+      "history": [],
       "input_pins": {
         "pudl/out_eia__monthly_generators.parquet": {
           "checksum": "sha256:592c38eb62a5b5e8be02d5283bdd58b2833c5fce1c3e03cd030e2d1efca8891f",
@@ -490,54 +274,11 @@
           "Capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles for every modeled offshore unit, including projects under construction or planned. Operating plants use their modeled cell, others the nearest cell.",
           "Weather years 2007-2013 and 2016-2023 (previously 2007-2013).",
           "The unweighted mean capacity factor across sites is 0.463 (previously 0.529).",
-          "Stored with Zstandard level 9 and delta-encoded time_index. value has no dictionary encoding. Values are unchanged."
+          "weather_year is int16 (previously int64). Stored with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
         "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years, and coverage of planned offshore projects. 2014 and 2015 are left out because ReEDS has no load or new-build profiles for them."
       },
-      "history": [
-        {
-          "input_pins": {
-            "pudl/core_eia860m__changelog_generators.parquet": {
-              "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "report_month": "2026-09",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            }
-          },
-          "last_updated": "2026-12-10",
-          "md5": "070315ca4defea08f05280f1f6e3c499",
-          "version": "2026-12-10"
-        },
-        {
-          "changes": {
-            "action": "Use the new file name in any settings that name the profile directly. Join to the metadata on id, which is now the footprint hash.",
-            "what": [
-              "Replaces existing_osw_profiles_tidy.parquet.",
-              "One site per ReEDS county footprint (site_id is the footprint hash from reeds_zone_geography.csv), covering z134 and z90. 6 sites (previously 4, z134 only).",
-              "Capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles for every modeled offshore unit, including projects under construction or planned. Operating plants use their modeled cell, others the nearest cell.",
-              "Weather years 2007-2013 and 2016-2023 (previously 2007-2013).",
-              "The unweighted mean capacity factor across sites is 0.463 (previously 0.529).",
-              "Stored with Zstandard level 9 and delta-encoded time_index. value has no dictionary encoding. Values are unchanged."
-            ],
-            "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years, and coverage of planned offshore projects. 2014 and 2015 are left out because ReEDS has no load or new-build profiles for them."
-          },
-          "input_pins": {
-            "pudl/core_eia860m__changelog_generators.parquet": {
-              "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "report_month": "2026-09",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            }
-          },
-          "last_updated": "2026-12-15",
-          "md5": "898b11a715ff0212dc76e6e27ac2f8a2",
-          "version": "2026-12-15"
-        }
-      ],
+      "history": [],
       "input_pins": {
         "pudl/core_eia860m__changelog_generators.parquet": {
           "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
@@ -572,54 +313,11 @@
           "Capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 for the current fleet. Plants under construction or planned use the nearest profiled plant.",
           "Weather years 2007-2013 and 2016-2023 (previously 2007-2013).",
           "Values are lower after calibration. The unweighted mean capacity factor across sites is 0.338 (previously 0.431).",
-          "Stored with Zstandard level 9 and delta-encoded time_index. value has no dictionary encoding. Values are unchanged."
+          "value is stored as float32 (previously float64), with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
         "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years, with profiles that match the current fleet's reported generation. 2014 and 2015 are left out because ReEDS has no load or new-build profiles for them."
       },
-      "history": [
-        {
-          "input_pins": {
-            "pudl/core_eia860m__changelog_generators.parquet": {
-              "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "report_month": "2026-09",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            }
-          },
-          "last_updated": "2026-12-10",
-          "md5": "f2cf9c515099c771c4fad991c1890f2b",
-          "version": "2026-12-10"
-        },
-        {
-          "changes": {
-            "action": "Use the new file name in any settings that name the profile directly. Join to the metadata on id, which is now the footprint hash.",
-            "what": [
-              "Replaces existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet.",
-              "One site per ReEDS county footprint (site_id is the footprint hash from reeds_zone_geography.csv), covering z134 and z90. 130 sites (previously 80, z134 only, keyed by region name).",
-              "Capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 for the current fleet. Plants under construction or planned use the nearest profiled plant.",
-              "Weather years 2007-2013 and 2016-2023 (previously 2007-2013).",
-              "Values are lower after calibration. The unweighted mean capacity factor across sites is 0.338 (previously 0.431).",
-              "Stored with Zstandard level 9 and delta-encoded time_index. value has no dictionary encoding. Values are unchanged."
-            ],
-            "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years, with profiles that match the current fleet's reported generation. 2014 and 2015 are left out because ReEDS has no load or new-build profiles for them."
-          },
-          "input_pins": {
-            "pudl/core_eia860m__changelog_generators.parquet": {
-              "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "report_month": "2026-09",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            }
-          },
-          "last_updated": "2026-12-15",
-          "md5": "4eb8e099d6653ce34c5d01c9876783d2",
-          "version": "2026-12-15"
-        }
-      ],
+      "history": [],
       "input_pins": {
         "pudl/core_eia860m__changelog_generators.parquet": {
           "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
@@ -657,9 +355,9 @@
           "version": "2026-08-31"
         },
         {
-          "last_updated": "2026-12-01",
-          "md5": "2f29b3591f171eeeed8e4bdce6b01147",
-          "version": "2026-12-01"
+          "last_updated": "2026-11-24",
+          "md5": "a0824d4f3cf01f37f1156adeb9e8a79d",
+          "version": "2026-11-24"
         }
       ],
       "last_updated": "2026-12-03",
@@ -712,9 +410,9 @@
           "version": "2026-08-31"
         },
         {
-          "last_updated": "2026-12-01",
-          "md5": "81fba4cb56018a8a5e917bf4f42eff13",
-          "version": "2026-12-01"
+          "last_updated": "2026-11-24",
+          "md5": "02dca3f967c00cea271b7799c52565b6",
+          "version": "2026-11-24"
         }
       ],
       "last_updated": "2026-12-03",
@@ -789,54 +487,11 @@
           "Capacity-weighted means of per-plant reV/SAM AC profiles calibrated to EIA-923 for the current fleet. Plants under construction or planned use the nearest profiled plant.",
           "Weather years 2007-2013 and 2016-2023 (previously 2007-2013).",
           "Values are lower after calibration. The unweighted mean capacity factor across sites is 0.198 (previously 0.236).",
-          "Stored with Zstandard level 9 and delta-encoded time_index. value has no dictionary encoding. Values are unchanged."
+          "value is stored as float32 (previously float64), with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
         "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years, with profiles that match the current fleet's reported generation. 2014 and 2015 are left out because ReEDS has no load or new-build profiles for them."
       },
-      "history": [
-        {
-          "input_pins": {
-            "pudl/core_eia860m__changelog_generators.parquet": {
-              "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "report_month": "2026-09",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            }
-          },
-          "last_updated": "2026-12-10",
-          "md5": "0c66e72198df105732d6d67556b838f4",
-          "version": "2026-12-10"
-        },
-        {
-          "changes": {
-            "action": "Use the new file name in any settings that name the profile directly. Join to the metadata on id, which is now the footprint hash.",
-            "what": [
-              "Replaces existing_solar_reeds_ba_profiles_20250513_tidy.parquet.",
-              "One site per ReEDS county footprint (site_id is the footprint hash from reeds_zone_geography.csv), covering z134 and z90. 192 sites (previously 118, z134 only, keyed by region name).",
-              "Capacity-weighted means of per-plant reV/SAM AC profiles calibrated to EIA-923 for the current fleet. Plants under construction or planned use the nearest profiled plant.",
-              "Weather years 2007-2013 and 2016-2023 (previously 2007-2013).",
-              "Values are lower after calibration. The unweighted mean capacity factor across sites is 0.198 (previously 0.236).",
-              "Stored with Zstandard level 9 and delta-encoded time_index. value has no dictionary encoding. Values are unchanged."
-            ],
-            "why": "Support for the ReEDS z90 zone set and the 15 ReEDS weather years, with profiles that match the current fleet's reported generation. 2014 and 2015 are left out because ReEDS has no load or new-build profiles for them."
-          },
-          "input_pins": {
-            "pudl/core_eia860m__changelog_generators.parquet": {
-              "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",
-              "kind": "https",
-              "release_version": "v2026.11.0",
-              "report_month": "2026-09",
-              "url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.11.0/core_eia860m__changelog_generators.parquet",
-              "zenodo_doi": "10.5281/zenodo.24119965"
-            }
-          },
-          "last_updated": "2026-12-15",
-          "md5": "c3568235286a0cc7b7564a2b318b7d05",
-          "version": "2026-12-15"
-        }
-      ],
+      "history": [],
       "input_pins": {
         "pudl/core_eia860m__changelog_generators.parquet": {
           "checksum": "sha256:5cffba2816b73b9059e368883bdf4450af004121d1c69d4081601539b2ab3e6e",

@@ -79,6 +79,13 @@
       "path": "inputs/remote_files.csv",
       "repository": "ReEDS-Model/ReEDS"
     },
+    "scalars.csv": {
+      "checksum": "sha256:653c6a2b9635a954aecc5bc0390a6dc7f794ed5d8b102a0e439fe090d89287bc",
+      "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+      "kind": "github",
+      "path": "inputs/scalars.csv",
+      "repository": "ReEDS-Model/ReEDS"
+    },
     "shapefiles/US_PCA/US_PCA.dbf": {
       "checksum": "sha256:4d422d9e344faf8f92ff4e1d0cda54d64c5b9bd5bc9da459b81e8442dfd2c3d6",
       "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
