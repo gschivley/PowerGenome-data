@@ -5,9 +5,9 @@
       "changes": {
         "action": "Filter on zone_set. Region names repeat across zone sets.",
         "what": [
-          "Adds a zone_set column, with 60 z134 and 56 z90 regions (previously 58 rows, z134 only).",
+          "Adds a zone_set column, with 59 z134 and 55 z90 regions (previously 58 rows, z134 only).",
           "id is now the region's county-footprint hash instead of the region name.",
-          "Capacities are rebuilt from the refreshed fleet, so some z134 values move (for example p1 3,712.8 to 3,633.8 MW)."
+          "Capacities are rebuilt from the refreshed fleet, so some z134 values move (for example p1 3,712.8 to 3,633.8 MW). z134 has 41,104.9 MW in all."
         ],
         "why": "Support for the ReEDS z90 zone set."
       },
@@ -18,9 +18,9 @@
           "version": "2026-11-24"
         }
       ],
-      "last_updated": "2026-12-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "dd50f4e1f04405d5ede6735a809f50c0",
+      "md5": "546c660e6327a7be4087f9d11f492af3",
       "scripts": [
         "scripts/build_hydro_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -31,7 +31,7 @@
           "source": "Modeled conventional hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
         }
       ],
-      "version": "2026-12-01"
+      "version": "2026-12-15"
     },
     "existing_hydro_run_of_river_reeds_ba_metadata.csv": {
       "changes": {
@@ -167,8 +167,8 @@
         "what": [
           "Replaces hydro_conventional_2007_2013.parquet.",
           "Weather years are now 2007-2013 and 2016-2023 (15 years). 2014 and 2015 are skipped, and each period is gap-filled and smoothed separately.",
-          "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 108 sites (previously 58).",
-          "Rebuilt from PUDL v2026.11.0 monthly generation and the refreshed plant-region map. For z134, the 2007-2013 mean capacity factor changes by more than 1% in 4 of 58 regions (more than 5% in 1); the mean is 0.372, previously 0.373.",
+          "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 106 sites (previously 58).",
+          "Built from PUDL v2026.11.0 monthly generation for the plants in the refreshed generator fleet, which leaves out units that EIA-860M lists as retired or out of service. For the 58 z134 regions in the previous release, the 2007-2013 mean capacity factor changes by more than 1% in 2 and by no more than 5% in any; the mean is 0.373, as before.",
           "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32 (previously float64); weather_year and time_index are int16 (previously int32).",
           "Stored with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
@@ -200,7 +200,7 @@
       },
       "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "532b82a7037b1425b843a769f2012d73",
+      "md5": "20a6bd815ec1a735f122139527b1c770",
       "scripts": [
         "scripts/build_hydro_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -220,7 +220,8 @@
           "Replaces hydro_run_of_river_2007_2013.parquet.",
           "Weather years are now 2007-2013 and 2016-2023 (15 years). 2014 and 2015 are skipped, and each period is gap-filled and smoothed separately.",
           "site_id is now the region's ReEDS county-footprint hash (from reeds_zone_geography.csv) instead of the region name. Regions covering the same counties in z134 and z90 share one profile. 143 sites (previously 87).",
-          "Rebuilt from PUDL v2026.11.0 monthly generation and the refreshed plant-region map. For z134, the 2007-2013 mean capacity factor changes by more than 1% in 13 of 87 regions (more than 5% in 8); the mean is 0.375, previously 0.378.",
+          "Built from PUDL v2026.11.0 monthly generation for the plants in the refreshed generator fleet, which leaves out units that EIA-860M lists as retired or out of service. For z134, the 2007-2013 mean capacity factor changes by more than 1% in 9 of 87 regions and by more than 5% in 6, all small regions that lose such plants (p11, p28, p64, p68, p112, p126). The largest change is p68, where Rapidan is out of service and 0.2 MW remains, so its mean falls from 0.298 to 0.139. The mean over regions is 0.378, as before.",
+          "Peru (IL) units HC1-HC4, which EIA moved from plant 955 to plant 68750 in 2024, keep the generation they reported under plant 955.",
           "value is rounded to 3 decimals, as in the wind and solar profiles, and stored as float32 (previously float64); weather_year and time_index are int16 (previously int32).",
           "Stored with Zstandard level 9 and delta-encoded time_index instead of Snappy."
         ],
@@ -252,7 +253,7 @@
       },
       "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "4a13a9b981802ea26c9aa2796baa5249",
+      "md5": "8fb2a186418d5c3b64f434ef1d0201c0",
       "scripts": [
         "scripts/build_hydro_profiles.py",
         "scripts/build_reeds_geography.py",
@@ -518,6 +519,6 @@
       "version": "2026-12-15"
     }
   },
-  "generated_at_utc": "2026-12-15T17:20:07.295596+00:00",
+  "generated_at_utc": "2026-12-15T19:49:24.366333+00:00",
   "manifest_version": 1
 }

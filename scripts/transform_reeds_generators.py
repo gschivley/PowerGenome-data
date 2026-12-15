@@ -538,21 +538,50 @@ def map_eia_geography(eia, reeds, counties, county_zones):
     return fips.mask(conflicting_plant), region.mask(conflicting_plant)
 
 
+def formatted_generator_id(ids):
+    """Generator IDs with ReEDS/EIA formatting differences removed."""
+    return ids.str.replace(r"^QNO\.", "Q#", regex=True).str.replace(
+        r"^0+(?=\d+$)", "", regex=True
+    )
+
+
+def check_no_duplicate_units(model):
+    """Fail if an EIA-860M addition repeats a modeled unit under another ID format."""
+    keys = model[["plant_id"]].assign(
+        formatted_id=formatted_generator_id(model["generator_id"].astype("string"))
+    )
+    addition = model["fleet_source"].eq("EIA-860M addition")
+    added = pd.MultiIndex.from_frame(keys.loc[addition])
+    existing = pd.MultiIndex.from_frame(keys.loc[~addition])
+    repeated = model.loc[addition].loc[added.isin(existing)]
+    if not repeated.empty:
+        units = ", ".join(
+            f"{row.plant_id}/{row.generator_id}" for row in repeated.head(10).itertuples()
+        )
+        raise ValueError(
+            f"{len(repeated)} EIA-860M additions repeat a modeled unit "
+            f"({repeated['capacity_mw'].sum():,.1f} MW), e.g. {units}"
+        )
+
+
 def match_formatted_ids(base, eia):
-    """Match unambiguous formatting variants after reserving exact ID matches."""
+    """Match unambiguous formatting variants after reserving exact ID matches.
+
+    Variants are matched on plant and ID only, like exact matches. ReEDS and EIA
+    often name a unit's technology differently (ReEDS splits hydro into run-of-river
+    and conventional, for example), and requiring the same technology left the unit
+    unmatched, so it entered the fleet twice: once from ReEDS and again as an
+    EIA-860M addition.
+    """
     base = base.copy()
     base["reeds_generator_id"] = base["generator_id"]
     base_keys = pd.MultiIndex.from_frame(base[GENERATOR_KEY])
     eia_keys = pd.MultiIndex.from_frame(eia[GENERATOR_KEY])
     unmatched_base = base.loc[~base_keys.isin(eia_keys)].copy()
     unmatched_eia = eia.loc[~eia_keys.isin(base_keys)].copy()
-    match_cols = ["plant_id", "technology", "formatted_id"]
+    match_cols = ["plant_id", "formatted_id"]
     for frame in [unmatched_base, unmatched_eia]:
-        frame["formatted_id"] = (
-            frame["generator_id"]
-            .str.replace(r"^QNO\.", "Q#", regex=True)
-            .str.replace(r"^0+(?=\d+$)", "", regex=True)
-        )
+        frame["formatted_id"] = formatted_generator_id(frame["generator_id"])
     left = unmatched_base.loc[~unmatched_base.duplicated(match_cols, keep=False)]
     right = unmatched_eia.loc[~unmatched_eia.duplicated(match_cols, keep=False)]
     matched = left.reset_index(names="base_row").merge(
@@ -904,6 +933,7 @@ def main():
     plant_regions = pd.concat(maps, ignore_index=True)
     if model.duplicated(GENERATOR_KEY).any():
         raise ValueError("The model generator IDs must be unique")
+    check_no_duplicate_units(model)
 
     needs_review = fleet["review_reason"].notna() & fleet["review_reason"].ne(
         "outside ReEDS electric-power sectors"

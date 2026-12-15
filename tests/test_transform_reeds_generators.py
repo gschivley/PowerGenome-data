@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from transform_reeds_generators import (
     EIA_MONTHLY_SOURCE,
     apply_storage_energy,
+    check_no_duplicate_units,
     create_plant_region_map,
     map_eia_geography,
     match_formatted_ids,
@@ -234,3 +235,49 @@ def test_plant_regions_are_unique_within_each_zone_set():
     }
     with pytest.raises(ValueError, match="more than one z90 region"):
         create_plant_region_map(reeds, z90, extra_z134, "z90")
+
+
+def test_generator_id_aliases_match_across_technology_names():
+    # ReEDS calls the plant run-of-river; EIA has only conventional hydro.
+    base = pd.DataFrame(
+        {
+            "plant_id": [54678, 54678, 7146],
+            "generator_id": ["01", "02", "02"],
+            "technology": [
+                "Run of River Hydroelectric",
+                "Run of River Hydroelectric",
+                "Natural Gas Steam Turbine",
+            ],
+        }
+    )
+    eia = pd.DataFrame(
+        {
+            "plant_id": [54678, 54678, 7146],
+            "generator_id": ["1", "2", "2"],
+            "technology": [
+                "Conventional Hydroelectric",
+                "Conventional Hydroelectric",
+                "Petroleum Liquids",
+            ],
+        }
+    )
+
+    matched = match_formatted_ids(base, eia)
+
+    assert list(matched["generator_id"]) == ["1", "2", "2"]
+    assert list(matched["technology"]) == list(base["technology"])
+
+
+def test_duplicate_unit_check_catches_reformatted_additions():
+    model = pd.DataFrame(
+        {
+            "plant_id": [1, 1, 2],
+            "generator_id": ["01", "1", "A"],
+            "fleet_source": ["ReEDS", "EIA-860M addition", "EIA-860M addition"],
+            "capacity_mw": [24.0, 24.0, 5.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="1 EIA-860M additions repeat"):
+        check_no_duplicate_units(model)
+    check_no_duplicate_units(model.iloc[[0, 2]])

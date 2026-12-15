@@ -281,6 +281,45 @@ def test_mixed_hydro_plant_assigns_pudl_generation_by_unit(tmp_path, monkeypatch
     }
 
 
+def test_renumbered_plant_keeps_generation_reported_under_its_old_id(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(MODULE, "PLANT_ID_SUCCESSORS", {955: 68750})
+    mapping = pd.DataFrame(
+        {
+            "plant_id": [68750],
+            "generator_id": ["HC1"],
+            "region": "p80",
+            "hydro_type": ["run_of_river"],
+        }
+    )
+    data = pd.DataFrame(
+        {
+            "plant_id_eia": [955, 68750],
+            "generator_id": ["HC1", "HC1"],
+            "report_date": pd.to_datetime(["2012-06-01", "2024-06-01"]),
+            "prime_mover_code": "HY",
+            "net_generation_mwh": [36000, 18000],
+            "capacity_mw": [100, 100],
+        }
+    )
+    path = tmp_path / "hydro.parquet"
+    data.to_parquet(path)
+    monkeypatch.setattr(
+        MODULE, "merge_plant_region_hydro_data", lambda zone_set: mapping
+    )
+    cf = MODULE.query_pudl_monthly_capacity_factors(path).set_index("report_date")
+    assert cf["capacity_factor"].round(3).to_dict() == {
+        pd.Timestamp("2012-06-01"): 0.5,
+        pd.Timestamp("2024-06-01"): 0.25,
+    }
+
+    data.loc[1, "report_date"] = pd.Timestamp("2012-06-01")
+    data.to_parquet(path)
+    with pytest.raises(ValueError, match="old and new plant ID"):
+        MODULE.query_pudl_monthly_capacity_factors(path)
+
+
 class TestHoursInMonth(unittest.TestCase):
     """December (and every month) must get a positive calendar-hour divisor."""
 
