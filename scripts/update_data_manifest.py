@@ -95,31 +95,30 @@ SOURCES: dict[str, list[dict[str, str]]] = {
         {
             "source": (
                 "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), "
-                "aggregated county -> BA and converted DC to AC (ILR 1.1) by "
-                "scripts/build_new_pg_dg_inputs.py."
+                "aggregated to each zone set's regions (zone_set column) and converted DC "
+                "to AC (ILR 1.1) by scripts/build_new_pg_dg_inputs.py."
             ),
             "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/"
-                "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+                REEDS_ZONE_INPUTS
+                + "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
             ),
         },
-        {
-            "source": (
-                "ReEDS county-to-zone mapping used to aggregate capacity to balancing areas."
-            ),
-            "source_url": (
-                "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/"
-                "county2zone.csv"
-            ),
-        },
+        *[
+            {
+                "source": f"{zone_set}: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+                "source_url": REEDS_ZONE_INPUTS + f"zones/{zone_set}/county2zone.csv",
+            }
+            for zone_set in ZONE_SETS
+        ],
     ],
     "distributed_profiles.parquet": [
         {
             "source": (
                 "ReEDS hourly county distributed PV capacity factors (cf_distpv_county.h5), "
-                "resolved via ReEDS inputs/remote_files.csv and aggregated to z134 balancing "
-                "areas by scripts/build_new_pg_dg_inputs.py; fixed UTC−06:00 values shifted six hours "
-                "later within each weather year and labeled on the cyclic 8,760-hour UTC calendar."
+                "resolved via ReEDS inputs/remote_files.csv and aggregated to each zone set's "
+                "regions (zone_set column) by scripts/build_new_pg_dg_inputs.py; fixed UTC−06:00 "
+                "values shifted six hours later within each weather year and labeled on the "
+                "cyclic 8,760-hour UTC calendar."
             ),
             "source_url": "https://zenodo.org/records/18636038/files/cf_distpv_county.h5",
         },
@@ -129,25 +128,25 @@ SOURCES: dict[str, list[dict[str, str]]] = {
                 "because 2035 is not available in the source table."
             ),
             "source_url": (
-                "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/"
-                "5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/"
-                "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+                REEDS_ZONE_INPUTS
+                + "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
             ),
         },
-        {
-            "source": "ReEDS county-to-zone mapping for z134 balancing areas.",
-            "source_url": (
-                "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/"
-                "5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
-            ),
-        },
+        *[
+            {
+                "source": f"{zone_set}: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
+                "source_url": REEDS_ZONE_INPUTS + f"zones/{zone_set}/county2zone.csv",
+            }
+            for zone_set in ZONE_SETS
+        ],
     ],
     "fuel_prices.parquet": [
         {
             "source": (
                 "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric "
-                "Power' series by census division / scenario / fuel, mapped to ReEDS "
-                "Balancing Areas by .github/skills/eia-fuel-prices."
+                "Power' series by census division / scenario / fuel, mapped to the regions "
+                "of each ReEDS zone set (zone_set column) by .github/skills/eia-fuel-prices "
+                "using each region's census division in reeds_zone_geography.csv."
             ),
             "source_url": "https://www.eia.gov/opendata/bulk/AEO2026.zip",
         },
@@ -244,6 +243,21 @@ SOURCES: dict[str, list[dict[str, str]]] = {
                 "https://www.eia.gov/analysis/studies/powerplants/capitalcost/pdf/"
                 "capital_cost_AEO2025.pdf"
             ),
+        },
+        {
+            "source": (
+                "z134 region polygons from the ReEDS US_PCA shapefile, used to match each "
+                "region to an EIA city by scripts/match_reeds_regions_to_cities.py."
+            ),
+            "source_url": REEDS_ZONE_INPUTS + "shapefiles/US_PCA/US_PCA.shp",
+        },
+        {
+            "source": (
+                "Other zone sets: 2022 Census TIGER county boundaries dissolved by "
+                "reeds_zone_counties.csv; regions with the same county footprint as a "
+                "z134 region reuse its city."
+            ),
+            "source_url": "https://www2.census.gov/geo/tiger/TIGER2022/COUNTY/tl_2022_us_county.zip",
         },
     ],
     GEOGRAPHY_FILE: [
@@ -439,7 +453,8 @@ SCRIPTS: dict[str, list[str]] = {
     "distributed_capacity.parquet": ["scripts/build_new_pg_dg_inputs.py"],
     "distributed_profiles.parquet": ["scripts/build_new_pg_dg_inputs.py"],
     "fuel_prices.parquet": [
-        ".github/skills/eia-fuel-prices/scripts/fetch_eia_fuel_prices.py"
+        ".github/skills/eia-fuel-prices/scripts/fetch_eia_fuel_prices.py",
+        "scripts/build_reeds_geography.py",
     ],
     "nerc_reserve_margins.csv": [
         ".github/skills/nerc-reserve-margins/scripts/extract_nerc_reserve_margins.py"
@@ -449,7 +464,10 @@ SCRIPTS: dict[str, list[str]] = {
     "generator_project_inventory.csv": ["scripts/transform_reeds_generators.py"],
     "reeds_generators_transformed.csv": ["scripts/transform_reeds_generators.py"],
     "reeds_load_transformed.parquet": ["scripts/build_reeds_load.py"],
-    "regional_cost_multipliers.csv": ["scripts/extract_location_variation.py"],
+    "regional_cost_multipliers.csv": [
+        "scripts/extract_location_variation.py",
+        "scripts/match_reeds_regions_to_cities.py",
+    ],
     GEOGRAPHY_FILE: ["scripts/build_reeds_geography.py"],
     COUNTIES_FILE: ["scripts/build_reeds_geography.py"],
     "technology_costs_atb.parquet": ["scripts/build_atb_data.py"],
@@ -484,7 +502,7 @@ for hydro_type, descriptor in {
     SOURCES[f"hydro_{hydro_type}.parquet"] = [
         {
             "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013 "
-            "and 2015–2023, "
+            "and 2016–2023, "
             "from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county "
             "footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
@@ -503,6 +521,63 @@ for hydro_type, descriptor in {
         "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py",
     ]
+
+
+WIND_SOLAR_SCRIPTS = [
+    "scripts/build_wind_solar_profiles.py",
+    "scripts/build_reeds_geography.py",
+    "scripts/transform_reeds_generators.py",
+]
+for label, metadata_name, profile_name, descriptor, profile_source in (
+    (
+        "onshore wind",
+        "existing_onshorewind_reeds_ba_metadata.csv",
+        "onshore_wind.parquet",
+        "regional_wind_True.json",
+        "Hourly onshore wind capacity factors for weather years 2007–2013 and 2016–2023: "
+        "capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 "
+        "(plants without one use the nearest profiled plant, by pinned PUDL EIA-860M "
+        "coordinates), one site per ReEDS county footprint across every zone set.",
+    ),
+    (
+        "solar",
+        "existing_solar_reeds_ba_metadata.csv",
+        "solar_photovoltaic.parquet",
+        "regional_solar_photovoltaic_True.json",
+        "Hourly utility-scale solar AC capacity factors for weather years 2007–2013 and "
+        "2016–2023: capacity-weighted means of per-plant reV/SAM profiles calibrated to "
+        "EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL "
+        "EIA-860M coordinates), one site per ReEDS county footprint across every zone set.",
+    ),
+    (
+        "offshore wind",
+        "existing_offshorewind_reeds_ba_metadata.csv",
+        "offshore_wind.parquet",
+        "regional_offshorewind_True.json",
+        "Hourly offshore wind capacity factors for weather years 2007–2013 and 2016–2023: "
+        "capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles "
+        "(operating plants use their modeled cell; other plants the nearest cell to pinned "
+        "PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set.",
+    ),
+):
+    SOURCES[descriptor] = [
+        {
+            "source": f"PowerGenome group definition linking the existing {label} metadata "
+            "and hourly profiles, shared by every ReEDS zone set."
+        }
+    ]
+    SCRIPTS[descriptor] = ["scripts/build_wind_solar_profiles.py"]
+    SOURCES[profile_name] = [{"source": profile_source}]
+    SCRIPTS[profile_name] = WIND_SOLAR_SCRIPTS
+    SOURCES[metadata_name] = [
+        {
+            "source": f"Modeled existing {label} capacity (every modeled unit) from "
+            "reeds_generators_transformed.csv, assigned to each ReEDS zone set "
+            "(zone_set column) using plant_region_map.csv; id is the region's county-footprint "
+            "hash from reeds_zone_geography.csv."
+        }
+    ]
+    SCRIPTS[metadata_name] = WIND_SOLAR_SCRIPTS
 
 
 def md5_of(path: Path) -> str:

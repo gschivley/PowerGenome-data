@@ -4,12 +4,16 @@ Match ReEDS model regions to EIA capital cost cities.
 
 This script:
 1. Extracts cities from EIA capital cost PDF (Table 1-1, page 162)
-2. Downloads ReEDS US_PCA shapefile with region geometries
+2. Loads region geometries for every ReEDS zone set: the official US_PCA
+   shapefile for z134, and county boundaries (2022 TIGER) dissolved by the
+   zone's county membership (data/reeds_zone_counties.csv) for other sets
 3. Geocodes city locations to coordinates
 4. Matches each region to a city using spatial analysis:
    - Cities within the region polygon
    - Nearest city (preferring same-state cities by geographic proximity)
-5. Exports region-to-city mapping to CSV
+   A region whose county membership is identical to a z134 region (same
+   official ReEDS hash) reuses that region's match.
+5. Exports region-to-city mapping to CSV, with a zone_set column
 """
 
 import argparse
@@ -23,11 +27,17 @@ import pdfplumber
 from geopy.geocoders import Nominatim
 from tqdm import tqdm
 
+from build_reeds_geography import COUNTIES_FILE, GEOGRAPHY_FILE, ZONE_SETS
 from locked_sources import SourceLock, add_source_options
 
 SHAPEFILE_SOURCES = tuple(
     f"shapefiles/US_PCA/US_PCA.{extension}" for extension in ("shp", "shx", "dbf", "prj")
 )
+COUNTY_BOUNDARIES_SOURCE = "tl_2022_us_county.zip"
+# Zone set whose official shapefile is US_PCA.
+SHAPEFILE_ZONE_SET = "z134"
+PROJECTED_CRS = "EPSG:5070"  # NAD83 / Conus Albers
+
 
 # PDF path
 PDF_PATH = Path(
@@ -152,9 +162,23 @@ def load_reeds_regions(shapefile_path):
     # Ensure we're using a projected CRS for distance calculations
     if gdf.crs.is_geographic:
         print("  Converting to projected CRS (EPSG:5070 - NAD83 / Conus Albers)...")
-        gdf = gdf.to_crs(epsg=5070)
+        gdf = gdf.to_crs(PROJECTED_CRS)
 
     return gdf
+
+
+def dissolve_county_regions(county_boundaries, membership):
+    """Region polygons from county boundaries and one zone set's county membership."""
+    joined = county_boundaries[["GEOID", "geometry"]].merge(
+        membership[["region", "county_fips"]], left_on="GEOID", right_on="county_fips",
+        how="right", validate="1:1",
+    )
+    missing = joined["geometry"].isna()
+    if missing.any():
+        raise ValueError(f"County boundaries missing for {sorted(joined.loc[missing, 'county_fips'])[:5]}")
+    regions = gpd.GeoDataFrame(joined, geometry="geometry", crs=county_boundaries.crs)
+    regions = regions.dissolve("region").reset_index().rename(columns={"region": "rb"})
+    return regions[["rb", "geometry"]].to_crs(PROJECTED_CRS)
 
 
 def geocode_cities(cities_df, delay=1.5):
@@ -355,12 +379,44 @@ def match_regions_to_cities(regions_gdf, cities_gdf):
     return df
 
 
+def reuse_shapefile_matches(zone_set, geography, shapefile_matches):
+    """Matches of shapefile-zone-set regions with the same county footprint.
+
+    Returns ``(reused, remaining_regions)``: rows for ``zone_set`` regions whose
+    official county hash equals a shapefile-zone-set region's, and the regions
+    left to match from their own geometry.
+    """
+    hashes = geography.set_index(["zone_set", "region"])["county_fips_md5"]
+    by_hash = shapefile_matches.assign(
+        county_fips_md5=shapefile_matches["region"].map(hashes.loc[SHAPEFILE_ZONE_SET])
+    )
+    regions = geography.loc[geography["zone_set"].eq(zone_set), ["region", "county_fips_md5"]]
+    reused = regions.merge(by_hash.drop(columns="region"), on="county_fips_md5")
+    remaining = set(regions["region"]) - set(reused["region"])
+    return reused.drop(columns="county_fips_md5")[shapefile_matches.columns], remaining
+
+
+def load_zone_set_regions(sources, zone_set, membership, county_boundaries):
+    """Region polygons for one zone set and the locked sources they came from."""
+    if zone_set == SHAPEFILE_ZONE_SET:
+        shapefile_path, *_ = [sources.fetch(source_id) for source_id in SHAPEFILE_SOURCES]
+        return load_reeds_regions(shapefile_path), SHAPEFILE_SOURCES
+    zone_members = membership.loc[membership["zone_set"].eq(zone_set)]
+    return dissolve_county_regions(county_boundaries(), zone_members), (COUNTY_BOUNDARIES_SOURCE,)
+
+
 def main():
     """Main execution function."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=Path("data"))
     add_source_options(parser)
     args = parser.parse_args()
     sources = SourceLock(args.cache_dir, args.sources_lock)
+    geography = pd.read_csv(args.data_dir / GEOGRAPHY_FILE, dtype=str)
+    membership = pd.read_csv(args.data_dir / COUNTIES_FILE, dtype=str)
+
+    def county_boundaries():
+        return gpd.read_file(sources.fetch(COUNTY_BOUNDARIES_SOURCE), columns=["GEOID"])
 
     print("=" * 70)
     print("ReEDS Region to EIA City Matching")
@@ -369,23 +425,40 @@ def main():
     # Step 1: Extract cities from PDF
     cities_df = extract_cities_from_pdf(PDF_PATH)
 
-    # Step 2: Download and load ReEDS shapefile
-    shapefile_path, *_ = [sources.fetch(source_id) for source_id in SHAPEFILE_SOURCES]
-    regions_gdf = load_reeds_regions(shapefile_path)
-
-    # Step 3: Geocode cities
+    # Step 2: Geocode cities
     cities_gdf = geocode_cities(cities_df)
 
-    # Step 4: Match regions to cities
-    mapping_df = match_regions_to_cities(regions_gdf, cities_gdf)
+    # Steps 3-4: Load each zone set's regions and match them to cities
+    mappings, used_sources = {}, set()
+    for zone_set in sorted(ZONE_SETS, key=lambda z: z != SHAPEFILE_ZONE_SET):
+        regions_gdf, region_sources = load_zone_set_regions(
+            sources, zone_set, membership, county_boundaries
+        )
+        expected = set(geography.loc[geography["zone_set"].eq(zone_set), "region"])
+        if set(regions_gdf["rb"]) != expected:
+            raise ValueError(f"{zone_set}: region geometries do not match {GEOGRAPHY_FILE}")
+        used_sources.update(region_sources)
+        reused = None
+        if zone_set != SHAPEFILE_ZONE_SET:
+            reused, remaining = reuse_shapefile_matches(
+                zone_set, geography, mappings[SHAPEFILE_ZONE_SET]
+            )
+            print(f"\n{zone_set}: {len(reused)} regions reuse {SHAPEFILE_ZONE_SET} matches")
+            regions_gdf = regions_gdf.loc[regions_gdf["rb"].isin(remaining)]
+        mapping = match_regions_to_cities(regions_gdf, cities_gdf)
+        mappings[zone_set] = pd.concat([reused, mapping], ignore_index=True).sort_values("region")
+    mapping_df = pd.concat(
+        [mapping.assign(zone_set=zone_set) for zone_set, mapping in mappings.items()],
+        ignore_index=True,
+    )
 
     # Step 5: Export mapping
-    with sources.output(OUTPUT_PATH, SHAPEFILE_SOURCES) as output:
+    with sources.output(OUTPUT_PATH, sorted(used_sources)) as output:
         mapping_df.to_csv(output, index=False)
 
     print(f"\n{'=' * 70}")
     print(f"✓ Exported mapping to {OUTPUT_PATH}")
-    print(f"  Total regions: {len(mapping_df)}")
+    print(f"  Regions by zone set: {mapping_df.groupby('zone_set').size().to_dict()}")
     print(f"  Total unique cities: {mapping_df['city'].nunique()}")
     print(f"\n  Sample mappings:")
     print(mapping_df.head(10).to_string(index=False))
