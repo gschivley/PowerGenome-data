@@ -30,7 +30,7 @@ except ImportError:
 
 
 def load_and_validate_data(
-    hierarchy_file: str, transmission_file: str, zone_set: str = "z134"
+    hierarchy_file: str, transmission_file: str, zone_set: str = "z90"
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Load and validate hierarchy and transmission files."""
     try:
@@ -829,7 +829,7 @@ def cluster_regions(
     shapefile: Optional[str] = None,
     validate: bool = False,
     verbose: bool = False,
-    zone_set: str = "z134",
+    zone_set: str = "z90",
 ) -> Dict[str, any]:
     """
     Core clustering function (programmatically callable).
@@ -1078,8 +1078,8 @@ def main():
     parser.add_argument("grouping_column", help="Hierarchy column for regional groups")
     parser.add_argument(
         "--zone-set",
-        default="z134",
-        help="Zone set to select from a multi-resolution transmission table (default: z134)",
+        default="z90",
+        help="Zone set to select from a multi-resolution transmission table (default: z90)",
     )
     filters = parser.add_mutually_exclusive_group()
     filters.add_argument(
