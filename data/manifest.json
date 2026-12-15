@@ -429,10 +429,11 @@
     "reeds_generators_transformed.csv": {
       "changes": {
         "what": [
-          "Rebuilt from the pinned ReEDS generator database (commit 5bdbb89b) and updated with the September 2026 EIA-860M snapshot from PUDL v2026.11.0. Adds 577 units totaling 20.84 GW, 260 of them (17.70 GW) late-stage.",
+          "Rebuilt from the pinned ReEDS generator database (commit 5bdbb89b) and updated with the September 2026 EIA-860M snapshot from PUDL v2026.11.0. Adds 520 units totaling 20.33 GW, 260 of them (17.70 GW) late-stage.",
+          "ReEDS units are matched to EIA-860M by plant and generator ID, including IDs that differ only in leading zeros (01 and 1), even when the two sources name the technology differently. Matched units keep the ReEDS technology, for example run-of-river hydro, which EIA reports as conventional hydro.",
           "Existing pumped-hydro duration comes from ReEDS cap_existing_psh.csv (county energy divided by county MW), with a flagged 15.5-hour fallback for 25 units.",
           "Adds 8 columns, for 21 in all. They are status_code, actual_operating_date, planned_operating_date, eia_report_month, eia_generator_id, fleet_source, storage_energy_source and engineering_source.",
-          "25,184 rows (previously 25,254)."
+          "25,127 rows (previously 25,254)."
         ],
         "why": "Brings the existing and planned fleet up to date with a stable, versioned EIA-860M release."
       },
@@ -488,9 +489,9 @@
           "repository": "ReEDS-Model/ReEDS"
         }
       },
-      "last_updated": "2026-12-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "fcb669c2806d407305b953de101c2818",
+      "md5": "0d61a10b5445ddb3963d71e26881462c",
       "scripts": [
         "scripts/transform_reeds_generators.py"
       ],
@@ -508,7 +509,7 @@
           "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/storage/cap_existing_psh.csv"
         }
       ],
-      "version": "2026-12-01"
+      "version": "2026-12-15"
     },
     "reeds_load_transformed.parquet": {
       "changes": {
@@ -1141,6 +1142,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-15T19:42:19.092483+00:00",
+  "generated_at_utc": "2026-12-15T19:49:23.220499+00:00",
   "manifest_version": 1
 }

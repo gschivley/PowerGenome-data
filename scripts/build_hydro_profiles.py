@@ -81,6 +81,11 @@ FALLBACK_END_YEAR = 2025
 # Share of a period's months a region must report to use its own data.
 MIN_WEATHER_MONTH_SHARE = 0.75
 
+# EIA plant IDs that replaced an earlier ID for the same hydro units. Generation
+# reported under the earlier ID counts as the new plant's history. Peru (IL) units
+# HC1-HC4 moved from plant 955 to 68750 in 2024.
+PLANT_ID_SUCCESSORS = {955: 68750}
+
 PLANT_REGION_MAP = Path("data/plant_region_map.csv")
 GEOGRAPHY_PATH = Path("data/reeds_zone_geography.csv")
 GENERATORS_PATH = Path("data/reeds_generators_transformed.csv")
@@ -116,6 +121,11 @@ def hours_in_month(report_date) -> float:
     month_start = pd.Timestamp(ts.year, ts.month, 1)
     next_month_start = month_start + pd.DateOffset(months=1)
     return (next_month_start - month_start).total_seconds() / 3600
+
+
+def apply_plant_id_successors(plant_ids: pd.Series) -> pd.Series:
+    """Report generation under a renumbered plant's current EIA ID."""
+    return plant_ids.replace(PLANT_ID_SUCCESSORS)
 
 
 def validate_zone_set_name(zone_set: str) -> None:
@@ -428,7 +438,14 @@ def query_pudl_monthly_capacity_factors(
     logger.info(f"Retrieved {len(pudl_data)} records from PUDL")
 
     # Convert plant_id to match our mapping
-    pudl_data["plant_id"] = pudl_data["plant_id_eia"].astype(int)
+    pudl_data["plant_id"] = apply_plant_id_successors(
+        pudl_data["plant_id_eia"].astype(int)
+    )
+    reported = ["plant_id", "generator_id", "report_date"]
+    if pudl_data.duplicated(reported).any():
+        raise ValueError(
+            "A unit reports under both its old and new plant ID in the same month"
+        )
 
     # A plant can contain both hydro types. In that case use the EIA generator ID
     # to assign each reported unit once, skipping units with ambiguous identities.
