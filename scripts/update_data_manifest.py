@@ -496,7 +496,7 @@ for hydro_type, descriptor in {
     SOURCES[f"hydro_{hydro_type}.parquet"] = [
         {
             "source": f"Hourly {hydro_type} hydro capacity factors for weather years 2007–2013 "
-            "and 2015–2023, "
+            "and 2016–2023, "
             "from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county "
             "footprint (hash from reeds_zone_geography.csv) across every zone set."
         }
@@ -515,6 +515,63 @@ for hydro_type, descriptor in {
         "scripts/build_reeds_geography.py",
         "scripts/transform_reeds_generators.py",
     ]
+
+
+WIND_SOLAR_SCRIPTS = [
+    "scripts/build_wind_solar_profiles.py",
+    "scripts/build_reeds_geography.py",
+    "scripts/transform_reeds_generators.py",
+]
+for label, metadata_name, profile_name, descriptor, profile_source in (
+    (
+        "onshore wind",
+        "existing_onshorewind_reeds_ba_metadata.csv",
+        "onshore_wind.parquet",
+        "regional_wind_True.json",
+        "Hourly onshore wind capacity factors for weather years 2007–2013 and 2016–2023: "
+        "capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 "
+        "(plants without one use the nearest profiled plant, by pinned PUDL EIA-860M "
+        "coordinates), one site per ReEDS county footprint across every zone set.",
+    ),
+    (
+        "solar",
+        "existing_solar_reeds_ba_metadata.csv",
+        "solar_photovoltaic.parquet",
+        "regional_solar_photovoltaic_True.json",
+        "Hourly utility-scale solar AC capacity factors for weather years 2007–2013 and "
+        "2016–2023: capacity-weighted means of per-plant reV/SAM profiles calibrated to "
+        "EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL "
+        "EIA-860M coordinates), one site per ReEDS county footprint across every zone set.",
+    ),
+    (
+        "offshore wind",
+        "existing_offshorewind_reeds_ba_metadata.csv",
+        "offshore_wind.parquet",
+        "regional_offshorewind_True.json",
+        "Hourly offshore wind capacity factors for weather years 2007–2013 and 2016–2023: "
+        "capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles "
+        "(operating plants use their modeled cell; other plants the nearest cell to pinned "
+        "PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set.",
+    ),
+):
+    SOURCES[descriptor] = [
+        {
+            "source": f"PowerGenome group definition linking the existing {label} metadata "
+            "and hourly profiles, shared by every ReEDS zone set."
+        }
+    ]
+    SCRIPTS[descriptor] = ["scripts/build_wind_solar_profiles.py"]
+    SOURCES[profile_name] = [{"source": profile_source}]
+    SCRIPTS[profile_name] = WIND_SOLAR_SCRIPTS
+    SOURCES[metadata_name] = [
+        {
+            "source": f"Modeled existing {label} capacity (every modeled unit) from "
+            "reeds_generators_transformed.csv, assigned to each ReEDS zone set "
+            "(zone_set column) using plant_region_map.csv; id is the region's county-footprint "
+            "hash from reeds_zone_geography.csv."
+        }
+    ]
+    SCRIPTS[metadata_name] = WIND_SOLAR_SCRIPTS
 
 
 def md5_of(path: Path) -> str:

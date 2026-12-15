@@ -4,11 +4,44 @@ Resource group files for existing renewable generators, used by PowerGenome via 
 
 ## Method
 
-Generation profiles for existing wind and solar resources were generated with NREL's **reV** framework and the **SAM** (System Advisor Model) engine, using the Wind Integration National Dataset Toolkit (WTK) for wind and the National Solar Radiation Database (NSRDB) for solar. For each existing facility the nearest NREL weather site was used, and hourly weather data were retrieved for weather years 2007–2013. The site-specific SAM technology configurations used were:
+### Wind and solar by ReEDS zone set
 
-- **Existing solar** — PVWatts v8, single-axis tracking, standard modules, DC/AC ratio 1.34, 2 MW per site, inverter efficiency 96%, total system losses ≈16%.
-- **Existing onshore wind** — Vestas V82-1.65 MW turbine (rotor diameter 82 m, hub height 80 m), representative of the older existing onshore fleet, modeled as a 32-turbine, 52.8 MW farm.
-- **Existing offshore wind** — NREL Reference 12 MW turbine (rotor diameter 214 m, hub height 137 m) modeled as a 32-turbine, 384 MW farm.
+Run `uv run python scripts/build_wind_solar_profiles.py --plant-profile-dir <folder>`
+to rebuild existing onshore wind, solar and offshore wind for every zone set in
+`data/plant_region_map.csv`. Use `--metadata-only` to rebuild only the metadata
+CSVs and resource group descriptors from local fleet data.
+
+As for hydro, each technology has one descriptor, metadata CSV and profile
+Parquet shared by both zone sets. Metadata has one row per `zone_set` and
+`region`, and its `id` (the profile `site_id`) is the region's ReEDS
+county-footprint hash, so regions with the same counties (e.g. z134 `p12` and
+z90 `NV_N`) share one profile. Capacity is every modeled unit in
+`data/reeds_generators_transformed.csv`, including units under construction, so
+each zone set adds up to the same fleet total.
+
+Onshore wind and solar profiles are built from per-plant hourly profiles. Each
+EIA plant was modeled with NREL's **reV** and **SAM** using its own EIA-860
+characteristics and the nearest WTK/HRRR (wind) or NSRDB (solar) weather site,
+then calibrated to EIA-923 generation, with age degradation set to 2035 and no
+curtailment. Solar values are AC output divided by AC nameplate. A region's
+profile is the capacity-weighted mean of its plants' profiles. Plants without a
+per-plant profile use the profile of the nearest plant of the same technology
+that has one, by distance between pinned PUDL EIA-860M plant coordinates. Every
+operating or testing plant has its own profile; the plants that borrow one are
+under construction or planned (about 8 GW of wind and 36 GW of solar). Profiles cover weather years 2007–2013 and
+2016–2023 in UTC; 2014 and 2015 are missing, as in the hydro and ReEDS
+weather-year profiles.
+
+Offshore wind profiles come from reV/SAM profiles of each offshore weather cell,
+in the same weather years. They are not calibrated, because EIA has too little
+offshore generation data. Offshore wind counts every modeled unit (about 6.1 GW),
+like onshore wind and solar. The operating plants (Vineyard Wind 1, South Fork, the
+Coastal Virginia pilot and Block Island) use the cell each was modeled in. The
+other projects, under construction or planned, use the cell nearest to their
+pinned PUDL EIA-860M coordinates, all within about 2 km.
+
+Every weather year has 8,760 hours from January 1 00:00 UTC. As in the hydro and
+load profiles, leap years keep February 29 and omit December 31.
 
 ### Hydro by ReEDS zone set
 
@@ -38,24 +71,28 @@ assign generation to the correct hydro type. It fills missing historical
 months using the same region's monthly averages, 2014–2025 data, or same-type
 donors in the state or nationally. It then repeats monthly values hourly,
 applies a one-week smoothing window, and checks that each metadata site
-has 8,760 hours for each of weather years 2007–2013 and 2015–2023. 2014 is
-left out, matching the gap in the ReEDS weather-year profiles. Each of the two
+has 8,760 hours for each of weather years 2007–2013 and 2016–2023. 2014 and
+2015 are left out, matching the ReEDS weather-year profiles. Each of the two
 periods is filled and smoothed separately, so smoothing never spans the gap.
 
 Generated profile Parquets are local build outputs, published with this
-collection on Zenodo. Existing wind and solar groups are z134 only.
+collection on Zenodo.
 
 ## Files
 
-**Resource metadata (per technology)** — `existing_<tech>_reeds_ba_metadata.csv`: existing capacity by ReEDS balancing area, one row per site, with columns `region`, `capacity_mw` and `id` (the profile `site_id`; offshore wind also has `notes`, and hydro has `zone_set`).
+**Resource metadata (per technology)** — `existing_<tech>_reeds_ba_metadata.csv`: existing capacity by ReEDS zone set and region, with columns `zone_set`, `region`, `capacity_mw` and `id` (the profile `site_id`, the region's county-footprint hash). Filter on `zone_set` when reading the files directly so capacity is not counted twice.
 
-**Hourly generation profiles (per technology)** — `existing_<tech>_reeds_ba_profiles_20250513_tidy.parquet` and `existing_osw_profiles_tidy.parquet`: hourly generation profiles for existing renewables by ReEDS balancing area, generated as described in *Method* above.
+**Wind and solar profiles** — `onshore_wind.parquet`, `solar_photovoltaic.parquet` and `offshore_wind.parquet`: hourly capacity factors (`site_id`, `weather_year`, `time_index`, `value`), one site per county footprint, built as described in *Method* above.
 
-**Hydro profiles** — `hydro_conventional.parquet` and `hydro_run_of_river.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013 and 2015–2023.
+**Hydro profiles** — `hydro_conventional.parquet` and `hydro_run_of_river.parquet`: hourly conventional and run-of-river hydro generation profiles by ReEDS balancing area for weather years 2007–2013 and 2016–2023.
 
 **Resource group definitions** — `regional_<tech>_True.json`: PowerGenome resource group files. Each names the technology, its metadata CSV and its profile parquet; `regional_hydro_True.json` (conventional) and `regional_small_hydro_True.json` (run of river, `small: true`) each point at their matching metadata CSV and profile Parquet.
 
+Builders write their provenance receipts (`*.sources.json`) to the sibling
+`existing_resource_groups.receipts/` folder, because PowerGenome reads every JSON
+file in this folder as a resource group.
+
 ## Notes
 
-- All resources are keyed by ReEDS balancing area; join to PowerGenome model regions through the balancing-area hierarchy.
-- The wind and solar weather years span 2007–2013; profile vintage is 2025-05-13.
+- All resources are keyed by ReEDS county footprint; PowerGenome selects existing sites by region name within the model's zone set.
+- Onshore wind, solar and offshore wind cover weather years 2007–2013 and 2016–2023.
