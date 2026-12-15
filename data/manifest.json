@@ -1,5 +1,5 @@
 {
-  "data_version": "2026.12.01",
+  "data_version": "2026.12.15",
   "files": {
     "cpi_data.csv": {
       "history": [],
@@ -483,21 +483,73 @@
     },
     "reeds_load_transformed.parquet": {
       "changes": {
-        "action": "Filter on zone_set, otherwise every hour is counted twice. Update any settings that name the IRA_low scenario or model year 2020. Remove any downstream six-hour shift applied to load.",
+        "action": "Select weather years in the settings if a case should use only 2007-2013. Code that expects float64 load_mw or int64 time_index may need a cast.",
         "what": [
-          "Rebuilt from the ReEDS EER2025 IRA-low state end-use load (Zenodo record 18435264), allocated to regions with ReEDS county population weights. Replaces the legacy ReEDS v2025.7.0 IRA_low load.",
-          "Adds a zone_set column with rows for both z134 and z90.",
-          "Model years are now 2021, 2025, 2030, 2035, 2040, 2045 and 2050 (previously 2020-2050). The scenario value is EER2025_IRAlow instead of IRA_low.",
-          "Fixed UTC-06:00 values are shifted six hours later within each model/weather-year block, so weather years never mix. datetime_utc gives the interval start. time_index 1 is Jan 1 00:00 UTC on an 8,760-hour calendar (Feb 29 kept, Dec 31 dropped in leap years).",
-          "Weather years are still 2007-2013."
+          "Adds weather years 2016-2023, so each model year, zone set and region has the 15 ReEDS weather years (2007-2013 and 2016-2023). The source file has no 2014 or 2015. Each weather year is still shifted from UTC-06:00 to UTC on its own.",
+          "The file has 206,035,200 rows (z134 123,253,200; z90 82,782,000), up from 96,149,760.",
+          "load_mw is rounded to 0.01 MW and stored as float32 (previously float64). The source gives whole MW by state, so the rounding is far below its precision. Compared with the previous build, 2007-2013 values change by at most 0.007 MW, and every other column is identical.",
+          "weather_year and year are now int16 and time_index int32 (previously int32, int32 and int64).",
+          "Stored with Zstandard level 9, byte-stream-split load_mw, delta-encoded time_index and datetime_utc, and dictionary-encoded labels. The file is 511 MB for 15 weather years (previously 502 MB for 7; about 1.07 GB with the old settings)."
         ],
-        "why": "z134 and z90 load built with the same pinned ReEDS inputs and method, from the current ReEDS repository instead of the archived one."
+        "why": "PowerGenome cases can use the 15 ReEDS weather years, matching the wind, solar, hydro and distributed PV profiles."
       },
       "history": [
         {
           "last_updated": "2026-08-11",
           "md5": "2a6c49b1cd3ea175b776ce853f06485e",
           "version": "2026-08-11"
+        },
+        {
+          "changes": {
+            "action": "Filter on zone_set, otherwise every hour is counted twice. Update any settings that name the IRA_low scenario or model year 2020. Remove any downstream six-hour shift applied to load.",
+            "what": [
+              "Rebuilt from the ReEDS EER2025 IRA-low state end-use load (Zenodo record 18435264), allocated to regions with ReEDS county population weights. Replaces the legacy ReEDS v2025.7.0 IRA_low load.",
+              "Adds a zone_set column with rows for both z134 and z90.",
+              "Model years are now 2021, 2025, 2030, 2035, 2040, 2045 and 2050 (previously 2020-2050). The scenario value is EER2025_IRAlow instead of IRA_low.",
+              "Fixed UTC-06:00 values are shifted six hours later within each model/weather-year block, so weather years never mix. datetime_utc gives the interval start. time_index 1 is Jan 1 00:00 UTC on an 8,760-hour calendar (Feb 29 kept, Dec 31 dropped in leap years).",
+              "Weather years are still 2007-2013."
+            ],
+            "why": "z134 and z90 load built with the same pinned ReEDS inputs and method, from the current ReEDS repository instead of the archived one."
+          },
+          "input_pins": {
+            "demand_EER2025_IRAlow.h5": {
+              "checksum": "md5:385b0f7ef9117390a10ea2ada1c0961b",
+              "filename": "demand_EER2025_IRAlow.h5",
+              "kind": "zenodo",
+              "record_id": 18435264
+            },
+            "disaggregation/county_population.csv": {
+              "checksum": "sha256:0dcdc72aec291888c6c412f2e9211ca1ef8dff4cfe56cf8b872fe7b250fd3507",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/disaggregation/county_population.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/county_state.csv": {
+              "checksum": "sha256:c9b5430c927a83cb9ad0c817f205654b23d2689243e072b4b9196b6f075f0d5a",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/county_state.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z134/county2zone.csv": {
+              "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z134/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z90/county2zone.csv": {
+              "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z90/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            }
+          },
+          "last_updated": "2026-11-19",
+          "md5": "47446a4d55a38c32dd0d77cc52240386",
+          "version": "2026-11-19"
         }
       ],
       "input_pins": {
@@ -536,9 +588,9 @@
           "repository": "ReEDS-Model/ReEDS"
         }
       },
-      "last_updated": "2026-11-19",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "47446a4d55a38c32dd0d77cc52240386",
+      "md5": "c0a724f1980f9f08f171cbbfdac4d247",
       "scripts": [
         "scripts/build_reeds_load.py"
       ],
@@ -564,7 +616,7 @@
           "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/disaggregation/county_population.csv"
         }
       ],
-      "version": "2026-11-19"
+      "version": "2026-12-15"
     },
     "reeds_zone_counties.csv": {
       "changes": {
@@ -937,6 +989,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-15T17:00:49.663676+00:00",
+  "generated_at_utc": "2026-12-15T18:00:18.850316+00:00",
   "manifest_version": 1
 }

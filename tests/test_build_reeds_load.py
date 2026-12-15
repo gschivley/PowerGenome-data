@@ -17,6 +17,10 @@ build_load = MODULE.build_load
 population_weights = MODULE.population_weights
 
 
+def test_weather_years_skip_2014_and_2015():
+    assert MODULE.WEATHER_YEARS == (*range(2007, 2014), *range(2016, 2024))
+
+
 def test_builds_both_zone_sets_from_same_source(tmp_path):
     weights = population_weights(
         pd.DataFrame({"FIPS": ["01001", "01003", "02001"], "r": ["east", "west", "west"]}),
@@ -28,7 +32,8 @@ def test_builds_both_zone_sets_from_same_source(tmp_path):
         "z90": weights,
     }
     years = (2021, 2025)
-    weather_years = (2007, 2008)
+    # The two sides of the 2014-2015 gap; 2016 is a leap year.
+    weather_years = (2013, 2016)
     hour = np.arange(8760)
     dates = [
         pd.date_range(f"{weather_year}-01-01", periods=8760, freq="h", tz="Etc/GMT+6")
@@ -57,7 +62,9 @@ def test_builds_both_zone_sets_from_same_source(tmp_path):
     assert pq.read_table(output).equals(original)
 
     with pq.ParquetFile(output) as parquet:
-        assert parquet.schema_arrow.field("datetime_utc").type == pa.timestamp("ns", tz="UTC")
+        assert parquet.schema_arrow == MODULE.LOAD_SCHEMA
+        load_column = parquet.schema_arrow.get_field_index("load_mw")
+        assert "BYTE_STREAM_SPLIT" in parquet.metadata.row_group(0).column(load_column).encodings
         partitions = [
             (zone_set, year, weather_year)
             for zone_set in weights_by_zone_set for year in years for weather_year in weather_years
@@ -77,7 +84,7 @@ def test_builds_both_zone_sets_from_same_source(tmp_path):
                 "east": aa / 4, "west": aa * 3 / 4 + bb,
             }
             assert set(rows.region) == set(expected)
-            last_day = {2007: "2007-12-31", 2008: "2008-12-30"}[weather_year]
+            last_day = {2013: "2013-12-31", 2016: "2016-12-30"}[weather_year]
             utc_calendar = pd.date_range(f"{weather_year}-01-01", f"{last_day} 23:00", freq="h", tz="UTC")
             for region, values in expected.items():
                 profile = rows.loc[rows.region == region]
@@ -85,7 +92,25 @@ def test_builds_both_zone_sets_from_same_source(tmp_path):
                 pd.testing.assert_index_equal(pd.DatetimeIndex(profile.datetime_utc), utc_calendar, check_names=False)
                 # Jan 1 00:00–05:00 comes from this block's tail, not its neighbor.
                 np.testing.assert_array_equal(profile.load_mw, np.concatenate([values[-6:], values[:-6]]))
-                assert profile.load_mw.sum() == values.sum()
+                assert profile.load_mw.astype("float64").sum() == values.sum()
+
+
+def test_load_is_rounded_to_hundredths_of_a_megawatt(tmp_path):
+    dates = pd.date_range("2016-01-01", periods=8760, freq="h", tz="Etc/GMT+6")
+    source = tmp_path / "load.h5"
+    values = 1000 + np.arange(8760)
+    with h5py.File(source, "w") as f:
+        group = f.create_group("2021")
+        group["datetime"] = dates.map(str).to_numpy(dtype="S30")
+        group["AA"] = values
+    output = tmp_path / "load.parquet"
+    weights = {"z134": pd.DataFrame({"p1": [1 / 3], "p2": [2 / 3]}, index=["AA"])}
+    build_load(source, weights, output, years=(2021,), weather_years=(2016,))
+    rows = pq.read_table(output).to_pandas()
+    shifted = np.roll(values, 6)
+    for region, share in (("p1", 1 / 3), ("p2", 2 / 3)):
+        expected = np.round(shifted * share, 2).astype("float32")
+        np.testing.assert_array_equal(rows.loc[rows.region == region, "load_mw"], expected)
 
 
 @pytest.mark.parametrize("problem,match", [

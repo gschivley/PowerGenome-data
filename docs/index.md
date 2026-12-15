@@ -158,7 +158,8 @@ scratch. Both zone sets use `EER2025_IRAlow`: published ReEDS state-hourly end-u
 demand, allocated at build time using each zone's share of its states' 2021
 Census county populations (ReEDS' `population` method). No additional
 distribution-loss factor, historical calibration, or model-year interpolation is
-used. The source has model years 2021, 2025, 2030, 2035, 2040, 2045 and 2050.
+used. The source has model years 2021, 2025, 2030, 2035, 2040, 2045 and 2050,
+and weather years 2007–2013 and 2016–2023 (15 years; ReEDS has no 2014 or 2015).
 This replaces the legacy z134 `IRA_low` scenario and its broader model-year coverage.
 Both zone sets convert the source's fixed UTC−06:00 load to UTC. Each model-year
 and weather-year block shifts six hours later independently: the first six UTC
@@ -168,6 +169,9 @@ without mixing weather years. `datetime_utc` labels interval starts on a cyclic
 `time_index` is still one-based within each model year, weather year and zone,
 but now indexes UTC hours. Remove any downstream load-only six-hour correction
 when adopting this file; model-local timezone settings are separate.
+`load_mw` is rounded to 0.01 MW and stored as float32 with byte-stream-split
+encoding. The source gives whole MW by state, so the rounding is well below
+its precision. `weather_year` and `year` are int16 and `time_index` is int32.
 
 ```sql
 SELECT time_index, datetime_utc, weather_year, region, load_mw
