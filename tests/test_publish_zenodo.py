@@ -432,6 +432,12 @@ class EnvironmentPersistenceTests(unittest.TestCase):
         manifest["files"]["example.csv"].pop("changes")
         self.manifests[section].write_text(json.dumps(manifest))
 
+    def _write_core_state(self, payload):
+        # Metadata supplies the creators, so the release never falls back to git user.name.
+        self.write_state(
+            {"metadata": deepcopy(NEW_STATE["metadata"]), "releases": {"core": payload}}
+        )
+
     def _release_with_flags(self, environment, *extra):
         flags = ["--collection", "core", "--sleep-seconds", "0", *extra]
         if environment == "production":
@@ -440,7 +446,7 @@ class EnvironmentPersistenceTests(unittest.TestCase):
 
     def test_production_release_refuses_an_added_file_without_a_change_note(self):
         self._drop_fixture_note()
-        self.write_state({"releases": {"core": self.payload("production")}})
+        self._write_core_state(self.payload("production"))
         with self.assertRaises(SystemExit) as raised:
             self._release_with_flags("production")
         self.assertIn("example.csv (v1)", str(raised.exception))
@@ -454,7 +460,7 @@ class EnvironmentPersistenceTests(unittest.TestCase):
             ("sandbox", ()),
         ):
             with self.subTest(environment=environment):
-                self.write_state({"releases": {"core": self.payload(environment)}})
+                self._write_core_state(self.payload(environment))
                 self._release_with_flags(environment, *extra)
                 description = self.remote["set_metadata"].call_args.args[3]["description"]
                 self.assertIn("no change note", description)
@@ -462,13 +468,13 @@ class EnvironmentPersistenceTests(unittest.TestCase):
     def test_production_release_refuses_a_removed_file_without_a_removal_note(self):
         payload = self.payload("production")
         payload.pop("removal_notes")
-        self.write_state({"releases": {"core": payload}})
+        self._write_core_state(payload)
         with self.assertRaises(SystemExit) as raised:
             self._release_with_flags("production")
         self.assertIn("old.csv (removed)", str(raised.exception))
 
     def test_change_note_reaches_the_release_description(self):
-        self.write_state({"releases": {"core": self.payload("production")}})
+        self._write_core_state(self.payload("production"))
         self._release_with_flags("production")
         description = self.remote["set_metadata"].call_args.args[3]["description"]
         self.assertIn("Test fixture data.", description)
