@@ -200,6 +200,24 @@ class OperationalConstraintsTests(unittest.TestCase):
         self.assertEqual(row["Max_Duration"], 13)
         self.assertEqual(row["Min_Duration"], 11)
 
+    def test_existing_pumped_storage_duration_covers_fleet(self):
+        df = MODULE.build_operational_constraints_reeds(make_pcm_df())
+        row = df[df["Resource"] == "Hydroelectric Pumped Storage"].iloc[0]
+        self.assertEqual(row["Min_Duration"], 4)
+        self.assertEqual(row["Max_Duration"], 410)
+
+    def test_existing_pumped_storage_duration_fits_committed_fleet(self):
+        fleet = pd.read_csv(
+            Path(__file__).parents[1] / "data" / "reeds_generators_transformed.csv",
+            usecols=["technology", "capacity_mw", "capacity_mwh"],
+        )
+        phs = fleet[fleet["technology"] == "Hydroelectric Pumped Storage"]
+        duration = phs["capacity_mwh"] / phs["capacity_mw"]
+        df = MODULE.build_operational_constraints_reeds(make_pcm_df())
+        row = df[df["Resource"] == "Hydroelectric Pumped Storage"].iloc[0]
+        self.assertGreaterEqual(duration.min(), row["Min_Duration"])
+        self.assertLessEqual(duration.max(), row["Max_Duration"])
+
     def test_min_power_of_1_reduced_to_07(self):
         df = MODULE.build_operational_constraints_reeds(make_pcm_df())
         row = df[df["Resource"] == "nuclear"].iloc[0]

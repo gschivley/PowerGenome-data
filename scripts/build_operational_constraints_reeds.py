@@ -105,7 +105,8 @@ OUTPUT_COLUMNS = [
 # Hand-curated rows for existing EIA-860 technology names from
 # data/reeds_generators_transformed.csv that do not exist in pcm_defaults.json.
 # Preserved verbatim from the repository's historical operational constraints
-# file so existing generators keep their established constraint values.
+# file so existing generators keep their established constraint values, except
+# the pumped storage duration range, widened to fit the existing fleet.
 CURATED_ROWS = [
     {
         "Resource": "batteries",
@@ -167,7 +168,11 @@ CURATED_ROWS = [
         "Min_Power": np.nan, "Eff_Up": 0.894427191, "Eff_Down": 0.894427191,
         "Ramp_Up_Percentage": np.nan, "Ramp_Dn_Percentage": np.nan,
         "Up_Time": np.nan, "Down_Time": np.nan, "Start_Cost_per_MW": np.nan,
-        "Max_Duration": 20, "Min_Duration": 8,
+        # Existing pumped storage in data/reeds_generators_transformed.csv runs
+        # from 4 h to about 407 h of storage (capacity_mwh / capacity_mw), so
+        # the range must cover every plant. The historical 8-20 h range left
+        # out more than half of the fleet.
+        "Max_Duration": 410, "Min_Duration": 4,
     },
 ]
 

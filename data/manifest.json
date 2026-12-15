@@ -305,11 +305,30 @@
       "version": "2026-08-11"
     },
     "operational_constraints_reeds.csv": {
+      "changes": {
+        "action": "Existing pumped storage resources no longer need their own duration overrides to fit inside the range.",
+        "what": "Widens the Hydroelectric Pumped Storage duration range from 8-20 h to 4-410 h (Min_Duration 4, Max_Duration 410).",
+        "why": "Existing pumped storage plants in reeds_generators_transformed.csv have 4 h to about 407 h of storage, and the old range excluded more than half of them."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
           "md5": "d25c411a3bb2a146612afb1232da84f7",
           "version": "2026-08-11"
+        },
+        {
+          "input_pins": {
+            "plant_characteristics/pcm_defaults.json": {
+              "checksum": "sha256:00200c1db4169d012cb06b5d8d1c9ad4ac8dc9fb0d2e0789b943658e141a6067",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/plant_characteristics/pcm_defaults.json",
+              "repository": "ReEDS-Model/ReEDS"
+            }
+          },
+          "last_updated": "2026-08-14",
+          "md5": "75b7e22488de8048e56c1e1f81c359f9",
+          "version": "2026-08-14"
         }
       ],
       "input_pins": {
@@ -321,9 +340,9 @@
           "repository": "ReEDS-Model/ReEDS"
         }
       },
-      "last_updated": "2026-08-14",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "75b7e22488de8048e56c1e1f81c359f9",
+      "md5": "ba41b0adaf5d62c778f0a8b174bb41b2",
       "scripts": [
         "scripts/build_operational_constraints_reeds.py"
       ],
@@ -333,7 +352,7 @@
           "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/plant_characteristics/pcm_defaults.json"
         }
       ],
-      "version": "2026-08-14"
+      "version": "2026-12-15"
     },
     "plant_region_map.csv": {
       "changes": {
@@ -1122,6 +1141,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-15T19:20:35.161311+00:00",
+  "generated_at_utc": "2026-12-15T19:42:19.092483+00:00",
   "manifest_version": 1
 }
