@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build PowerGenome hourly load for z134 and z90 from shared ReEDS inputs."""
+"""Build PowerGenome hourly load for z134 and z90 from shared ReEDS inputs.
+
+Covers ReEDS weather years 2007-2013 and 2016-2023.
+"""
 
 import argparse
 from pathlib import Path
@@ -18,16 +21,30 @@ STATE_SOURCE = "zones/county_state.csv"
 POPULATION_SOURCE = "disaggregation/county_population.csv"
 SCENARIO = "EER2025_IRAlow"
 MODEL_YEARS = (2021, 2025, 2030, 2035, 2040, 2045, 2050)
-WEATHER_YEARS = tuple(range(2007, 2014))
+# ReEDS weather years: 2007-2013 and 2016-2023 (2014 and 2015 are not in the ReEDS data).
+WEATHER_YEARS = (*range(2007, 2014), *range(2016, 2024))
 HOURS_PER_YEAR = 8760
 SOURCE_TIMEZONE = "Etc/GMT+6"  # Fixed UTC-06:00; no daylight saving time.
 UTC_SHIFT_HOURS = 6
 ZONE_SETS = {"z134": 134, "z90": 90}
+# State loads are whole MW; 0.1 MW keeps more precision than that after population weighting.
+LOAD_DECIMALS = 1
 LOAD_SCHEMA = pa.schema([
-    ("time_index", pa.int64()), ("weather_year", pa.int32()), ("region", pa.string()),
-    ("load_mw", pa.float64()), ("year", pa.int32()), ("scenario", pa.string()),
+    ("time_index", pa.int32()), ("weather_year", pa.int16()), ("region", pa.string()),
+    ("load_mw", pa.float32()), ("year", pa.int16()), ("scenario", pa.string()),
     ("zone_set", pa.string()), ("datetime_utc", pa.timestamp("ns", tz="UTC")),
 ])
+# Same settings as the other hourly profile files, plus byte-stream-split for the float column.
+LOAD_PARQUET_OPTIONS = {
+    "compression": "zstd",
+    "compression_level": 9,
+    "use_dictionary": ["region", "scenario", "zone_set", "weather_year", "year"],
+    "column_encoding": {
+        "time_index": "DELTA_BINARY_PACKED",
+        "datetime_utc": "DELTA_BINARY_PACKED",
+        "load_mw": "BYTE_STREAM_SPLIT",
+    },
+}
 
 
 def population_weights(county_zones, county_states, population):
@@ -82,7 +99,7 @@ def hourly_tables(source, weights, zone_set, years=MODEL_YEARS, weather_years=WE
                         "time_index": hour_slots + 1,
                         "weather_year": weather_year,
                         "region": np.repeat(weights.columns.to_numpy(), HOURS_PER_YEAR),
-                        "load_mw": loads.T.ravel(),
+                        "load_mw": loads.T.ravel().round(LOAD_DECIMALS).astype("float32"),
                         "year": year,
                         "scenario": SCENARIO,
                         "zone_set": zone_set,
@@ -96,7 +113,7 @@ def build_load(source, weights_by_zone_set, output, **hourly_options):
     with NamedTemporaryFile(dir=output.parent, suffix=".parquet", delete=False) as tmp:
         temporary = Path(tmp.name)
     try:
-        with pq.ParquetWriter(temporary, LOAD_SCHEMA, compression="zstd", compression_level=3) as writer:
+        with pq.ParquetWriter(temporary, LOAD_SCHEMA, **LOAD_PARQUET_OPTIONS) as writer:
             for zone_set, weights in weights_by_zone_set.items():
                 for table in hourly_tables(source, weights, zone_set, **hourly_options):
                     writer.write_table(table, row_group_size=table.num_rows)
