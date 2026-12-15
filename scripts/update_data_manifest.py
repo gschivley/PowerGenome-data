@@ -95,8 +95,9 @@ SOURCES: dict[str, list[dict[str, str]]] = {
         {
             "source": (
                 "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), "
-                "aggregated to each zone set's regions (zone_set column) and converted DC "
-                "to AC (ILR 1.1) by scripts/build_new_pg_dg_inputs.py."
+                "aggregated to each zone set's regions (zone_set column) and converted from "
+                "MW DC to MW AC with ReEDS' distributed PV inverter loading ratio "
+                "(ilr_dist, 1.21, in inputs/scalars.csv) by scripts/build_new_pg_dg_inputs.py."
             ),
             "source_url": (
                 REEDS_ZONE_INPUTS

@@ -18,6 +18,7 @@ SPEC = importlib.util.spec_from_file_location("build_new_pg_dg_inputs", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
+ILR = 1.21
 
 
 @pytest.fixture
@@ -27,6 +28,7 @@ def county_inputs(tmp_path):
         "county_capacity_path": tmp_path / "capacity.csv",
         "county_population_path": tmp_path / "population.csv",
         "mapping_path": tmp_path / "county2zone.csv",
+        "ilr": ILR,
     }
     inputs["county_capacity_path"].write_text("r,2036\np01001,1\np01003,3\np02001,2\n")
     inputs["county_population_path"].write_text("FIPS,value\np01001,7\n01003,1\n2001,5\n")
@@ -62,9 +64,10 @@ def test_county_profiles_roll_within_year_and_preserve_index(
     assert list(actual.columns) == ["time_index", "region", "weather_year", "value", "datetime_utc"]
     assert actual.dtypes.astype(str).tolist() == ["int32", "category", "int16", "float32", "datetime64[ns, UTC]"]
     assert actual.region.drop_duplicates().tolist() == ["p1", "p2"]
+    # County capacity factors are per MW DC; the output is per MW AC.
     expected_regions = {
-        "p1": np.average(values[:, :2], weights=weights, axis=1),
-        "p2": values[:, 2],
+        "p1": np.average(values[:, :2], weights=weights, axis=1) * ILR,
+        "p2": values[:, 2] * ILR,
     }
     for region, unshifted in expected_regions.items():
         regional = actual[actual.region == region]
@@ -135,6 +138,10 @@ def test_county_cli_records_only_the_inputs_each_output_used(
         MODULE.DISTPV_CAP_PATH: county_inputs["county_capacity_path"].read_bytes(),
         MODULE.COUNTY2ZONE_PATHS["z134"]: county_inputs["mapping_path"].read_bytes(),
         MODULE.COUNTY2ZONE_PATHS["z90"]: z90_mapping,
+        MODULE.SCALARS_PATH: (
+            b'ilr_dist,1.21,"--MW_dc/MW_ac-- inverter-loading ratio for distpv"\n'
+            b"bio_cofire_perc,0.15,'--fraction-- unbalanced quote\n"
+        ),
     }
     if mode == "population":
         payloads[MODULE.COUNTY_POPULATION_PATH] = county_inputs["county_population_path"].read_bytes()
@@ -178,12 +185,14 @@ def test_county_cli_records_only_the_inputs_each_output_used(
     MODULE.main()
 
     capacity = json.loads(receipt_path("distributed_capacity.parquet").read_text())
-    assert set(capacity["input_pins"]) == {MODULE.DISTPV_CAP_PATH, *MODULE.COUNTY2ZONE_PATHS.values()}
+    assert set(capacity["input_pins"]) == {
+        MODULE.DISTPV_CAP_PATH, *MODULE.COUNTY2ZONE_PATHS.values(), MODULE.SCALARS_PATH,
+    }
     table = pd.read_parquet("distributed_capacity.parquet")
     assert table.columns.tolist() == ["region", "capacity_mw", "year", "zone_set"]
     totals = table.groupby(["zone_set", "region"], observed=True)["capacity_mw"].sum()
     assert totals.to_dict() == pytest.approx(
-        {("z134", "p1"): 4 / 1.1, ("z134", "p2"): 2 / 1.1, ("z90", "AL"): 6 / 1.1}, abs=0.05
+        {("z134", "p1"): 4 / ILR, ("z134", "p2"): 2 / ILR, ("z90", "AL"): 6 / ILR}, abs=0.05
     )
     receipt = receipt_path("distributed_profiles.parquet")
     if mode == "skip":
@@ -193,7 +202,7 @@ def test_county_cli_records_only_the_inputs_each_output_used(
         weights = MODULE.COUNTY_POPULATION_PATH if mode == "population" else MODULE.DISTPV_CAP_PATH
         assert set(profiles["input_pins"]) == {
             MODULE.DISTPV_CF_FILENAME, MODULE.REMOTE_FILES_PATH, *MODULE.COUNTY2ZONE_PATHS.values(),
-            weights,
+            weights, MODULE.SCALARS_PATH,
         }
         profiles = pd.read_parquet("distributed_profiles.parquet")
         assert profiles.groupby("zone_set", observed=True)["region"].unique().map(sorted).to_dict() == {
