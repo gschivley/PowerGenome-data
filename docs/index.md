@@ -152,8 +152,8 @@ plant_region_table:
 ```
 
 For readers without table filters, export the selected zone set first.
-`scripts/cluster_regions.py` selects z134 by default. Pass
-`data/reeds_zone_geography.csv` as the hierarchy and `--zone-set z90` to cluster z90
+`scripts/cluster_regions.py` selects z90 by default. Pass
+`data/reeds_zone_geography.csv` as the hierarchy; add `--zone-set z134` to cluster z134
 zones. The existing hydro, wind and solar resource groups cover every zone set in one
 set of files; PowerGenome selects the model's sites by region (see the
 [resource group README](https://github.com/gschivley/PowerGenome-data/blob/main/existing_resource_groups/README.md)).

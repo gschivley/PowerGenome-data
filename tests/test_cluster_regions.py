@@ -11,7 +11,7 @@ SPEC.loader.exec_module(MODULE)
 load_and_validate_data = MODULE.load_and_validate_data
 
 
-def test_transmission_resolution_is_opt_in(tmp_path):
+def test_transmission_resolution_defaults_to_z90(tmp_path):
     hierarchy_path = tmp_path / "hierarchy.csv"
     hierarchy_path.write_text("r,st\nA,AA\nB,AA\n")
     tx_path = tmp_path / "transmission.csv"
@@ -19,19 +19,20 @@ def test_transmission_resolution_is_opt_in(tmp_path):
         "region_from,region_to,firm_ttc_mw,zone_set\n"
         "p1,p2,1,z134\nA,B,2,z90\n"
     )
-    _, legacy = load_and_validate_data(hierarchy_path, tx_path)
-    assert legacy["region_from"].tolist() == ["p1"]
-    hierarchy, tx = load_and_validate_data(hierarchy_path, tx_path, "z90")
+    hierarchy, tx = load_and_validate_data(hierarchy_path, tx_path)
     assert hierarchy["ba"].tolist() == ["A", "B"]
     assert tx["region_from"].tolist() == ["A"]
+    _, z134 = load_and_validate_data(hierarchy_path, tx_path, "z134")
+    assert z134["region_from"].tolist() == ["p1"]
     with pytest.raises(SystemExit, match="No transmission rows found"):
         load_and_validate_data(hierarchy_path, tx_path, "unknown")
 
+    # A transmission file without zone_set holds z134 and must be selected explicitly.
     tx_path.write_text("region_from,region_to,firm_ttc_mw\np1,p2,1\n")
-    _, legacy = load_and_validate_data(hierarchy_path, tx_path)
+    _, legacy = load_and_validate_data(hierarchy_path, tx_path, "z134")
     assert legacy["region_from"].tolist() == ["p1"]
     with pytest.raises(SystemExit, match="without zone_set"):
-        load_and_validate_data(hierarchy_path, tx_path, "z90")
+        load_and_validate_data(hierarchy_path, tx_path)
 
 
 def test_zone_catalog_hierarchy_is_filtered_by_zone_set(tmp_path):

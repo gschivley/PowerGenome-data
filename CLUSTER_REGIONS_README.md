@@ -50,14 +50,14 @@ pip install networkx scipy scikit-learn pandas pyyaml numpy geopandas matplotlib
 
 ### Required Arguments
 
-- **hierarchy_file**: Path to hierarchy.csv (typically `cache_data/hierarchy.csv`)
-- **transmission_file**: Path to transmission capacity file (typically `data/transmission_capacity_reeds.csv`). When this file contains multiple zone sets, the script selects `z134` by default. To cluster z90, pass `--zone-set z90` with `data/reeds_zone_geography.csv` as the hierarchy file; it holds both zone sets and is filtered by `--zone-set`. Map generation needs a shapefile for the same zone set, and only z134 (`US_PCA`) has one.
+- **hierarchy_file**: Path to a hierarchy CSV (typically `data/reeds_zone_geography.csv`, which holds both zone sets and is filtered by `--zone-set`)
+- **transmission_file**: Path to transmission capacity file (typically `data/transmission_capacity_reeds.csv`). When this file contains multiple zone sets, the script selects `z90` by default. To cluster z134, pass `--zone-set z134`. A transmission file without a `zone_set` column is treated as z134, so pass `--zone-set z134` with it. Map generation needs a shapefile for the same zone set, and only z134 (`US_PCA`) has one.
 - **target_regions**: Target number of clusters (integer)
 - **grouping_column**: Hierarchy column for regional grouping (see Available Columns below)
 
 ### Optional Arguments
 
-- `--zone-set ZONE_SET`: Select a resolution from a multi-resolution transmission table (default: `z134`).
+- `--zone-set ZONE_SET`: Select a resolution from a multi-resolution transmission table (default: `z90`).
 - `--include_groups GROUP1 GROUP2 ...`: Whitelist filter—only include BAs from these regional groups. If not specified, all groups are included. Cannot be used with `--exclude_groups`.
 - `--exclude_groups SPEC1 SPEC2 ...`: Blacklist filter—exclude BAs from specified groups. Supports two formats:
   - Simple group names (uses grouping_column): `SPP`, `WECC`
@@ -71,71 +71,69 @@ pip install networkx scipy scikit-learn pandas pyyaml numpy geopandas matplotlib
 
 ## Available Grouping Columns
 
-The hierarchy file includes the following columns that can be used for `grouping_column`:
+`data/reeds_zone_geography.csv` includes the following columns that can be used for `grouping_column`:
 
 | Column | Description | Typical Use |
 | -------- | ------------- | ------------ |
-| **ba** | Balancing Authority identifier | The BA code |
-| **nercr** | NERC Region | 6 main reliability regions (WECC_NW, WECC_SW, MRO, SERC, RFC, TRE) |
+| **nercr** | NERC Region | 15 NERC regions (e.g. WECC_NW, SERC_C, ERCOT) |
 | **transreg** | Transmission Region | Larger transmission operator groups |
 | **transgrp** | Transmission Group | Mid-level transmission groupings |
 | **cendiv** | Census Division | US Census divisions (9 divisions) |
 | **st** | State | US state abbreviations |
 | **interconnect** | Interconnection | eastern, western, ercot |
-| **st_interconnect** | State-Interconnect | State + Interconnect combination |
 | **country** | Country | USA |
 | **usda_region** | USDA Region | Agricultural/climate regions |
 | **h2ptcreg** | Hydrogen PTC Region | Hydrogen production tax credit regions |
+| **gasreg** | Gas Region | Natural gas supply regions |
 | **hurdlereg** | Hurdle Region | Hurdle rate groupings |
-| **aggreg** | Aggregation | Standard aggregation identifier |
 
 ## Examples
 
 ### Cluster all regions to 10 clusters by NERC Region
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 10 nercr
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 10 nercr
 ```
 
 ### Cluster only WECC regions to 4 clusters
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 4 nercr \
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 4 nercr \
   --include_groups WECC_NW WECC_CA WECC_SW
 ```
 
 ### Cluster all regions except SPP
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 20 nercr \
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 20 nercr \
   --exclude_groups SPP
 ```
 
 ### Exclude specific states from clustering
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 15 nercr \
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 15 nercr \
   --exclude_groups st/FL st/TX --output regions_no_fl_tx.yml
 ```
 
 ### Cluster by transmission group with validation and map
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 20 transgrp \
-  --validate --output my_clusters.yml --shapefile cache_data/shapefiles/US_PCA.shp
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 20 transgrp \
+  --zone-set z134 --validate --output my_clusters.yml --shapefile cache_data/shapefiles/US_PCA.shp
 ```
 
 ### Cluster by state but keep certain NERC regions unclustered
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 13 st \
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 13 st \
   --no_cluster WECC_NW ERCOT --verbose
 ```
 
 ### Cluster Eastern regions only, preventing certain groups from merging
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 8 transreg \
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 8 transreg \
   --include_groups PJM NYISO ISONE SERTP \
   --no_cluster NYISO ISONE
 ```
@@ -301,7 +299,7 @@ If a shapefile is provided with `--shapefile`, a PNG map is automatically genera
 The map is saved with the same base filename as the YAML output:
 
 ```bash
-./scripts/cluster_regions.py ... --output my_clusters.yml --shapefile cache_data/shapefiles/US_PCA.shp
+./scripts/cluster_regions.py ... --zone-set z134 --output my_clusters.yml --shapefile cache_data/shapefiles/US_PCA.shp
 # Generates: my_clusters.yml and my_clusters.png
 ```
 
@@ -323,16 +321,17 @@ The script can be imported and called directly from Python:
 from scripts.cluster_regions import cluster_regions
 
 result = cluster_regions(
-    hierarchy_file="cache_data/hierarchy.csv",
+    hierarchy_file="data/reeds_zone_geography.csv",
     transmission_file="data/transmission_capacity_reeds.csv",
     target_regions=20,
     grouping_column="nercr",
     include_groups=["WECC_NW", "WECC_CA"],
     no_cluster=["WECC_CA"],
     output="my_clusters.yml",
-    shapefile="cache_data/shapefiles/US_PCA.shp",
+    shapefile="cache_data/shapefiles/US_PCA.shp",  # z134 boundaries
     validate=False,
     verbose=True,
+    zone_set="z134",  # match the shapefile
 )
 
 # result is a dict with keys:
@@ -357,7 +356,7 @@ def cluster_regions(
     shapefile: Optional[str] = None,
     validate: bool = False,
     verbose: bool = False,
-    zone_set: str = "z134",
+    zone_set: str = "z90",
 ) -> Dict[str, any]:
 ```
 
@@ -416,7 +415,7 @@ To use the output in PowerGenome:
 1. Generate clusters:
 
 ```bash
-./scripts/cluster_regions.py cache_data/hierarchy.csv data/transmission_capacity_reeds.csv 15 transgrp \
+./scripts/cluster_regions.py data/reeds_zone_geography.csv data/transmission_capacity_reeds.csv 15 transgrp \
   --output my_regions.yml
 ```
 
