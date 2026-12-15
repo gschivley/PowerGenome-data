@@ -15,6 +15,9 @@ import requests
 DEFAULT_LOCK = Path(__file__).resolve().parents[1] / "sources.lock.json"
 DEFAULT_CACHE = Path("cache_data/reeds-sources")
 RECEIPT_SUFFIX = ".sources.json"
+# Sibling folder for receipts of outputs whose folder is scanned for JSON files
+# (PowerGenome reads every JSON file under a resource-group folder).
+RECEIPT_DIR_SUFFIX = ".receipts"
 ZENODO_TEMPLATE = "https://zenodo.org/records/{record_id}/files/{filename}"
 
 
@@ -85,13 +88,25 @@ def _source_url(pin):
     raise ValueError(f"Unsupported source kind: {kind!r}")
 
 
-def receipt_path(output):
+def receipt_path(output, *, outside=False):
+    """Receipt location: beside the output, or with ``outside`` in a sibling folder.
+
+    ``existing_resource_groups/x.parquet`` gets its outside receipt at
+    ``existing_resource_groups.receipts/x.parquet.sources.json``, out of the folder
+    PowerGenome scans.
+    """
+    output = Path(output)
+    if outside:
+        folder = output.parent.parent / f"{output.parent.name}{RECEIPT_DIR_SUFFIX}"
+        return folder / f"{output.name}{RECEIPT_SUFFIX}"
     return Path(f"{output}{RECEIPT_SUFFIX}")
 
 
 def read_output_pins(output, checksum):
     """Read a build's verified pins only if its receipt matches the output bytes."""
-    path = receipt_path(output)
+    path = receipt_path(output, outside=True)
+    if not path.exists():
+        path = receipt_path(output)
     if not path.exists():
         return None
     try:
@@ -185,18 +200,24 @@ class SourceLock:
         return self.fetch(source_id)
 
     @contextmanager
-    def output(self, output, source_ids):
-        """Stage the output and record verified pins for the bytes this build wrote."""
+    def output(self, output, source_ids, *, outside_receipt=False):
+        """Stage the output and record verified pins for the bytes this build wrote.
+
+        With ``outside_receipt`` the receipt goes to a sibling folder (see
+        :func:`receipt_path`) and any receipt left beside the output is removed.
+        """
         output = Path(output)
         pins = {source_id: self.used[source_id] for source_id in source_ids}
+        receipt = receipt_path(output, outside=outside_receipt)
         output.parent.mkdir(parents=True, exist_ok=True)
+        receipt.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=output.parent, suffix=output.suffix, delete=False) as temp:
             staged_output = Path(temp.name)
         try:
             yield staged_output
             checksum = digest(staged_output, "md5")
             with NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=output.parent, delete=False,
+                mode="w", encoding="utf-8", dir=receipt.parent, delete=False,
             ) as temp:
                 staged_receipt = Path(temp.name)
                 try:
@@ -205,7 +226,9 @@ class SourceLock:
                     temp.flush()
                     staged_output.chmod(S_IMODE(output.stat().st_mode) if output.exists() else 0o644)
                     staged_output.replace(output)
-                    staged_receipt.replace(receipt_path(output))
+                    staged_receipt.replace(receipt)
+                    if outside_receipt:
+                        receipt_path(output).unlink(missing_ok=True)
                 finally:
                     staged_receipt.unlink(missing_ok=True)
         finally:

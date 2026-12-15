@@ -242,3 +242,24 @@ def test_receipt_and_output_can_be_written_to_a_new_directory(tmp_path):
     receipt = json.loads(receipt_path(output).read_text())
     assert receipt["output_md5"] == hashlib.md5(b"new output").hexdigest()
     assert receipt["input_pins"] == {"source": github()}
+
+
+def test_outside_receipt_leaves_scanned_folder_free_of_json(tmp_path):
+    lock = source_lock(tmp_path, {"source": github()})
+    lock.fetch("source", local_path=seed(lock, "source", PAYLOAD))
+    folder = tmp_path / "existing_resource_groups"
+    output = folder / "profiles.parquet"
+    folder.mkdir()
+    receipt_path(output).write_text("{}")  # left by an older build
+
+    with lock.output(output, ["source"], outside_receipt=True) as staged:
+        staged.write_bytes(b"profiles")
+
+    receipt = tmp_path / "existing_resource_groups.receipts" / "profiles.parquet.sources.json"
+    assert receipt_path(output, outside=True) == receipt
+    assert json.loads(receipt.read_text())["input_pins"] == {"source": github()}
+    assert list(folder.glob("**/*.json")) == []
+    manifest = tmp_path / "manifest.json"
+    update_manifest(folder, manifest, "2026-12-09", include_untracked=True)
+    entry = json.loads(manifest.read_text())["files"]["profiles.parquet"]
+    assert entry["input_pins"] == {"source": github()}

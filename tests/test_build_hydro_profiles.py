@@ -450,16 +450,16 @@ class TestInterpolateMonthlyToHourly(unittest.TestCase):
 
     def test_periods_are_smoothed_separately(self):
         rows = [(m, 0.1) for m in weather_months((2013, 2013))]
-        rows += [(m, 0.9) for m in weather_months((2015, 2015))]
+        rows += [(m, 0.9) for m in weather_months((2016, 2016))]
         with self.assertNoLogs(MODULE.logger, level="WARNING"):
             hourly = MODULE.interpolate_monthly_to_hourly(
                 self._monthly(rows), "p3", "conventional"
             )
         years, _ = MODULE.extract_weather_years_and_time_indices(hourly)
-        self.assertEqual(years.value_counts().sort_index().to_dict(), {2013: 8760, 2015: 8760})
-        # Without the split, the weekly window would blend Dec 2013 with Jan 2015.
+        self.assertEqual(years.value_counts().sort_index().to_dict(), {2013: 8760, 2016: 8760})
+        # Without the split, the weekly window would blend Dec 2013 with Jan 2016.
         self.assertTrue(hourly.loc[years == 2013, "capacity_factor"].sub(0.1).abs().lt(1e-12).all())
-        self.assertTrue(hourly.loc[years == 2015, "capacity_factor"].sub(0.9).abs().lt(1e-12).all())
+        self.assertTrue(hourly.loc[years == 2016, "capacity_factor"].sub(0.9).abs().lt(1e-12).all())
 
 
 class TestCompleteWeatherYearMonths(unittest.TestCase):
@@ -492,7 +492,7 @@ class TestCompleteWeatherYearMonths(unittest.TestCase):
         out, methods = MODULE.complete_weather_year_months(cf, self._sites("p1"))
         self.assertEqual(len(out), self.MONTHS)
         self.assertEqual(methods["method"].tolist(), ["reported", "reported"])
-        self.assertEqual(methods["weather_years"].tolist(), ["2007-2013", "2015-2023"])
+        self.assertEqual(methods["weather_years"].tolist(), ["2007-2013", "2016-2023"])
         # Gaps are filled from the same period's calendar-month mean.
         first = cf.loc[cf["report_date"].dt.year.le(2013)]
         march = first.loc[first["report_date"].dt.month == 3, "capacity_factor"].mean()
@@ -570,10 +570,11 @@ class TestCheckProfileCoverage(unittest.TestCase):
     def test_complete_profile_passes(self):
         MODULE.check_profile_coverage(self._profile("p1", MODULE.WEATHER_YEARS), ["p1"])
 
-    def test_later_period_is_required_and_2014_is_not(self):
+    def test_later_period_is_required_and_2014_2015_are_not(self):
         self.assertNotIn(2014, MODULE.WEATHER_YEARS)
-        self.assertEqual(MODULE.WEATHER_YEARS[-9:], list(range(2015, 2024)))
-        with self.assertRaisesRegex(ValueError, "p1/2015"):
+        self.assertNotIn(2015, MODULE.WEATHER_YEARS)
+        self.assertEqual(MODULE.WEATHER_YEARS[-8:], list(range(2016, 2024)))
+        with self.assertRaisesRegex(ValueError, "p1/2016"):
             MODULE.check_profile_coverage(self._profile("p1", range(2007, 2014)), ["p1"])
 
     def test_missing_years_short_years_zero_and_missing_sites_fail(self):

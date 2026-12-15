@@ -34,3 +34,4 @@ cache_data/reeds-transmission/
 # Verified ReEDS source cache and output provenance receipts
 /cache_data/reeds-sources/
 *.sources.json
+/*.receipts/
