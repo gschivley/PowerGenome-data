@@ -47,7 +47,15 @@
             "orcid": "0000-0002-7707-0221"
           }
         ],
-        "title": "PowerGenome Renewable Resource Profiles"
+        "title": "PowerGenome Renewable Resource Profiles",
+        "removal_notes": {
+          "onshorewind_rev_profiles_20240801_tidy.parquet": "Replaced by onshorewind_rev_profiles_tidy.parquet, which adds weather years 2016-2023 to the same 2007-2013 values. File names no longer carry a date; the manifest version records when a file changed.",
+          "solar_rev_profiles_20240801_tidy.parquet": "Replaced by solar_rev_profiles_tidy.parquet. All 15 weather years (2007-2013 and 2016-2023) are now simulated from NSRDB v4. The 2007-2013 values in this file came from the older NSRDB v3 data and include 14,553 site-years in 2007-2011 that are zero in every hour. File names no longer carry a date.",
+          "offshorewind_rev_profiles_20240801_tidy.parquet": "Replaced by offshorewind_rev_profiles_tidy.parquet, which uses the NREL ATB 15 MW turbine with a fuller loss budget for all 15 weather years (2007-2013 and 2016-2023) instead of the NREL 12 MW reference turbine. File names no longer carry a date.",
+          "onshorewind_site_mapping_20240801.parquet": "Renamed to onshorewind_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date.",
+          "solar_site_mapping_20240801.parquet": "Renamed to solar_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date.",
+          "offshorewind_site_mapping_20240801.parquet": "Renamed to offshorewind_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date."
+        }
       }
     },
     "upload_type": "dataset"
