@@ -95,7 +95,7 @@ def test_builds_both_zone_sets_from_same_source(tmp_path):
                 assert profile.load_mw.astype("float64").sum() == values.sum()
 
 
-def test_load_is_rounded_to_hundredths_of_a_megawatt(tmp_path):
+def test_load_is_rounded_to_tenths_of_a_megawatt(tmp_path):
     dates = pd.date_range("2016-01-01", periods=8760, freq="h", tz="Etc/GMT+6")
     source = tmp_path / "load.h5"
     values = 1000 + np.arange(8760)
@@ -109,7 +109,7 @@ def test_load_is_rounded_to_hundredths_of_a_megawatt(tmp_path):
     rows = pq.read_table(output).to_pandas()
     shifted = np.roll(values, 6)
     for region, share in (("p1", 1 / 3), ("p2", 2 / 3)):
-        expected = np.round(shifted * share, 2).astype("float32")
+        expected = np.round(shifted * share, 1).astype("float32")
         np.testing.assert_array_equal(rows.loc[rows.region == region, "load_mw"], expected)
 
 

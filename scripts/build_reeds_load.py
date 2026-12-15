@@ -27,8 +27,8 @@ HOURS_PER_YEAR = 8760
 SOURCE_TIMEZONE = "Etc/GMT+6"  # Fixed UTC-06:00; no daylight saving time.
 UTC_SHIFT_HOURS = 6
 ZONE_SETS = {"z134": 134, "z90": 90}
-# State loads are whole MW; 0.01 MW keeps far more precision than that after population weighting.
-LOAD_DECIMALS = 2
+# State loads are whole MW; 0.1 MW keeps more precision than that after population weighting.
+LOAD_DECIMALS = 1
 LOAD_SCHEMA = pa.schema([
     ("time_index", pa.int32()), ("weather_year", pa.int16()), ("region", pa.string()),
     ("load_mw", pa.float32()), ("year", pa.int16()), ("scenario", pa.string()),

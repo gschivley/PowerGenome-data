@@ -169,9 +169,9 @@ without mixing weather years. `datetime_utc` labels interval starts on a cyclic
 `time_index` is still one-based within each model year, weather year and zone,
 but now indexes UTC hours. Remove any downstream load-only six-hour correction
 when adopting this file; model-local timezone settings are separate.
-`load_mw` is rounded to 0.01 MW and stored as float32 with byte-stream-split
-encoding. The source gives whole MW by state, so the rounding is well below
-its precision. `weather_year` and `year` are int16 and `time_index` is int32.
+`load_mw` is rounded to 0.1 MW and stored as float32 with byte-stream-split
+encoding. The source gives whole MW by state, so the rounding is below its
+precision. `weather_year` and `year` are int16 and `time_index` is int32.
 
 ```sql
 SELECT time_index, datetime_utc, weather_year, region, load_mw

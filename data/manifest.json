@@ -487,9 +487,9 @@
         "what": [
           "Adds weather years 2016-2023, so each model year, zone set and region has the 15 ReEDS weather years (2007-2013 and 2016-2023). The source file has no 2014 or 2015. Each weather year is still shifted from UTC-06:00 to UTC on its own.",
           "The file has 206,035,200 rows (z134 123,253,200; z90 82,782,000), up from 96,149,760.",
-          "load_mw is rounded to 0.01 MW and stored as float32 (previously float64). The source gives whole MW by state, so the rounding is far below its precision. Compared with the previous build, 2007-2013 values change by at most 0.007 MW, and every other column is identical.",
+          "load_mw is rounded to 0.1 MW and stored as float32 (previously float64). The source gives whole MW by state, so the rounding is below its precision. Compared with the previous build, 2007-2013 values change by at most 0.052 MW (0.51% of the smallest hourly value, 8.8 MW), and every other column is identical.",
           "weather_year and year are now int16 and time_index int32 (previously int32, int32 and int64).",
-          "Stored with Zstandard level 9, byte-stream-split load_mw, delta-encoded time_index and datetime_utc, and dictionary-encoded labels. The file is 511 MB for 15 weather years (previously 502 MB for 7; about 1.07 GB with the old settings)."
+          "Stored with Zstandard level 9, byte-stream-split load_mw, delta-encoded time_index and datetime_utc, and dictionary-encoded labels. The file is 444 MB for 15 weather years (previously 502 MB for 7; about 1.07 GB with the old settings)."
         ],
         "why": "PowerGenome cases can use the 15 ReEDS weather years, matching the wind, solar, hydro and distributed PV profiles."
       },
@@ -590,13 +590,13 @@
       },
       "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "c0a724f1980f9f08f171cbbfdac4d247",
+      "md5": "1a83cec2d72b36e3ae7f1e6e9f12f3b2",
       "scripts": [
         "scripts/build_reeds_load.py"
       ],
       "sources": [
         {
-          "source": "ReEDS EER2025 IRA-low hourly state end-use load, model years 2021/2025/2030/2035/2040/2045/2050 and weather years 2007\u20132013. Fixed UTC\u221206:00 values shifted six hours later independently within each model/weather-year block; datetime_utc labels interval starts on the cyclic 8,760-hour UTC calendar.",
+          "source": "ReEDS EER2025 IRA-low hourly state end-use load, model years 2021/2025/2030/2035/2040/2045/2050 and weather years 2007\u20132013 and 2016\u20132023. Fixed UTC\u221206:00 values shifted six hours later independently within each model/weather-year block; datetime_utc labels interval starts on the cyclic 8,760-hour UTC calendar. load_mw rounded to 0.1 MW, stored as float32.",
           "source_url": "https://zenodo.org/records/18435264/files/demand_EER2025_IRAlow.h5"
         },
         {
@@ -989,6 +989,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-15T18:00:18.850316+00:00",
+  "generated_at_utc": "2026-12-15T18:19:24.034141+00:00",
   "manifest_version": 1
 }
