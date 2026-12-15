@@ -15,6 +15,10 @@
       "version": "2026-08-11"
     },
     "distributed_capacity.parquet": {
+      "changes": {
+        "what": "Re-encoded with Zstandard compression instead of Snappy. Values, rows (2,814), columns and dtypes are identical to the previous version.",
+        "why": "Canonical Parquet outputs now use Zstandard to keep files small."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -41,6 +45,15 @@
       "version": "2026-11-19"
     },
     "distributed_profiles.parquet": {
+      "changes": {
+        "action": "Rebuild any cached distributed PV profiles.",
+        "what": [
+          "Built from ReEDS county distributed PV capacity factors (cf_distpv_county.h5, Zenodo record 18636038), averaged to z134 regions using ReEDS stscen2023_mid_case county capacity in 2036 as weights. Replaces the legacy balancing-area file (distpv-reference_ba.h5).",
+          "Each weather year is shifted from UTC-06:00 to UTC on its own; before, the shift rolled across the concatenated series, so the first hours of each year came from the previous year. Adds a datetime_utc column with interval-start labels.",
+          "Still z134 only, weather years 2007-2013, 8,216,880 rows."
+        ],
+        "why": "ReEDS moved distributed PV inputs to a county basis in its current repository, and the old shift mixed weather years."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -48,6 +61,15 @@
           "version": "2026-08-11"
         },
         {
+          "changes": {
+            "action": "Rebuild any cached distributed PV profiles.",
+            "what": [
+              "Built from ReEDS county distributed PV capacity factors (cf_distpv_county.h5, Zenodo record 18636038), averaged to z134 regions using ReEDS stscen2023_mid_case county capacity in 2036 as weights. Replaces the legacy balancing-area file (distpv-reference_ba.h5).",
+              "Each weather year is shifted from UTC-06:00 to UTC on its own; before, the shift rolled across the concatenated series, so the first hours of each year came from the previous year. Adds a datetime_utc column with interval-start labels.",
+              "Still z134 only, weather years 2007-2013, 8,216,880 rows."
+            ],
+            "why": "ReEDS moved distributed PV inputs to a county basis in its current repository, and the old shift mixed weather years."
+          },
           "last_updated": "2026-11-19",
           "md5": "f1b768dc3a404e651766a63ffbc33e79",
           "version": "2026-11-19"
@@ -118,6 +140,10 @@
       "version": "2026-08-11"
     },
     "fuel_prices.parquet": {
+      "changes": {
+        "what": "Re-encoded with Zstandard compression instead of Snappy. Values, rows (391,863), columns and dtypes are identical to the previous version.",
+        "why": "Canonical Parquet outputs now use Zstandard to keep files small."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -140,6 +166,14 @@
       "version": "2026-11-19"
     },
     "generator_project_inventory.csv": {
+      "changes": {
+        "what": [
+          "New file. 3,251 generator records from the September 2026 EIA-860M snapshot and the ReEDS fleet, including early-stage proposals. 2,342 are EIA-860M additions, 887 are matched ReEDS and EIA-860M records, and 22 are ReEDS only.",
+          "model_included marks the 1,149 records that reeds_generators_transformed.csv models. review_reason flags 826 records, mostly unmapped counties (738) and units outside the ReEDS electric-power sectors (48).",
+          "Adds plant name, state, county, region, ReEDS status and generator ID columns to the generator columns."
+        ],
+        "why": "Keeps the full proposal list for review while reeds_generators_transformed.csv includes only the additions PowerGenome models."
+      },
       "history": [],
       "input_pins": {
         "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv": {
@@ -248,6 +282,14 @@
       "version": "2026-08-14"
     },
     "plant_region_map.csv": {
+      "changes": {
+        "action": "Filter on zone_set before joining to generators on plant_id.",
+        "what": [
+          "Adds a zone_set column. Each plant is assigned to one z134 region and one z90 region (16,174 z134 and 16,175 z90 plants), using the pinned ReEDS county map.",
+          "Every previous z134 assignment is kept. Plants added from EIA-860M are new."
+        ],
+        "why": "Support for the ReEDS z90 zone set, and coverage for the refreshed generator fleet."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -255,6 +297,14 @@
           "version": "2026-08-11"
         },
         {
+          "changes": {
+            "action": "Filter on zone_set before joining to generators on plant_id.",
+            "what": [
+              "Adds a zone_set column. Each plant is assigned to one z134 region and one z90 region (16,174 z134 and 16,175 z90 plants), using the pinned ReEDS county map.",
+              "Every previous z134 assignment is kept. Plants added from EIA-860M are new."
+            ],
+            "why": "Support for the ReEDS z90 zone set, and coverage for the refreshed generator fleet."
+          },
           "input_pins": {
             "capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv": {
               "checksum": "sha256:cb3b16ab33a5bcac18fbb17e75dc7dd7fbc924fb9d7a30765319b79c770510d3",
@@ -348,6 +398,15 @@
       "version": "2026-12-01"
     },
     "reeds_generators_transformed.csv": {
+      "changes": {
+        "what": [
+          "Rebuilt from the pinned ReEDS generator database (commit 5bdbb89b) and updated with the September 2026 EIA-860M snapshot from PUDL v2026.11.0. Adds 577 units totaling 20.84 GW, 260 of them (17.70 GW) late-stage.",
+          "Existing pumped-hydro duration comes from ReEDS cap_existing_psh.csv (county energy divided by county MW), with a flagged 15.5-hour fallback for 25 units.",
+          "Adds 8 columns, for 21 in all. They are status_code, actual_operating_date, planned_operating_date, eia_report_month, eia_generator_id, fleet_source, storage_energy_source and engineering_source.",
+          "25,184 rows (previously 25,254)."
+        ],
+        "why": "Brings the existing and planned fleet up to date with a stable, versioned EIA-860M release."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -423,6 +482,17 @@
       "version": "2026-12-01"
     },
     "reeds_load_transformed.parquet": {
+      "changes": {
+        "action": "Filter on zone_set, otherwise every hour is counted twice. Update any settings that name the IRA_low scenario or model year 2020. Remove any downstream six-hour shift applied to load.",
+        "what": [
+          "Rebuilt from the ReEDS EER2025 IRA-low state end-use load (Zenodo record 18435264), allocated to regions with ReEDS county population weights. Replaces the legacy ReEDS v2025.7.0 IRA_low load.",
+          "Adds a zone_set column with rows for both z134 and z90.",
+          "Model years are now 2021, 2025, 2030, 2035, 2040, 2045 and 2050 (previously 2020-2050). The scenario value is EER2025_IRAlow instead of IRA_low.",
+          "Fixed UTC-06:00 values are shifted six hours later within each model/weather-year block, so weather years never mix. datetime_utc gives the interval start. time_index 1 is Jan 1 00:00 UTC on an 8,760-hour calendar (Feb 29 kept, Dec 31 dropped in leap years).",
+          "Weather years are still 2007-2013."
+        ],
+        "why": "z134 and z90 load built with the same pinned ReEDS inputs and method, from the current ReEDS repository instead of the archived one."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -497,6 +567,10 @@
       "version": "2026-11-19"
     },
     "reeds_zone_counties.csv": {
+      "changes": {
+        "what": "New file. The counties (FIPS codes) in each ReEDS region, for z134 and z90.",
+        "why": "Lets PowerGenome and the builders map counties to regions in either zone set from one pinned source."
+      },
       "history": [],
       "last_updated": "2026-12-01",
       "license": "BSD-3-Clause",
@@ -517,6 +591,10 @@
       "version": "2026-12-01"
     },
     "reeds_zone_geography.csv": {
+      "changes": {
+        "what": "New file. One row per ReEDS region and zone set, with its official county-footprint hash (county_fips_md5) and its ReEDS hierarchy (state, interconnect, NERC region, transmission region and group, census division, gas region and others).",
+        "why": "The county-footprint hash identifies regions that cover the same counties in different zone sets. Hydro sites are now keyed by it."
+      },
       "history": [],
       "last_updated": "2026-12-01",
       "license": "BSD-3-Clause",
@@ -573,6 +651,13 @@
       "version": "2026-08-11"
     },
     "technology_costs_atb.parquet": {
+      "changes": {
+        "what": [
+          "Re-encoded with Zstandard compression instead of Snappy. Values, rows (976,470), columns and dtypes are identical to the previous version.",
+          "Still contains the ATB 2025 v2.0.0 nuclear and geothermal cost corrections that were already in the previous release."
+        ],
+        "why": "Canonical Parquet outputs now use Zstandard to keep files small."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -631,6 +716,14 @@
       "version": "2026-09-03"
     },
     "transmission_capacity_reeds.csv": {
+      "changes": {
+        "action": "Filter on zone_set before using the table. z134 p19 has load but no sourced interzonal capacity.",
+        "what": [
+          "Adds a zone_set column, with 311 z134 and 200 z90 interfaces (previously 302 rows, z134 only).",
+          "Capacity is the average of native ReEDS forward and reverse AC transfer limits, plus existing HVDC lines and back-to-back converters by corridor."
+        ],
+        "why": "Support for the ReEDS z90 zone set, built from the pinned ReEDS transmission inputs."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -770,8 +863,18 @@
       "version": "2026-11-19"
     },
     "transmission_expansion_cost_reeds.csv": {
+      "changes": {
+        "action": "Filter on zone_set.",
+        "what": "New file. Greenfield interzonal route costs from ReEDS (reVRt) for z134 and z90, one row per zone_set, region pair and polarity (AC or DC), with voltage, capital cost per single-circuit route in 2024 USD, and route length in miles.",
+        "why": "Gives PowerGenome native ReEDS transmission expansion costs for both zone sets."
+      },
       "history": [
         {
+          "changes": {
+            "action": "Filter on zone_set.",
+            "what": "New file. Greenfield interzonal route costs from ReEDS (reVRt) for z134 and z90, one row per zone_set, region pair and polarity (AC or DC), with voltage, capital cost per single-circuit route in 2024 USD, and route length in miles.",
+            "why": "Gives PowerGenome native ReEDS transmission expansion costs for both zone sets."
+          },
           "last_updated": "2026-11-19",
           "md5": "cb25ad5391cc83f2bc646f8380dd4620",
           "version": "2026-11-19"
@@ -834,6 +937,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-01T23:19:21.016709+00:00",
+  "generated_at_utc": "2026-12-15T17:00:49.663676+00:00",
   "manifest_version": 1
 }

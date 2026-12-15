@@ -10,7 +10,10 @@
     "license": "cc-zero",
     "sections": {
       "core": {
-        "title": "PowerGenome Input Data"
+        "title": "PowerGenome Input Data",
+        "removal_notes": {
+          "reserve_margins.csv": "Removed. It was built from an older ReEDS planning reserve margin file (prm_annual.csv) whose regions predate the NERC assessment areas updated in the 2025 Long-Term Reliability Assessment (LTRA). Use nerc_reserve_margins.csv, which has reference margin levels by LTRA 2025 assessment area."
+        }
       },
       "existing_resource_groups": {
         "creators": [
