@@ -52,7 +52,13 @@ def load_and_validate_data(
             f"Error: Cannot select {zone_set!r} from a transmission file without zone_set"
         )
 
-    if zone_set != "z134" and "ba" not in hierarchy and "r" in hierarchy:
+    if "zone_set" in hierarchy:
+        # Multi-resolution catalog such as data/reeds_zone_geography.csv.
+        hierarchy = hierarchy.loc[hierarchy["zone_set"] == zone_set].copy()
+        if hierarchy.empty:
+            sys.exit(f"Error: No hierarchy rows found for zone set {zone_set!r}")
+        hierarchy = hierarchy.rename(columns={"region": "ba"})
+    elif zone_set != "z134" and "ba" not in hierarchy and "r" in hierarchy:
         hierarchy = hierarchy.rename(columns={"r": "ba"})
 
     return hierarchy, transmission
@@ -1063,7 +1069,10 @@ def cluster_regions(
 def main():
     """Cluster ReEDS regions based on transmission capacity."""
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument("hierarchy_file", help="Path to hierarchy.csv")
+    parser.add_argument(
+        "hierarchy_file",
+        help="Path to a hierarchy CSV, or data/reeds_zone_geography.csv for any zone set",
+    )
     parser.add_argument("transmission_file", help="Path to the transmission CSV file")
     parser.add_argument("target_regions", type=int, help="Target number of clusters")
     parser.add_argument("grouping_column", help="Hierarchy column for regional groups")
