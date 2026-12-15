@@ -1,5 +1,5 @@
 {
-  "data_version": "2026.12.03",
+  "data_version": "2026.12.15",
   "files": {
     "cpi_data.csv": {
       "history": [],
@@ -15,6 +15,10 @@
       "version": "2026-08-11"
     },
     "distributed_capacity.parquet": {
+      "changes": {
+        "what": "Stored with Zstandard level 9. Values, rows and columns are unchanged.",
+        "why": "Matches the compression of the other data files."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -29,6 +33,42 @@
           "last_updated": "2026-11-19",
           "md5": "86713a54bbd61578b0128ff1c34a2553",
           "version": "2026-11-19"
+        },
+        {
+          "changes": {
+            "action": "Filter on zone_set, otherwise capacity is counted twice.",
+            "what": [
+              "Adds a zone_set column with rows for z134 (134 regions, 2,814 rows) and z90 (90 regions, 1,890 rows). County capacity is summed to each zone set's regions with its pinned ReEDS county2zone.csv.",
+              "The z134 rows are identical to the previous version."
+            ],
+            "why": "Support for the ReEDS z90 zone set."
+          },
+          "input_pins": {
+            "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv": {
+              "checksum": "sha256:eacd062724eab9082ac5ea778a9f22e5ceae0786a0b4c990c2ba3a00b2e84d3a",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z134/county2zone.csv": {
+              "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z134/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z90/county2zone.csv": {
+              "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z90/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            }
+          },
+          "last_updated": "2026-12-03",
+          "md5": "8aa625b9fb502d0429939c971bd1ceca",
+          "version": "2026-12-03"
         }
       ],
       "input_pins": {
@@ -54,9 +94,9 @@
           "repository": "ReEDS-Model/ReEDS"
         }
       },
-      "last_updated": "2026-12-03",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "8aa625b9fb502d0429939c971bd1ceca",
+      "md5": "5aa46dc804c8a0a9c690510667ee0ed0",
       "scripts": [
         "scripts/build_new_pg_dg_inputs.py"
       ],
@@ -74,9 +114,19 @@
           "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
         }
       ],
-      "version": "2026-12-03"
+      "version": "2026-12-15"
     },
     "distributed_profiles.parquet": {
+      "changes": {
+        "action": "Select weather years in the settings if a case should use only 2007-2013. Code that assumed time_index stops at 61,319 needs updating.",
+        "what": [
+          "Adds weather years 2016-2023, so every region has the 15 ReEDS weather years (2007-2013 and 2016-2023, 131,400 hours). The county source file has no 2014 or 2015. time_index still runs from 0 across all years in each region, now to 131,399.",
+          "Values are rounded to 4 decimals. The county source values come in steps of 0.0005, so rounding keeps every source step and drops the extra digits that averaging adds. The largest change is 0.00005; 58,850 of 29,433,600 hours become 0, and annual capacity factors move by less than 0.002%.",
+          "time_index is now int32 and weather_year int16, matching the other profile files.",
+          "Stored with Zstandard level 9, delta-encoded time_index and datetime_utc, and dictionary-encoded value, region, weather_year and zone_set. The file is 28.5 MB (previously 51.4 MB for 7 years)."
+        ],
+        "why": "PowerGenome cases can use the 15 ReEDS weather years, matching the load and the other profiles."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -139,6 +189,55 @@
           "last_updated": "2026-11-19",
           "md5": "691755f533e6195d72f77bd2740c6112",
           "version": "2026-11-19"
+        },
+        {
+          "changes": {
+            "action": "Filter on zone_set before using the profiles.",
+            "what": [
+              "Adds a zone_set column with profiles for z134 (134 regions) and z90 (90 regions). County capacity factors are capacity-weighted to each zone set's regions with its pinned ReEDS county2zone.csv.",
+              "The z134 profiles are unchanged. Weather years are still 2007-2013."
+            ],
+            "why": "Support for the ReEDS z90 zone set."
+          },
+          "input_pins": {
+            "cf_distpv_county.h5": {
+              "checksum": "md5:39be391056bd6b04afcaeed237c2dcf2",
+              "filename": "cf_distpv_county.h5",
+              "kind": "zenodo",
+              "record_id": 18636038
+            },
+            "dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv": {
+              "checksum": "sha256:eacd062724eab9082ac5ea778a9f22e5ceae0786a0b4c990c2ba3a00b2e84d3a",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "remote_files.csv": {
+              "checksum": "sha256:1a2d0da9d2a95f8abbf3417a094e7509040500b273abcb962487112af464cfae",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/remote_files.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z134/county2zone.csv": {
+              "checksum": "sha256:60123e6ac1261a3b17a09de47c904b382db39abdc3d7e1918fca1067692d45ea",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z134/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            },
+            "zones/z90/county2zone.csv": {
+              "checksum": "sha256:e7faf363c436d0fc2260bcdd2bfca8d1300cc8f6e0708f5d8d4a4b061f3509ef",
+              "commit": "5bdbb89b31727c7f6eb55b93a56d14f8c3132890",
+              "kind": "github",
+              "path": "inputs/zones/z90/county2zone.csv",
+              "repository": "ReEDS-Model/ReEDS"
+            }
+          },
+          "last_updated": "2026-12-03",
+          "md5": "795e89ae3b9a1f710954e04701976e24",
+          "version": "2026-12-03"
         }
       ],
       "input_pins": {
@@ -177,9 +276,9 @@
           "repository": "ReEDS-Model/ReEDS"
         }
       },
-      "last_updated": "2026-12-03",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "795e89ae3b9a1f710954e04701976e24",
+      "md5": "e0d6e13f3a584125b2d0350d336b5d57",
       "scripts": [
         "scripts/build_new_pg_dg_inputs.py"
       ],
@@ -201,7 +300,7 @@
           "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
         }
       ],
-      "version": "2026-12-03"
+      "version": "2026-12-15"
     },
     "dollar_year_adjustment.csv": {
       "history": [],
@@ -217,6 +316,14 @@
       "version": "2026-08-11"
     },
     "fuel_prices.parquet": {
+      "changes": {
+        "action": "Filter on zone_set, or select regions from one zone set, so prices are not doubled.",
+        "what": [
+          "Adds a zone_set column with rows for z134 (391,863 rows) and z90 (90 regions, 262,350 rows). AEO census-division prices are assigned to each region by its census division in reeds_zone_geography.csv.",
+          "Four z134 regions now get a different census division's prices, because the pinned ReEDS hierarchy replaces an older cached copy. p32 (SD) moves from Mountain to West North Central, p35 (MT) from West North Central to Mountain, p47 (NM) from West South Central to Mountain, and p59 (TX) from Mountain to West South Central. All other z134 rows are unchanged."
+        ],
+        "why": "Support for the ReEDS z90 zone set, with census divisions taken from the same pinned ReEDS release as the other inputs."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -820,6 +927,15 @@
       "version": "2026-12-01"
     },
     "regional_cost_multipliers.csv": {
+      "changes": {
+        "action": "Filter on zone_set before joining to regions.",
+        "what": [
+          "Adds a zone_set column with rows for z134 (134 regions, 5,092 rows) and z90 (90 regions, 3,420 rows).",
+          "z90 regions with the same county footprint as a z134 region reuse its EIA city. The others are matched with TIGER county boundaries dissolved by reeds_zone_counties.csv. 54 z90 regions contain their city, and 36 use the nearest city in the same state.",
+          "The z134 rows are identical to the previous version."
+        ],
+        "why": "Support for the ReEDS z90 zone set."
+      },
       "history": [
         {
           "last_updated": "2026-08-11",
@@ -1137,6 +1253,6 @@
       "version": "2026-11-19"
     }
   },
-  "generated_at_utc": "2026-12-15T17:36:02.806860+00:00",
+  "generated_at_utc": "2026-12-15T17:42:27.550364+00:00",
   "manifest_version": 1
 }

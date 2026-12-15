@@ -211,7 +211,9 @@ matching row against the pinned Zenodo record before reading profiles.
 [Zenodo record 18636038](https://zenodo.org/records/18636038) documents fixed
 UTC−06:00 (no daylight saving time) and instantaneous on-hour observations.
 The builder validates that offset and each retained year's hourly calendar. It
-does not otherwise rescale the source capacity factors.
+does not otherwise rescale the source capacity factors. Regional values are
+rounded to four decimals: the county values come in steps of 0.0005, so this
+keeps every source step and drops the extra digits that averaging adds.
 
 - Each weather year has 8,760 hours starting Jan 1 00:00. Leap years retain
   February 29 and end December 30 at 23:00; December 31 is omitted.
@@ -220,7 +222,8 @@ does not otherwise rescale the source capacity factors.
   preserves each year's total without borrowing from another weather year.
 - `datetime_utc` is a timezone-aware UTC hourly label, not an interval-start
   measurement. `time_index` remains zero-based across all retained years per
-  region (0–61,319 for the default 2007–2013 coverage).
+  region (0–131,399 for the default coverage of 2007–2013 and 2016–2023, the
+  ReEDS weather years; the county file has no 2014 or 2015).
 
 The generated `data/distributed_profiles.parquet` is a local/Zenodo release
 artifact and is not tracked in Git. Run `uv run python scripts/build_new_pg_dg_inputs.py`
