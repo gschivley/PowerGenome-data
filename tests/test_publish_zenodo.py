@@ -1453,7 +1453,7 @@ class ManifestEntryTests(unittest.TestCase):
         self.assertIn("data_version", real)
         profiles = real["files"]
         self.assertEqual(len(profiles), 6)
-        self.assertIn("solar_site_mapping_20240801.parquet", profiles)
+        self.assertIn("solar_site_mapping.parquet", profiles)
         for name, entry in profiles.items():
             self.assertIn("md5", entry)
             self.assertIn("source", entry["sources"][0])

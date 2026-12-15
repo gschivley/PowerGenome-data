@@ -368,58 +368,64 @@ SOURCES: dict[str, list[dict[str, str]]] = {
         },
     ],
     # Renewable resource profiles (resource_profiles/) ---------------------------------
-    "offshorewind_rev_profiles_20240801_tidy.parquet": [
+    **{
+        f"{tech}_site_mapping.parquet": [
+            {
+                "source": (
+                    "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) "
+                    "used for its profile and the great-circle distance (profile_dist) between "
+                    "them, from a 10 km CONUS grid with nearest-site selection."
+                ),
+                "source_url": "https://zenodo.org/records/5021146",
+            },
+        ]
+        for tech in ("offshorewind", "onshorewind", "solar")
+    },
+    "offshorewind_rev_profiles_tidy.parquet": [
         {
             "source": (
                 "Hourly offshore wind capacity-factor profiles generated with NREL reV/SAM "
-                "(NREL Reference 12 MW turbine) from WTK weather data at the nearest site to "
-                "each 10 km CONUS grid point (Princeton CPA assignment), weather years 2007-2013."
+                "(NREL ATB 15 MW offshore reference turbine, about 11% total losses, reV 0.17.1, "
+                "PySAM 7.0.0) for each offshore site in the site mapping. Weather years "
+                "2007-2013 from WTK-CONUS."
             ),
             "source_url": "https://www.nrel.gov/grid/wind-toolkit.html",
         },
-    ],
-    "offshorewind_site_mapping_20240801.parquet": [
         {
             "source": (
-                "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) "
-                "used for its profile and the great-circle distance (profile_dist) between them."
+                "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at "
+                "80, 100 and 120 m, same turbine and settings."
             ),
         },
     ],
-    "onshorewind_rev_profiles_20240801_tidy.parquet": [
+    "onshorewind_rev_profiles_tidy.parquet": [
         {
             "source": (
                 "Hourly onshore wind capacity-factor profiles generated with NREL reV/SAM "
-                "(NREL Reference 5.5 MW turbine) from WTK weather data at the nearest site to "
-                "each 10 km CONUS grid point (Princeton CPA assignment), weather years 2007-2013."
+                "(NREL Reference 5.5 MW turbine, 115 m hub height, 32-turbine farm) at the "
+                "nearest site to each 10 km CONUS grid point (Princeton CPA assignment). "
+                "Weather years 2007-2013 from WTK-CONUS (July 2024 runs, reV 0.9.2, PySAM 4.1.0)."
             ),
             "source_url": "https://www.nrel.gov/grid/wind-toolkit.html",
         },
-    ],
-    "onshorewind_site_mapping_20240801.parquet": [
         {
             "source": (
-                "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) "
-                "used for its profile and the great-circle distance (profile_dist) between them."
+                "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at "
+                "80, 100 and 120 m, with the same turbine, layout and losses (reV 0.17.1, "
+                "PySAM 7.0.0)."
             ),
         },
     ],
-    "solar_rev_profiles_20240801_tidy.parquet": [
+    "solar_rev_profiles_tidy.parquet": [
         {
             "source": (
-                "Hourly solar AC capacity-factor profiles generated with NREL reV/SAM "
-                "PVWatts v8 (1-axis bifacial) from NSRDB weather data at the nearest site to "
-                "each 10 km CONUS grid point (Princeton CPA assignment), weather years 2007-2013."
+                "Hourly solar AC capacity-factor profiles generated with NREL reV/SAM PVWatts v8 "
+                "(single-axis tracking, bifacial with bifaciality 0.7, DC/AC ratio 1.34, 14.08% "
+                "losses; reV 0.17.1, PySAM 7.0.0) at the nearest site to each 10 km CONUS grid "
+                "point (Princeton CPA assignment), from NSRDB v4 30-minute data averaged to "
+                "hourly, for weather years 2007-2013 and 2016-2023."
             ),
             "source_url": "https://nsrdb.nrel.gov/",
-        },
-    ],
-    "solar_site_mapping_20240801.parquet": [
-        {
-            "source": (
-                "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) "
-                "used for its profile and the great-circle distance (profile_dist) between them."
-            ),
         },
     ],
 }

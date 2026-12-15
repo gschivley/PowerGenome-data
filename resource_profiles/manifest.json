@@ -1,85 +1,137 @@
 {
-  "data_version": "2026.08.31",
+  "data_version": "2026.12.15",
   "files": {
-    "offshorewind_rev_profiles_20240801_tidy.parquet": {
+    "offshorewind_rev_profiles_tidy.parquet": {
+      "changes": {
+        "action": "Use the new file name in settings. Expect lower offshore output than with the previous file.",
+        "what": [
+          "Replaces offshorewind_rev_profiles_20240801_tidy.parquet.",
+          "All 15 weather years (2007-2013 and 2016-2023) for the same 41,840 sites use the NREL ATB 15 MW offshore turbine with about 11% total losses, instead of the NREL 12 MW reference turbine with 1.7% losses.",
+          "On the same 2007-2013 weather, capacity factors are about 0.905 of the previous values per site (fleet mean 0.389 vs 0.430).",
+          "Stored with Zstandard (level 9) and a delta-encoded time_index; the schema and row order are unchanged."
+        ],
+        "why": "Adds the 15 ReEDS weather years with one turbine and loss budget for every year, matching current ATB offshore technology."
+      },
       "history": [],
-      "last_updated": "2024-08-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "145cc41943fae1e31a4c80b0ef262d87",
+      "md5": "413718063f7ab5a6559b62ed89e993d0",
       "sources": [
         {
-          "source": "NREL Wind Integration National Dataset Toolkit (WTK) hourly wind resource data for the NREL site nearest each 10 km CONUS grid point; simulated with NREL reV + SAM (NREL Reference 5.5 MW onshore / 12 MW offshore turbines) into hourly capacity-factor profiles for weather years 2007-2013.",
-          "source_url": "https://github.com/NatLabRockies/hsds-examples"
+          "source": "Hourly offshore wind capacity-factor profiles generated with NREL reV/SAM (NREL ATB 15 MW offshore reference turbine, about 11% total losses, reV 0.17.1, PySAM 7.0.0) for each offshore site in the site mapping. Weather years 2007-2013 from WTK-CONUS.",
+          "source_url": "https://www.nrel.gov/grid/wind-toolkit.html"
+        },
+        {
+          "source": "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at 80, 100 and 120 m, same turbine and settings."
         }
       ],
-      "version": "2024-08-01"
+      "version": "2026-12-15"
     },
-    "offshorewind_site_mapping_20240801.parquet": {
+    "offshorewind_site_mapping.parquet": {
+      "changes": {
+        "action": "Use the new file name in settings.",
+        "what": "Replaces offshorewind_site_mapping_20240801.parquet. The mapping (CPA_ID, Site, profile_dist) is identical; the file is stored with Zstandard.",
+        "why": "File names no longer carry a date, so settings don't change when the data does. The manifest version records when a file changed."
+      },
       "history": [],
-      "last_updated": "2024-08-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "bd38633e490fe647ab78ed4fa6d08e5b",
+      "md5": "8c0c717c21f4f6c3dccb282c0278defd",
       "sources": [
         {
-          "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
-          "source_url": "https://zenodo.org/records/5021146#.YnrPMejMK38"
+          "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+          "source_url": "https://zenodo.org/records/5021146"
         }
       ],
-      "version": "2024-08-01"
+      "version": "2026-12-15"
     },
-    "onshorewind_rev_profiles_20240801_tidy.parquet": {
+    "onshorewind_rev_profiles_tidy.parquet": {
+      "changes": {
+        "action": "Use the new file name in settings (RESOURCE_GROUP_PROFILES and resource group files). Select weather years in the settings if a case should use only 2007-2013.",
+        "what": [
+          "Replaces onshorewind_rev_profiles_20240801_tidy.parquet.",
+          "Adds weather years 2016-2023 for the same 83,477 sites (15 years, 10,968,877,800 rows). The 2007-2013 values are identical to the previous file.",
+          "2016-2023 is simulated from BC-HRRR weather data with the same turbine, layout and losses. Per site, the 2016-2023 mean capacity factor is 0.989 of the 2007-2013 mean (5th-95th percentile 0.977-1.000); fleet mean 0.405 vs 0.409.",
+          "Stored with Zstandard (level 9) and a delta-encoded time_index; the schema and row order are unchanged."
+        ],
+        "why": "PowerGenome cases can use the 15 ReEDS weather years, which match the load and other profiles. 2014 and 2015 are not ReEDS weather years."
+      },
       "history": [],
-      "last_updated": "2024-08-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "84129006615a73d2a119ef386f179d6a",
+      "md5": "ba82d668e8a8f6a164d550d200fa9e04",
       "sources": [
         {
-          "source": "NREL Wind Integration National Dataset Toolkit (WTK) hourly wind resource data for the NREL site nearest each 10 km CONUS grid point; simulated with NREL reV + SAM (NREL Reference 5.5 MW onshore / 12 MW offshore turbines) into hourly capacity-factor profiles for weather years 2007-2013.",
-          "source_url": "https://github.com/NatLabRockies/hsds-examples"
+          "source": "Hourly onshore wind capacity-factor profiles generated with NREL reV/SAM (NREL Reference 5.5 MW turbine, 115 m hub height, 32-turbine farm) at the nearest site to each 10 km CONUS grid point (Princeton CPA assignment). Weather years 2007-2013 from WTK-CONUS (July 2024 runs, reV 0.9.2, PySAM 4.1.0).",
+          "source_url": "https://www.nrel.gov/grid/wind-toolkit.html"
+        },
+        {
+          "source": "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at 80, 100 and 120 m, with the same turbine, layout and losses (reV 0.17.1, PySAM 7.0.0)."
         }
       ],
-      "version": "2024-08-01"
+      "version": "2026-12-15"
     },
-    "onshorewind_site_mapping_20240801.parquet": {
+    "onshorewind_site_mapping.parquet": {
+      "changes": {
+        "action": "Use the new file name in settings.",
+        "what": "Replaces onshorewind_site_mapping_20240801.parquet. The mapping (CPA_ID, Site, profile_dist) is identical; the file is stored with Zstandard.",
+        "why": "File names no longer carry a date, so settings don't change when the data does. The manifest version records when a file changed."
+      },
       "history": [],
-      "last_updated": "2024-08-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "a66a01d5226e1bead37b4419f455a3d2",
+      "md5": "22a2a1743f211c829f62873284af10dc",
       "sources": [
         {
-          "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
-          "source_url": "https://zenodo.org/records/5021146#.YnrPMejMK38"
+          "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+          "source_url": "https://zenodo.org/records/5021146"
         }
       ],
-      "version": "2024-08-01"
+      "version": "2026-12-15"
     },
-    "solar_rev_profiles_20240801_tidy.parquet": {
+    "solar_rev_profiles_tidy.parquet": {
+      "changes": {
+        "action": "Use the new file name in settings. Rerun any case that used the 2007-2013 solar profiles, especially for weather years 2010 and 2011.",
+        "what": [
+          "Replaces solar_rev_profiles_20240801_tidy.parquet.",
+          "All 15 weather years (2007-2013 and 2016-2023) for the same 68,923 sites are simulated from NSRDB v4 with the previous PVWatts settings. 2007-2013 was rebuilt; the previous file used NSRDB v3.",
+          "The previous file had 14,553 site-years in 2007-2011 that were zero in every hour (5,390 sites in each of 2010 and 2011). The new file has none.",
+          "2007-2013 values change regionally. Compared with the v3 values, northern states are higher and the South and Southwest lower. Per site, the 2016-2023 / 2007-2013 mean ratio is now 0.985-1.052 (5th-95th percentile), against 0.832-1.226 with the v3 values. Fleet mean capacity factor for 2007-2013 is 0.264.",
+          "Stored with Zstandard (level 9) and a delta-encoded time_index; the schema and row order are unchanged."
+        ],
+        "why": "Adds the 15 ReEDS weather years without a step between the two weather datasets, and fixes the all-zero site-years."
+      },
       "history": [],
-      "last_updated": "2024-08-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "84bdffd609890bb6a936e1826d537fc4",
+      "md5": "1a5b628b6a7c328908af5a39840e029a",
       "sources": [
         {
-          "source": "NREL National Solar Radiation Database (NSRDB) hourly solar resource data for the NREL site nearest each 10 km CONUS grid point; simulated with NREL reV + SAM PVWatts v8 (1-axis bifacial) into hourly AC capacity-factor profiles for weather years 2007-2013.",
-          "source_url": "https://github.com/NatLabRockies/hsds-examples"
+          "source": "Hourly solar AC capacity-factor profiles generated with NREL reV/SAM PVWatts v8 (single-axis tracking, bifacial with bifaciality 0.7, DC/AC ratio 1.34, 14.08% losses; reV 0.17.1, PySAM 7.0.0) at the nearest site to each 10 km CONUS grid point (Princeton CPA assignment), from NSRDB v4 30-minute data averaged to hourly, for weather years 2007-2013 and 2016-2023.",
+          "source_url": "https://nsrdb.nrel.gov/"
         }
       ],
-      "version": "2024-08-01"
+      "version": "2026-12-15"
     },
-    "solar_site_mapping_20240801.parquet": {
+    "solar_site_mapping.parquet": {
+      "changes": {
+        "action": "Use the new file name in settings.",
+        "what": "Replaces solar_site_mapping_20240801.parquet. The mapping (CPA_ID, Site, profile_dist) is identical; the file is stored with Zstandard.",
+        "why": "File names no longer carry a date, so settings don't change when the data does. The manifest version records when a file changed."
+      },
       "history": [],
-      "last_updated": "2024-08-01",
+      "last_updated": "2026-12-15",
       "license": "cc-by-4.0",
-      "md5": "bf83512fc11f4ee8409fd6791643f03f",
+      "md5": "02b0d6fbc3ffaaffa85cc1b27ca8d5b7",
       "sources": [
         {
-          "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
-          "source_url": "https://zenodo.org/records/5021146#.YnrPMejMK38"
+          "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+          "source_url": "https://zenodo.org/records/5021146"
         }
       ],
-      "version": "2024-08-01"
+      "version": "2026-12-15"
     }
   },
-  "generated_at_utc": "2026-08-31T00:00:00+00:00",
+  "generated_at_utc": "2026-12-15T16:20:03.399539+00:00",
   "manifest_version": 1
 }
