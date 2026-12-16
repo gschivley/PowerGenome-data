@@ -10,10 +10,10 @@
     "license": "cc-zero",
     "sections": {
       "core": {
-        "title": "PowerGenome Input Data",
         "removal_notes": {
           "reserve_margins.csv": "Removed. It was built from an older ReEDS planning reserve margin file (prm_annual.csv) whose regions predate the NERC assessment areas updated in the 2025 Long-Term Reliability Assessment (LTRA). Use nerc_reserve_margins.csv, which has reference margin levels by LTRA 2025 assessment area."
-        }
+        },
+        "title": "PowerGenome Input Data"
       },
       "existing_resource_groups": {
         "creators": [
@@ -28,11 +28,11 @@
         ],
         "removal_notes": {
           "existing_hydro_reeds_ba_metadata.csv": "Replaced by existing_hydro_conventional_reeds_ba_metadata.csv and existing_hydro_run_of_river_reeds_ba_metadata.csv. The shared file listed every hydro region for both the conventional and run-of-river groups, with combined capacities that matched neither type, so each group requested sites that had no profile of that type.",
-          "hydro_conventional_2007_2013.parquet": "Replaced by hydro_conventional.parquet, which covers weather years 2007-2013 and 2016-2023 for both ReEDS zone sets, one site per county footprint. It leaves out units that EIA-860M lists as retired or out of service, so some 2007-2013 values change.",
-          "hydro_run_of_river_2007_2013.parquet": "Replaced by hydro_run_of_river.parquet, which covers weather years 2007-2013 and 2016-2023 for both ReEDS zone sets, one site per county footprint. It leaves out units that EIA-860M lists as retired or out of service, so some 2007-2013 values change.",
           "existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet": "Replaced by onshore_wind.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2016-2023, built from per-plant profiles calibrated to EIA-923 for the current fleet.",
+          "existing_osw_profiles_tidy.parquet": "Replaced by offshore_wind.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2016-2023, built from offshore weather-cell profiles for every modeled offshore unit, including projects under construction or planned.",
           "existing_solar_reeds_ba_profiles_20250513_tidy.parquet": "Replaced by solar_photovoltaic.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2016-2023, built from per-plant AC profiles calibrated to EIA-923 for the current fleet.",
-          "existing_osw_profiles_tidy.parquet": "Replaced by offshore_wind.parquet. The new profiles cover both ReEDS zone sets (z134 and z90), one site per county footprint, for weather years 2007-2013 and 2016-2023, built from offshore weather-cell profiles for every modeled offshore unit, including projects under construction or planned."
+          "hydro_conventional_2007_2013.parquet": "Replaced by hydro_conventional.parquet, which covers weather years 2007-2013 and 2016-2023 for both ReEDS zone sets, one site per county footprint. It leaves out units that EIA-860M lists as retired or out of service, so some 2007-2013 values change.",
+          "hydro_run_of_river_2007_2013.parquet": "Replaced by hydro_run_of_river.parquet, which covers weather years 2007-2013 and 2016-2023 for both ReEDS zone sets, one site per county footprint. It leaves out units that EIA-860M lists as retired or out of service, so some 2007-2013 values change."
         },
         "title": "PowerGenome Existing Renewable Resource Groups"
       },
@@ -47,15 +47,15 @@
             "orcid": "0000-0002-7707-0221"
           }
         ],
-        "title": "PowerGenome Renewable Resource Profiles",
         "removal_notes": {
-          "onshorewind_rev_profiles_20240801_tidy.parquet": "Replaced by onshorewind_rev_profiles_tidy.parquet, which adds weather years 2016-2023 to the same 2007-2013 values. File names no longer carry a date; the manifest version records when a file changed.",
-          "solar_rev_profiles_20240801_tidy.parquet": "Replaced by solar_rev_profiles_tidy.parquet. All 15 weather years (2007-2013 and 2016-2023) are now simulated from NSRDB v4. The 2007-2013 values in this file came from the older NSRDB v3 data and include 14,553 site-years in 2007-2011 that are zero in every hour. File names no longer carry a date.",
           "offshorewind_rev_profiles_20240801_tidy.parquet": "Replaced by offshorewind_rev_profiles_tidy.parquet, which uses the NREL ATB 15 MW turbine with a fuller loss budget for all 15 weather years (2007-2013 and 2016-2023) instead of the NREL 12 MW reference turbine. File names no longer carry a date.",
+          "offshorewind_site_mapping_20240801.parquet": "Renamed to offshorewind_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date.",
+          "onshorewind_rev_profiles_20240801_tidy.parquet": "Replaced by onshorewind_rev_profiles_tidy.parquet, which adds weather years 2016-2023 to the same 2007-2013 values. File names no longer carry a date; the manifest version records when a file changed.",
           "onshorewind_site_mapping_20240801.parquet": "Renamed to onshorewind_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date.",
-          "solar_site_mapping_20240801.parquet": "Renamed to solar_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date.",
-          "offshorewind_site_mapping_20240801.parquet": "Renamed to offshorewind_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date."
-        }
+          "solar_rev_profiles_20240801_tidy.parquet": "Replaced by solar_rev_profiles_tidy.parquet. All 15 weather years (2007-2013 and 2016-2023) are now simulated from NSRDB v4. The 2007-2013 values in this file came from the older NSRDB v3 data and include 14,553 site-years in 2007-2011 that are zero in every hour. File names no longer carry a date.",
+          "solar_site_mapping_20240801.parquet": "Renamed to solar_site_mapping.parquet. The mapping is unchanged; file names no longer carry a date."
+        },
+        "title": "PowerGenome Renewable Resource Profiles"
       }
     },
     "upload_type": "dataset"
@@ -64,9 +64,9 @@
     "core": {
       "environments": {
         "production": {
-          "data_version": "2026.11.24",
-          "deposition_id": "24514132",
-          "doi": "10.5281/zenodo.24514132",
+          "data_version": "2026.12.15",
+          "deposition_id": "25256662",
+          "doi": "10.5281/zenodo.25256662",
           "environment": "production",
           "files": {
             "cpi_data.csv": {
@@ -82,32 +82,48 @@
               "version": "2026-08-11"
             },
             "distributed_capacity.parquet": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "d8c206063044ea93edb80e8cae100357",
+              "md5": "a3e999db963f8b376c7bcf3051ed74ba",
               "sources": [
                 {
-                  "source": "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), aggregated county -> BA and converted DC to AC (ILR 1.1) by build_new_pg_dg_inputs.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+                  "source": "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), aggregated to each zone set's regions (zone_set column) and converted DC to AC (ILR 1.1) by scripts/build_new_pg_dg_inputs.py.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
                 },
                 {
-                  "source": "ReEDS county-to-zone mapping used to aggregate capacity to balancing areas.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/county2zone.csv"
+                  "source": "z134: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-15"
             },
             "distributed_profiles.parquet": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "39a54bb4fc2bf42287d66ceadb90714f",
+              "md5": "fd1012283d5b9bc9b5ac112c76eeeed0",
               "sources": [
                 {
-                  "source": "ReEDS distributed PV generation profiles (multi-year distpv-reference_ba.h5), processed by build_new_pg_dg_inputs.py.",
-                  "source_url": "https://github.com/NREL/ReEDS-2.0/raw/main/inputs/variability/multi_year/distpv-reference_ba.h5"
+                  "source": "ReEDS hourly county distributed PV capacity factors (cf_distpv_county.h5), resolved via ReEDS inputs/remote_files.csv and aggregated to each zone set's regions (zone_set column) by scripts/build_new_pg_dg_inputs.py; fixed UTC\u221206:00 values shifted six hours later within each weather year and labeled on the cyclic 8,760-hour UTC calendar.",
+                  "source_url": "https://zenodo.org/records/18636038/files/cf_distpv_county.h5"
+                },
+                {
+                  "source": "ReEDS stscen2023_mid_case county PV capacity weights, using 2036 because 2035 is not available in the source table.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+                },
+                {
+                  "source": "z134: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-15"
             },
             "dollar_year_adjustment.csv": {
               "last_updated": "2026-08-11",
@@ -122,16 +138,28 @@
               "version": "2026-08-11"
             },
             "fuel_prices.parquet": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-03",
               "license": "public-domain",
-              "md5": "a5393175e8eabda1134e849ceeb6f5e1",
+              "md5": "40fcfab0ac70afdcbe4fdfe57540978d",
               "sources": [
                 {
-                  "source": "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric Power' series by census division / scenario / fuel, mapped to ReEDS Balancing Areas by .github/skills/eia-fuel-prices.",
+                  "source": "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric Power' series by census division / scenario / fuel, mapped to the regions of each ReEDS zone set (zone_set column) by .github/skills/eia-fuel-prices using each region's census division in reeds_zone_geography.csv.",
                   "source_url": "https://www.eia.gov/opendata/bulk/AEO2026.zip"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-03"
+            },
+            "generator_project_inventory.csv": {
+              "last_updated": "2026-12-01",
+              "license": "cc-by-4.0",
+              "md5": "fc5d5eb37cb083f4aefa3a8f996a7924",
+              "sources": [
+                {
+                  "source": "ReEDS and PUDL EIA-860M generator proposals and fleet records requiring review.",
+                  "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
+                }
+              ],
+              "version": "2026-12-01"
             },
             "nerc_reserve_margins.csv": {
               "last_updated": "2026-08-11",
@@ -146,89 +174,157 @@
               "version": "2026-08-11"
             },
             "operational_constraints_reeds.csv": {
-              "last_updated": "2026-08-14",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "75b7e22488de8048e56c1e1f81c359f9",
+              "md5": "ba41b0adaf5d62c778f0a8b174bb41b2",
               "sources": [
                 {
                   "source": "ReEDS plant characterization module (PCM) defaults (pcm_defaults.json), transformed by build_operational_constraints_reeds.py into PowerGenome operational constraints.",
                   "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/plant_characteristics/pcm_defaults.json"
                 }
               ],
-              "version": "2026-08-14"
+              "version": "2026-12-15"
             },
             "plant_region_map.csv": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-01",
               "license": "cc-by-4.0",
-              "md5": "0d8a6f43695c230a418827820f071dd8",
+              "md5": "67080137a438d547dee09d9b0927b72d",
               "sources": [
                 {
-                  "source": "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) as the plant list, joined to ReEDS zones by transform_reeds_generators.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
+                  "source": "ReEDS fleet and z134/z90 county mappings, extended to plants from PUDL EIA-860M.",
+                  "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones"
                 },
                 {
-                  "source": "ReEDS county-to-zone mapping (county2zone.csv) used to assign each plant to a model region.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/county2zone.csv"
+                  "source": "PUDL EIA-860M generator state and county for new plant locations.",
+                  "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-01"
             },
             "reeds_generators_transformed.csv": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "1dfff9c035410c487687ee9da9c85395",
+              "md5": "0d61a10b5445ddb3963d71e26881462c",
               "sources": [
                 {
-                  "source": "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) cleaned and transformed by transform_reeds_generators.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
+                  "source": "ReEDS EIA\u2013NEMS fleet with engineering characteristics and modeled vintages.",
+                  "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/capacity_exogenous"
                 },
                 {
-                  "source": "PUDL/EIA yearly generators parquet, used for retirement info on existing units.",
-                  "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__yearly_generators.parquet"
+                  "source": "PUDL EIA-860M generator status, dates and capacity, plus yearly technology lookup.",
+                  "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
+                },
+                {
+                  "source": "ReEDS county pumped-storage power and energy for existing unit durations.",
+                  "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/storage/cap_existing_psh.csv"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-15"
             },
             "reeds_load_transformed.parquet": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "283d3eeea526cfa21bfbac3866cb96e5",
+              "md5": "1a83cec2d72b36e3ae7f1e6e9f12f3b2",
               "sources": [
                 {
-                  "source": "ReEDS v2025.7.0 hourly load HDF5 (EER_IRAlow_load_hourly.h5, LFS SHA256 5af50c3cf48b4262a0a376698178fec55852af3d7c6c0faf735296cac62477b8), filtered to weather years 2007-2013 and model years 2020-2050 by transform_reeds_load.py. Fixed UTC-06:00 values cyclically rolled +6 hours per annual region/scenario group to UTC; timezone-aware datetime_utc alongside 1-based time_index. 8760-hour calendar retains Feb 29 and omits Dec 31 in leap years. Parquet ZSTD level 3.",
-                  "source_url": "https://github.com/NatLabRockies/ReEDS-2.0/blob/v2025.7.0/inputs/load/EER_IRAlow_load_hourly.h5"
+                  "source": "ReEDS EER2025 IRA-low hourly state end-use load, model years 2021/2025/2030/2035/2040/2045/2050 and weather years 2007\u20132013 and 2016\u20132023. Fixed UTC\u221206:00 values shifted six hours later independently within each model/weather-year block; datetime_utc labels interval starts on the cyclic 8,760-hour UTC calendar. load_mw rounded to 0.1 MW, stored as float32.",
+                  "source_url": "https://zenodo.org/records/18435264/files/demand_EER2025_IRAlow.h5"
+                },
+                {
+                  "source": "z134: Pinned ReEDS county-to-zone mapping used to allocate state load.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: Pinned ReEDS county-to-zone mapping used to allocate state load.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                },
+                {
+                  "source": "Pinned ReEDS county-to-state mapping.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/county_state.csv"
+                },
+                {
+                  "source": "ReEDS county population weights from 2021 Census estimates.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/disaggregation/county_population.csv"
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
+            },
+            "reeds_zone_counties.csv": {
+              "last_updated": "2026-12-01",
+              "license": "BSD-3-Clause",
+              "md5": "6af4ab4112ccd25e74b6ad293ac21173",
+              "sources": [
+                {
+                  "source": "z134: ReEDS county membership by region.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: ReEDS county membership by region.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                }
+              ],
+              "version": "2026-12-01"
+            },
+            "reeds_zone_geography.csv": {
+              "last_updated": "2026-12-01",
+              "license": "BSD-3-Clause",
+              "md5": "2ea5d4e05cb5887680c9c36e40e187d3",
+              "sources": [
+                {
+                  "source": "z134: ReEDS county membership used to verify each region hash.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z134: Official ReEDS MD5 hashes of sorted county FIPS codes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+                },
+                {
+                  "source": "z134: ReEDS region hierarchy (state, NERC region, transmission groups).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/hierarchy.csv"
+                },
+                {
+                  "source": "z90: ReEDS county membership used to verify each region hash.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                },
+                {
+                  "source": "z90: Official ReEDS MD5 hashes of sorted county FIPS codes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+                },
+                {
+                  "source": "z90: ReEDS region hierarchy (state, NERC region, transmission groups).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/hierarchy.csv"
+                },
+                {
+                  "source": "ReEDS state groups (census division, USDA region, H2 PTC and gas regions), joined on state.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/state_groups.csv"
+                }
+              ],
+              "version": "2026-12-01"
             },
             "regional_cost_multipliers.csv": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-03",
               "license": "public-domain",
-              "md5": "6c46df3480cbecd82ac1d724f4255658",
+              "md5": "6f123cfd45f8a63b84eb42a60c75957c",
               "sources": [
                 {
-                  "source": "EIA capital cost AEO2025 PDF tables mapped to PowerGenome technologies/regions by extract_location_variation.py.",
+                  "source": "EIA capital cost AEO2025 PDF tables mapped to PowerGenome technologies/regions by scripts/extract_location_variation.py.",
                   "source_url": "https://www.eia.gov/analysis/studies/powerplants/capitalcost/pdf/capital_cost_AEO2025.pdf"
-                }
-              ],
-              "version": "2026-08-11"
-            },
-            "reserve_margins.csv": {
-              "last_updated": "2026-08-11",
-              "license": "cc-by-4.0",
-              "md5": "597fc25a77553b29217ea35037258d73",
-              "sources": [
+                },
                 {
-                  "source": "ReEDS planning reserve margins (prm_annual.csv) joined to NERC regions via the ReEDS hierarchy by build_reserve_margins.py.",
-                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/main/inputs/reserves/prm_annual.csv"
+                  "source": "z134 region polygons from the ReEDS US_PCA shapefile, used to match each region to an EIA city by scripts/match_reeds_regions_to_cities.py.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/shapefiles/US_PCA/US_PCA.shp"
+                },
+                {
+                  "source": "Other zone sets: 2022 Census TIGER county boundaries dissolved by reeds_zone_counties.csv; regions with the same county footprint as a z134 region reuse its city.",
+                  "source_url": "https://www2.census.gov/geo/tiger/TIGER2022/COUNTY/tl_2022_us_county.zip"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-03"
             },
             "technology_costs_atb.parquet": {
-              "last_updated": "2026-11-17",
+              "last_updated": "2026-11-19",
               "license": "cc-by-4.0",
-              "md5": "90a2d8cee3f9a7cc55a160868d5d394a",
+              "md5": "16e7b023bea48e54c9e01f50bd212c16",
               "sources": [
                 {
                   "source": "NREL ATB electricity tidy data for 2023, 2024 (v4.0.0), and 2025 (v2.0.0), OEDI data lake (rebuilt by build_atb_data.py)",
@@ -239,7 +335,7 @@
                   "source_url": "https://atb.nrel.gov/electricity/2025/data"
                 }
               ],
-              "version": "2026-11-17"
+              "version": "2026-11-19"
             },
             "technology_heat_rates_nrelatb.csv": {
               "last_updated": "2026-09-03",
@@ -254,31 +350,96 @@
               "version": "2026-09-03"
             },
             "transmission_capacity_reeds.csv": {
-              "last_updated": "2026-08-11",
-              "license": "cc-by-4.0",
-              "md5": "afed76f028868aae1d68c095bca01f24",
+              "last_updated": "2026-11-19",
+              "license": "BSD-3-Clause",
+              "md5": "28d2507753054ec02317f6c693755d9f",
               "sources": [
                 {
-                  "source": "ReEDS AC and non-AC transmission capacity files merged by merge_transmission_capacity.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/transmission/transmission_capacity_init_AC_ba_NARIS2024.csv"
+                  "source": "Native ReEDS forward and reverse AC interface transfer limits (MW), averaged before combining with existing non-AC capacity.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/itl_NARIS.csv"
+                },
+                {
+                  "source": "z134: ReEDS zone-level AC interface list and corresponding zone hashes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/interfaces_r.csv"
+                },
+                {
+                  "source": "z90: ReEDS zone-level AC interface list and corresponding zone hashes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/interfaces_r.csv"
+                },
+                {
+                  "source": "z134: ReEDS zone hashes used to join the AC transfer-limit database.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+                },
+                {
+                  "source": "z90: ReEDS zone hashes used to join the AC transfer-limit database.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+                },
+                {
+                  "source": "ReEDS existing HVDC projects and endpoint coordinates.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/hvdc_existing.csv"
+                },
+                {
+                  "source": "z134: ReEDS back-to-back converter capacities (MW).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/b2b.csv"
+                },
+                {
+                  "source": "z90: ReEDS back-to-back converter capacities (MW).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/b2b.csv"
+                },
+                {
+                  "source": "z134: ReEDS county-to-zone mapping for HVDC endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: ReEDS county-to-zone mapping for HVDC endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                },
+                {
+                  "source": "2022 Census TIGER/Line county boundaries for HVDC endpoint assignment.",
+                  "source_url": "https://www2.census.gov/geo/tiger/TIGER2022/COUNTY/tl_2022_us_county.zip"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-11-19"
+            },
+            "transmission_expansion_cost_reeds.csv": {
+              "last_updated": "2026-11-19",
+              "license": "BSD-3-Clause",
+              "md5": "fe15373e01cc05d8074306ec22f51146",
+              "sources": [
+                {
+                  "source": "ReEDS representative greenfield interzonal route costs and distances from reVRt.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/transmission_cost_distance.csv"
+                },
+                {
+                  "source": "z134: ReEDS zone hashes used to identify the representative route endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+                },
+                {
+                  "source": "z90: ReEDS zone hashes used to identify the representative route endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+                },
+                {
+                  "source": "ReEDS source cost dollar year (2024 US dollars).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/dollaryear.csv"
+                }
+              ],
+              "version": "2026-11-19"
             }
           },
-          "manifest_meta_hash": "cd2c96a61d029e45b8cc5aa06c65c9f9692429f2c856fff2dec4fc55304bcf80",
+          "manifest_meta_hash": "369ec6cac40fea680e40262b940009e52e5989298cf495aeb4f353268501f15a",
           "published": true,
-          "release_version": "2026.11.24.v1",
+          "release_version": "2026.12.15.v1",
           "removal_notes": {},
           "versions": [
             "2026.08.14.v1",
-            "2026.11.24.v1"
+            "2026.11.24.v1",
+            "2026.12.15.v1"
           ]
         },
         "sandbox": {
-          "data_version": "2026.11.24",
-          "deposition_id": "648321",
-          "doi": "10.5072/zenodo.648321",
+          "data_version": "2026.12.15",
+          "deposition_id": "661812",
+          "doi": "10.5072/zenodo.661812",
           "environment": "sandbox",
           "files": {
             "cpi_data.csv": {
@@ -294,32 +455,48 @@
               "version": "2026-08-11"
             },
             "distributed_capacity.parquet": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "d8c206063044ea93edb80e8cae100357",
+              "md5": "a3e999db963f8b376c7bcf3051ed74ba",
               "sources": [
                 {
-                  "source": "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), aggregated county -> BA and converted DC to AC (ILR 1.1) by build_new_pg_dg_inputs.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+                  "source": "ReEDS distributed PV capacity by county (stscen2023_mid_case scenario), aggregated to each zone set's regions (zone_set column) and converted DC to AC (ILR 1.1) by scripts/build_new_pg_dg_inputs.py.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
                 },
                 {
-                  "source": "ReEDS county-to-zone mapping used to aggregate capacity to balancing areas.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/county2zone.csv"
+                  "source": "z134: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: Pinned ReEDS county-to-zone mapping used to aggregate capacity.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-15"
             },
             "distributed_profiles.parquet": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "39a54bb4fc2bf42287d66ceadb90714f",
+              "md5": "fd1012283d5b9bc9b5ac112c76eeeed0",
               "sources": [
                 {
-                  "source": "ReEDS distributed PV generation profiles (multi-year distpv-reference_ba.h5), processed by build_new_pg_dg_inputs.py.",
-                  "source_url": "https://github.com/NREL/ReEDS-2.0/raw/main/inputs/variability/multi_year/distpv-reference_ba.h5"
+                  "source": "ReEDS hourly county distributed PV capacity factors (cf_distpv_county.h5), resolved via ReEDS inputs/remote_files.csv and aggregated to each zone set's regions (zone_set column) by scripts/build_new_pg_dg_inputs.py; fixed UTC\u221206:00 values shifted six hours later within each weather year and labeled on the cyclic 8,760-hour UTC calendar.",
+                  "source_url": "https://zenodo.org/records/18636038/files/cf_distpv_county.h5"
+                },
+                {
+                  "source": "ReEDS stscen2023_mid_case county PV capacity weights, using 2036 because 2035 is not available in the source table.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/dgen_model_inputs/stscen2023_mid_case/distpvcap_stscen2023_mid_case.csv"
+                },
+                {
+                  "source": "z134: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: Pinned ReEDS county-to-zone mapping used to aggregate profiles.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-15"
             },
             "dollar_year_adjustment.csv": {
               "last_updated": "2026-08-11",
@@ -334,16 +511,28 @@
               "version": "2026-08-11"
             },
             "fuel_prices.parquet": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-03",
               "license": "public-domain",
-              "md5": "a5393175e8eabda1134e849ceeb6f5e1",
+              "md5": "40fcfab0ac70afdcbe4fdfe57540978d",
               "sources": [
                 {
-                  "source": "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric Power' series by census division / scenario / fuel, mapped to ReEDS Balancing Areas by .github/skills/eia-fuel-prices.",
+                  "source": "EIA Annual Energy Outlook (AEO) bulk data: 'Energy Prices : Electric Power' series by census division / scenario / fuel, mapped to the regions of each ReEDS zone set (zone_set column) by .github/skills/eia-fuel-prices using each region's census division in reeds_zone_geography.csv.",
                   "source_url": "https://www.eia.gov/opendata/bulk/AEO2026.zip"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-03"
+            },
+            "generator_project_inventory.csv": {
+              "last_updated": "2026-12-01",
+              "license": "cc-by-4.0",
+              "md5": "fc5d5eb37cb083f4aefa3a8f996a7924",
+              "sources": [
+                {
+                  "source": "ReEDS and PUDL EIA-860M generator proposals and fleet records requiring review.",
+                  "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
+                }
+              ],
+              "version": "2026-12-01"
             },
             "nerc_reserve_margins.csv": {
               "last_updated": "2026-08-11",
@@ -358,89 +547,157 @@
               "version": "2026-08-11"
             },
             "operational_constraints_reeds.csv": {
-              "last_updated": "2026-08-14",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "75b7e22488de8048e56c1e1f81c359f9",
+              "md5": "ba41b0adaf5d62c778f0a8b174bb41b2",
               "sources": [
                 {
                   "source": "ReEDS plant characterization module (PCM) defaults (pcm_defaults.json), transformed by build_operational_constraints_reeds.py into PowerGenome operational constraints.",
                   "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/plant_characteristics/pcm_defaults.json"
                 }
               ],
-              "version": "2026-08-14"
+              "version": "2026-12-15"
             },
             "plant_region_map.csv": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-01",
               "license": "cc-by-4.0",
-              "md5": "0d8a6f43695c230a418827820f071dd8",
+              "md5": "67080137a438d547dee09d9b0927b72d",
               "sources": [
                 {
-                  "source": "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) as the plant list, joined to ReEDS zones by transform_reeds_generators.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
+                  "source": "ReEDS fleet and z134/z90 county mappings, extended to plants from PUDL EIA-860M.",
+                  "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/zones"
                 },
                 {
-                  "source": "ReEDS county-to-zone mapping (county2zone.csv) used to assign each plant to a model region.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/county2zone.csv"
+                  "source": "PUDL EIA-860M generator state and county for new plant locations.",
+                  "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-01"
             },
             "reeds_generators_transformed.csv": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "1dfff9c035410c487687ee9da9c85395",
+              "md5": "0d61a10b5445ddb3963d71e26881462c",
               "sources": [
                 {
-                  "source": "ReEDS generator database (ReEDS_generator_database_final_EIA-NEMS.csv) cleaned and transformed by transform_reeds_generators.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/refs/heads/main/inputs/capacity_exogenous/ReEDS_generator_database_final_EIA-NEMS.csv"
+                  "source": "ReEDS EIA\u2013NEMS fleet with engineering characteristics and modeled vintages.",
+                  "source_url": "https://github.com/ReEDS-Model/ReEDS/tree/main/inputs/capacity_exogenous"
                 },
                 {
-                  "source": "PUDL/EIA yearly generators parquet, used for retirement info on existing units.",
-                  "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__yearly_generators.parquet"
+                  "source": "PUDL EIA-860M generator status, dates and capacity, plus yearly technology lookup.",
+                  "source_url": "https://docs.catalyst.coop/pudl/en/stable/data_sources/eia860.html"
+                },
+                {
+                  "source": "ReEDS county pumped-storage power and energy for existing unit durations.",
+                  "source_url": "https://github.com/ReEDS-Model/ReEDS/blob/main/inputs/storage/cap_existing_psh.csv"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-15"
             },
             "reeds_load_transformed.parquet": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "283d3eeea526cfa21bfbac3866cb96e5",
+              "md5": "1a83cec2d72b36e3ae7f1e6e9f12f3b2",
               "sources": [
                 {
-                  "source": "ReEDS v2025.7.0 hourly load HDF5 (EER_IRAlow_load_hourly.h5, LFS SHA256 5af50c3cf48b4262a0a376698178fec55852af3d7c6c0faf735296cac62477b8), filtered to weather years 2007-2013 and model years 2020-2050 by transform_reeds_load.py. Fixed UTC-06:00 values cyclically rolled +6 hours per annual region/scenario group to UTC; timezone-aware datetime_utc alongside 1-based time_index. 8760-hour calendar retains Feb 29 and omits Dec 31 in leap years. Parquet ZSTD level 3.",
-                  "source_url": "https://github.com/NatLabRockies/ReEDS-2.0/blob/v2025.7.0/inputs/load/EER_IRAlow_load_hourly.h5"
+                  "source": "ReEDS EER2025 IRA-low hourly state end-use load, model years 2021/2025/2030/2035/2040/2045/2050 and weather years 2007\u20132013 and 2016\u20132023. Fixed UTC\u221206:00 values shifted six hours later independently within each model/weather-year block; datetime_utc labels interval starts on the cyclic 8,760-hour UTC calendar. load_mw rounded to 0.1 MW, stored as float32.",
+                  "source_url": "https://zenodo.org/records/18435264/files/demand_EER2025_IRAlow.h5"
+                },
+                {
+                  "source": "z134: Pinned ReEDS county-to-zone mapping used to allocate state load.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: Pinned ReEDS county-to-zone mapping used to allocate state load.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                },
+                {
+                  "source": "Pinned ReEDS county-to-state mapping.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/county_state.csv"
+                },
+                {
+                  "source": "ReEDS county population weights from 2021 Census estimates.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/disaggregation/county_population.csv"
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
+            },
+            "reeds_zone_counties.csv": {
+              "last_updated": "2026-12-01",
+              "license": "BSD-3-Clause",
+              "md5": "6af4ab4112ccd25e74b6ad293ac21173",
+              "sources": [
+                {
+                  "source": "z134: ReEDS county membership by region.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: ReEDS county membership by region.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                }
+              ],
+              "version": "2026-12-01"
+            },
+            "reeds_zone_geography.csv": {
+              "last_updated": "2026-12-01",
+              "license": "BSD-3-Clause",
+              "md5": "2ea5d4e05cb5887680c9c36e40e187d3",
+              "sources": [
+                {
+                  "source": "z134: ReEDS county membership used to verify each region hash.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z134: Official ReEDS MD5 hashes of sorted county FIPS codes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+                },
+                {
+                  "source": "z134: ReEDS region hierarchy (state, NERC region, transmission groups).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/hierarchy.csv"
+                },
+                {
+                  "source": "z90: ReEDS county membership used to verify each region hash.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                },
+                {
+                  "source": "z90: Official ReEDS MD5 hashes of sorted county FIPS codes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+                },
+                {
+                  "source": "z90: ReEDS region hierarchy (state, NERC region, transmission groups).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/hierarchy.csv"
+                },
+                {
+                  "source": "ReEDS state groups (census division, USDA region, H2 PTC and gas regions), joined on state.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/state_groups.csv"
+                }
+              ],
+              "version": "2026-12-01"
             },
             "regional_cost_multipliers.csv": {
-              "last_updated": "2026-08-11",
+              "last_updated": "2026-12-03",
               "license": "public-domain",
-              "md5": "6c46df3480cbecd82ac1d724f4255658",
+              "md5": "6f123cfd45f8a63b84eb42a60c75957c",
               "sources": [
                 {
-                  "source": "EIA capital cost AEO2025 PDF tables mapped to PowerGenome technologies/regions by extract_location_variation.py.",
+                  "source": "EIA capital cost AEO2025 PDF tables mapped to PowerGenome technologies/regions by scripts/extract_location_variation.py.",
                   "source_url": "https://www.eia.gov/analysis/studies/powerplants/capitalcost/pdf/capital_cost_AEO2025.pdf"
-                }
-              ],
-              "version": "2026-08-11"
-            },
-            "reserve_margins.csv": {
-              "last_updated": "2026-08-11",
-              "license": "cc-by-4.0",
-              "md5": "597fc25a77553b29217ea35037258d73",
-              "sources": [
+                },
                 {
-                  "source": "ReEDS planning reserve margins (prm_annual.csv) joined to NERC regions via the ReEDS hierarchy by build_reserve_margins.py.",
-                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/main/inputs/reserves/prm_annual.csv"
+                  "source": "z134 region polygons from the ReEDS US_PCA shapefile, used to match each region to an EIA city by scripts/match_reeds_regions_to_cities.py.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/shapefiles/US_PCA/US_PCA.shp"
+                },
+                {
+                  "source": "Other zone sets: 2022 Census TIGER county boundaries dissolved by reeds_zone_counties.csv; regions with the same county footprint as a z134 region reuse its city.",
+                  "source_url": "https://www2.census.gov/geo/tiger/TIGER2022/COUNTY/tl_2022_us_county.zip"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-12-03"
             },
             "technology_costs_atb.parquet": {
-              "last_updated": "2026-11-17",
+              "last_updated": "2026-11-19",
               "license": "cc-by-4.0",
-              "md5": "90a2d8cee3f9a7cc55a160868d5d394a",
+              "md5": "16e7b023bea48e54c9e01f50bd212c16",
               "sources": [
                 {
                   "source": "NREL ATB electricity tidy data for 2023, 2024 (v4.0.0), and 2025 (v2.0.0), OEDI data lake (rebuilt by build_atb_data.py)",
@@ -451,7 +708,7 @@
                   "source_url": "https://atb.nrel.gov/electricity/2025/data"
                 }
               ],
-              "version": "2026-11-17"
+              "version": "2026-11-19"
             },
             "technology_heat_rates_nrelatb.csv": {
               "last_updated": "2026-09-03",
@@ -466,24 +723,89 @@
               "version": "2026-09-03"
             },
             "transmission_capacity_reeds.csv": {
-              "last_updated": "2026-08-11",
-              "license": "cc-by-4.0",
-              "md5": "afed76f028868aae1d68c095bca01f24",
+              "last_updated": "2026-11-19",
+              "license": "BSD-3-Clause",
+              "md5": "28d2507753054ec02317f6c693755d9f",
               "sources": [
                 {
-                  "source": "ReEDS AC and non-AC transmission capacity files merged by merge_transmission_capacity.py.",
-                  "source_url": "https://raw.githubusercontent.com/NREL/ReEDS-2.0/main/inputs/transmission/transmission_capacity_init_AC_ba_NARIS2024.csv"
+                  "source": "Native ReEDS forward and reverse AC interface transfer limits (MW), averaged before combining with existing non-AC capacity.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/itl_NARIS.csv"
+                },
+                {
+                  "source": "z134: ReEDS zone-level AC interface list and corresponding zone hashes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/interfaces_r.csv"
+                },
+                {
+                  "source": "z90: ReEDS zone-level AC interface list and corresponding zone hashes.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/interfaces_r.csv"
+                },
+                {
+                  "source": "z134: ReEDS zone hashes used to join the AC transfer-limit database.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+                },
+                {
+                  "source": "z90: ReEDS zone hashes used to join the AC transfer-limit database.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+                },
+                {
+                  "source": "ReEDS existing HVDC projects and endpoint coordinates.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/hvdc_existing.csv"
+                },
+                {
+                  "source": "z134: ReEDS back-to-back converter capacities (MW).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/b2b.csv"
+                },
+                {
+                  "source": "z90: ReEDS back-to-back converter capacities (MW).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/b2b.csv"
+                },
+                {
+                  "source": "z134: ReEDS county-to-zone mapping for HVDC endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/county2zone.csv"
+                },
+                {
+                  "source": "z90: ReEDS county-to-zone mapping for HVDC endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/county2zone.csv"
+                },
+                {
+                  "source": "2022 Census TIGER/Line county boundaries for HVDC endpoint assignment.",
+                  "source_url": "https://www2.census.gov/geo/tiger/TIGER2022/COUNTY/tl_2022_us_county.zip"
                 }
               ],
-              "version": "2026-08-11"
+              "version": "2026-11-19"
+            },
+            "transmission_expansion_cost_reeds.csv": {
+              "last_updated": "2026-11-19",
+              "license": "BSD-3-Clause",
+              "md5": "fe15373e01cc05d8074306ec22f51146",
+              "sources": [
+                {
+                  "source": "ReEDS representative greenfield interzonal route costs and distances from reVRt.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/transmission_cost_distance.csv"
+                },
+                {
+                  "source": "z134: ReEDS zone hashes used to identify the representative route endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z134/zonehash.csv"
+                },
+                {
+                  "source": "z90: ReEDS zone hashes used to identify the representative route endpoints.",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/zones/z90/zonehash.csv"
+                },
+                {
+                  "source": "ReEDS source cost dollar year (2024 US dollars).",
+                  "source_url": "https://raw.githubusercontent.com/ReEDS-Model/ReEDS/5bdbb89b31727c7f6eb55b93a56d14f8c3132890/inputs/transmission/dollaryear.csv"
+                }
+              ],
+              "version": "2026-11-19"
             }
           },
-          "manifest_meta_hash": "cd2c96a61d029e45b8cc5aa06c65c9f9692429f2c856fff2dec4fc55304bcf80",
+          "manifest_meta_hash": "369ec6cac40fea680e40262b940009e52e5989298cf495aeb4f353268501f15a",
           "published": true,
-          "release_version": "2026.11.24.v1",
+          "release_version": "2026.12.15.v1",
           "removal_notes": {},
           "versions": [
-            "2026.11.24.v1"
+            "2026.11.24.v1",
+            "2026.12.15.v1"
           ]
         }
       }
@@ -491,380 +813,366 @@
     "existing_resource_groups": {
       "environments": {
         "production": {
-          "data_version": "2026.11.24",
-          "deposition_id": "24514140",
-          "doi": "10.5281/zenodo.24514140",
+          "data_version": "2026.12.15",
+          "deposition_id": "25256713",
+          "doi": "10.5281/zenodo.25256713",
           "environment": "production",
           "files": {
             "existing_hydro_conventional_reeds_ba_metadata.csv": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "5f55d56f89a880c6507fc7d674efe2ec",
+              "md5": "546c660e6327a7be4087f9d11f492af3",
               "sources": [
                 {
-                  "source": "Existing conventional hydro capacity by ReEDS balancing area: sum of 'Conventional Hydroelectric' capacity_mw in reeds_generators_transformed.csv, mapped to regions with plant_region_map.csv (built by build_hydro_profiles.py). id matches the site_id in hydro_conventional_2007_2013.parquet."
+                  "source": "Modeled conventional hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
             },
             "existing_hydro_run_of_river_reeds_ba_metadata.csv": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-01",
               "license": "cc-by-4.0",
-              "md5": "18c78e9c0a757cdb4ba06ffa005d4407",
+              "md5": "ddadd8efa086ea2e86d68c5a72a5a2e7",
               "sources": [
                 {
-                  "source": "Existing run-of-river hydro capacity by ReEDS balancing area: sum of 'Run of River Hydroelectric' capacity_mw in reeds_generators_transformed.csv, mapped to regions with plant_region_map.csv (built by build_hydro_profiles.py). id matches the site_id in hydro_run_of_river_2007_2013.parquet."
+                  "source": "Modeled run-of-river hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-01"
             },
             "existing_offshorewind_reeds_ba_metadata.csv": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-10",
               "license": "cc-by-4.0",
-              "md5": "b0999fa2d364df9fcaf4b66faa65b5d3",
+              "md5": "f23c6985a8f06c8e0531fe9c353ca13b",
               "sources": [
                 {
-                  "source": "Existing offshore wind resource metadata by ReEDS balancing area."
+                  "source": "Modeled existing offshore wind capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-08-31"
-            },
-            "existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet": {
-              "last_updated": "2026-08-31",
-              "license": "cc-by-4.0",
-              "md5": "a7a027f6b129ccf7b6515d6bc122dbd3",
-              "sources": [
-                {
-                  "source": "Hourly generation profiles for existing onshore wind by ReEDS balancing area, generated with NREL reV/SAM from WTK weather data and aggregated to balancing areas."
-                }
-              ],
-              "version": "2026-08-31"
+              "version": "2026-12-10"
             },
             "existing_onshorewind_reeds_ba_metadata.csv": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-by-4.0",
-              "md5": "463324ce80672d53403b88c4d4280822",
+              "md5": "a9aec549630cad6a63f93202d87ea632",
               "sources": [
                 {
-                  "source": "Existing onshore wind resource metadata by ReEDS balancing area."
+                  "source": "Modeled existing onshore wind capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-08-31"
-            },
-            "existing_osw_profiles_tidy.parquet": {
-              "last_updated": "2026-08-31",
-              "license": "cc-by-4.0",
-              "md5": "8fdd420cca0818afe38d978ee8fb12f7",
-              "sources": [
-                {
-                  "source": "Offshore wind generation profiles by ReEDS balancing area (tidy parquet form)."
-                }
-              ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
             "existing_solar_reeds_ba_metadata.csv": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-by-4.0",
-              "md5": "becd05df8595259008ad19fb2e95ce33",
+              "md5": "461209292ae3125fae228c8eef8e4f2b",
               "sources": [
                 {
-                  "source": "Existing solar resource metadata by ReEDS balancing area."
+                  "source": "Modeled existing solar capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
-            "existing_solar_reeds_ba_profiles_20250513_tidy.parquet": {
-              "last_updated": "2026-08-31",
+            "hydro_conventional.parquet": {
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "e379a8228a779290122285276a8b760b",
+              "md5": "20a6bd815ec1a735f122139527b1c770",
               "sources": [
                 {
-                  "source": "Hourly generation profiles for existing solar by ReEDS balancing area, generated with NREL reV/SAM from NSRDB weather data and aggregated to balancing areas."
+                  "source": "Hourly conventional hydro capacity factors for weather years 2007\u20132013 and 2016\u20132023, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-15"
             },
-            "hydro_conventional_2007_2013.parquet": {
-              "last_updated": "2026-11-24",
+            "hydro_run_of_river.parquet": {
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "3ede953d6d9bc1f215c578a31c30e487",
+              "md5": "8fb2a186418d5c3b64f434ef1d0201c0",
               "sources": [
                 {
-                  "source": "Hourly conventional hydro capacity-factor profiles by ReEDS balancing area for weather years 2007-2013, built by build_hydro_profiles.py. Monthly capacity factor = net generation / (capacity x calendar-month hours) over generators that reported generation that month (unreported months are excluded rather than counted as zero output), with plants assigned to 'Conventional Hydroelectric' by ReEDS technology (transform_reeds_generators.py). Sites reporting at least 75% of 2007-2013 months fill gaps with their calendar-month mean; sites without usable 2007-2013 data use the same plants' 2014-2025 calendar-month means in every weather year. Monthly values are expanded to hourly and smoothed with a 1-week centered window. Every site in the matching metadata file has a complete, nonzero 8760-hour series for each weather year."
-                },
-                {
-                  "source": "PUDL EIA-923/860 monthly generators (out_eia__monthly_generators.parquet, nightly build fetched 2026-11-24), hydro generators with prime_mover_code='HY' only.",
-                  "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__monthly_generators.parquet"
+                  "source": "Hourly run_of_river hydro capacity factors for weather years 2007\u20132013 and 2016\u20132023, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
             },
-            "hydro_run_of_river_2007_2013.parquet": {
-              "last_updated": "2026-11-24",
+            "offshore_wind.parquet": {
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "33ce4f24c5a9eba29accd5372a6c134d",
+              "md5": "fd264218b314b7c907dc17f22f74b002",
               "sources": [
                 {
-                  "source": "Hourly run-of-river hydro capacity-factor profiles by ReEDS balancing area for weather years 2007-2013, built by build_hydro_profiles.py. Monthly capacity factor = net generation / (capacity x calendar-month hours) over generators that reported generation that month (unreported months are excluded rather than counted as zero output), with plants assigned to 'Run of River Hydroelectric' by ReEDS technology (transform_reeds_generators.py). Sites reporting at least 75% of 2007-2013 months fill gaps with their calendar-month mean; sites without usable 2007-2013 data use the same plants' 2014-2025 calendar-month means in every weather year (p32 and p108). Monthly values are expanded to hourly and smoothed with a 1-week centered window. Every site in the matching metadata file has a complete, nonzero 8760-hour series for each weather year."
-                },
-                {
-                  "source": "PUDL EIA-923/860 monthly generators (out_eia__monthly_generators.parquet, nightly build fetched 2026-11-24), hydro generators with prime_mover_code='HY' only.",
-                  "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__monthly_generators.parquet"
+                  "source": "Hourly offshore wind capacity factors for weather years 2007\u20132013 and 2016\u20132023: capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles (operating plants use their modeled cell; other plants the nearest cell to pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
+            },
+            "onshore_wind.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "7c9d6194ca9b5267086cf20056278305",
+              "sources": [
+                {
+                  "source": "Hourly onshore wind capacity factors for weather years 2007\u20132013 and 2016\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
+                }
+              ],
+              "version": "2026-12-15"
             },
             "regional_hydro_True.json": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-03",
               "license": "cc-zero",
-              "md5": "a0824d4f3cf01f37f1156adeb9e8a79d",
+              "md5": "5dfbc65faf5e377aacc836c8d4eafdd8",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing conventional hydro (technology 'hydro', small=false): links existing_hydro_conventional_reeds_ba_metadata.csv to hydro_conventional_2007_2013.parquet."
+                  "source": "PowerGenome group definition linking the conventional hydro metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-03"
             },
             "regional_offshorewind_True.json": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-zero",
-              "md5": "79dd0b7c09fa92a36218270adb21ea9a",
+              "md5": "9cca962215f7485a50f6ef761ae6f8f3",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing offshore wind (technology 'offshorewind'): links existing_offshorewind_reeds_ba_metadata.csv to existing_osw_profiles_tidy.parquet."
+                  "source": "PowerGenome group definition linking the existing offshore wind metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
             "regional_small_hydro_True.json": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-03",
               "license": "cc-zero",
-              "md5": "02dca3f967c00cea271b7799c52565b6",
+              "md5": "414305b420c2f4ed9eb965d489b0c903",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing run-of-river hydro (technology 'hydro', small=true): links existing_hydro_run_of_river_reeds_ba_metadata.csv to hydro_run_of_river_2007_2013.parquet."
+                  "source": "PowerGenome group definition linking the run_of_river hydro metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-03"
             },
             "regional_solar_photovoltaic_True.json": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-zero",
-              "md5": "ac2ec864509fb2b7211ec0dcf3f53a3b",
+              "md5": "2a8506a6dd927f92f8e23b4075682b0e",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing utility-scale solar PV (technology 'utilitypv'): links existing_solar_reeds_ba_metadata.csv to existing_solar_reeds_ba_profiles_20250513_tidy.parquet."
+                  "source": "PowerGenome group definition linking the existing solar metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
             "regional_wind_True.json": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-zero",
-              "md5": "8ef3157cd915e12f3f0e75a149105d54",
+              "md5": "4448997b86fea3530b052c7d22306cd3",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing onshore wind: links existing_onshorewind_reeds_ba_metadata.csv to existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet."
+                  "source": "PowerGenome group definition linking the existing onshore wind metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
+            },
+            "solar_photovoltaic.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "ba222f5a4fff86c57d66e6e081964bfc",
+              "sources": [
+                {
+                  "source": "Hourly utility-scale solar AC capacity factors for weather years 2007\u20132013 and 2016\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
+                }
+              ],
+              "version": "2026-12-15"
             }
           },
-          "manifest_meta_hash": "2273c1478fc8a575f6068be628125035524d44033356895858507dbdac01b83c",
+          "manifest_meta_hash": "ab7301dfa50dd9e4308862a8ae9041323d0c4ad1fa96f8d789b70b5e175c7dbd",
           "published": true,
-          "release_version": "2026.11.24.v1",
+          "release_version": "2026.12.15.v1",
           "removal_notes": {},
           "versions": [
             "2026.08.31.v1",
-            "2026.11.24.v1"
+            "2026.11.24.v1",
+            "2026.12.15.v1"
           ]
         },
         "sandbox": {
-          "data_version": "2026.11.24",
-          "deposition_id": "648323",
-          "doi": "10.5072/zenodo.648323",
+          "data_version": "2026.12.15",
+          "deposition_id": "661813",
+          "doi": "10.5072/zenodo.661813",
           "environment": "sandbox",
           "files": {
             "existing_hydro_conventional_reeds_ba_metadata.csv": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "5f55d56f89a880c6507fc7d674efe2ec",
+              "md5": "546c660e6327a7be4087f9d11f492af3",
               "sources": [
                 {
-                  "source": "Existing conventional hydro capacity by ReEDS balancing area: sum of 'Conventional Hydroelectric' capacity_mw in reeds_generators_transformed.csv, mapped to regions with plant_region_map.csv (built by build_hydro_profiles.py). id matches the site_id in hydro_conventional_2007_2013.parquet."
+                  "source": "Modeled conventional hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
             },
             "existing_hydro_run_of_river_reeds_ba_metadata.csv": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-01",
               "license": "cc-by-4.0",
-              "md5": "18c78e9c0a757cdb4ba06ffa005d4407",
+              "md5": "ddadd8efa086ea2e86d68c5a72a5a2e7",
               "sources": [
                 {
-                  "source": "Existing run-of-river hydro capacity by ReEDS balancing area: sum of 'Run of River Hydroelectric' capacity_mw in reeds_generators_transformed.csv, mapped to regions with plant_region_map.csv (built by build_hydro_profiles.py). id matches the site_id in hydro_run_of_river_2007_2013.parquet."
+                  "source": "Modeled run-of-river hydro capacity from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-01"
             },
             "existing_offshorewind_reeds_ba_metadata.csv": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-10",
               "license": "cc-by-4.0",
-              "md5": "b0999fa2d364df9fcaf4b66faa65b5d3",
+              "md5": "f23c6985a8f06c8e0531fe9c353ca13b",
               "sources": [
                 {
-                  "source": "Existing offshore wind resource metadata by ReEDS balancing area."
+                  "source": "Modeled existing offshore wind capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-08-31"
-            },
-            "existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet": {
-              "last_updated": "2026-08-31",
-              "license": "cc-by-4.0",
-              "md5": "a7a027f6b129ccf7b6515d6bc122dbd3",
-              "sources": [
-                {
-                  "source": "Hourly generation profiles for existing onshore wind by ReEDS balancing area, generated with NREL reV/SAM from WTK weather data and aggregated to balancing areas."
-                }
-              ],
-              "version": "2026-08-31"
+              "version": "2026-12-10"
             },
             "existing_onshorewind_reeds_ba_metadata.csv": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-by-4.0",
-              "md5": "463324ce80672d53403b88c4d4280822",
+              "md5": "a9aec549630cad6a63f93202d87ea632",
               "sources": [
                 {
-                  "source": "Existing onshore wind resource metadata by ReEDS balancing area."
+                  "source": "Modeled existing onshore wind capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-08-31"
-            },
-            "existing_osw_profiles_tidy.parquet": {
-              "last_updated": "2026-08-31",
-              "license": "cc-by-4.0",
-              "md5": "8fdd420cca0818afe38d978ee8fb12f7",
-              "sources": [
-                {
-                  "source": "Offshore wind generation profiles by ReEDS balancing area (tidy parquet form)."
-                }
-              ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
             "existing_solar_reeds_ba_metadata.csv": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-by-4.0",
-              "md5": "becd05df8595259008ad19fb2e95ce33",
+              "md5": "461209292ae3125fae228c8eef8e4f2b",
               "sources": [
                 {
-                  "source": "Existing solar resource metadata by ReEDS balancing area."
+                  "source": "Modeled existing solar capacity (every modeled unit) from reeds_generators_transformed.csv, assigned to each ReEDS zone set (zone_set column) using plant_region_map.csv; id is the region's county-footprint hash from reeds_zone_geography.csv."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
-            "existing_solar_reeds_ba_profiles_20250513_tidy.parquet": {
-              "last_updated": "2026-08-31",
+            "hydro_conventional.parquet": {
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "e379a8228a779290122285276a8b760b",
+              "md5": "20a6bd815ec1a735f122139527b1c770",
               "sources": [
                 {
-                  "source": "Hourly generation profiles for existing solar by ReEDS balancing area, generated with NREL reV/SAM from NSRDB weather data and aggregated to balancing areas."
+                  "source": "Hourly conventional hydro capacity factors for weather years 2007\u20132013 and 2016\u20132023, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-15"
             },
-            "hydro_conventional_2007_2013.parquet": {
-              "last_updated": "2026-11-24",
+            "hydro_run_of_river.parquet": {
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "3ede953d6d9bc1f215c578a31c30e487",
+              "md5": "8fb2a186418d5c3b64f434ef1d0201c0",
               "sources": [
                 {
-                  "source": "Hourly conventional hydro capacity-factor profiles by ReEDS balancing area for weather years 2007-2013, built by build_hydro_profiles.py. Monthly capacity factor = net generation / (capacity x calendar-month hours) over generators that reported generation that month (unreported months are excluded rather than counted as zero output), with plants assigned to 'Conventional Hydroelectric' by ReEDS technology (transform_reeds_generators.py). Sites reporting at least 75% of 2007-2013 months fill gaps with their calendar-month mean; sites without usable 2007-2013 data use the same plants' 2014-2025 calendar-month means in every weather year. Monthly values are expanded to hourly and smoothed with a 1-week centered window. Every site in the matching metadata file has a complete, nonzero 8760-hour series for each weather year."
-                },
-                {
-                  "source": "PUDL EIA-923/860 monthly generators (out_eia__monthly_generators.parquet, nightly build fetched 2026-11-24), hydro generators with prime_mover_code='HY' only.",
-                  "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__monthly_generators.parquet"
+                  "source": "Hourly run_of_river hydro capacity factors for weather years 2007\u20132013 and 2016\u20132023, from pinned PUDL EIA monthly generation and capacity, one site per ReEDS county footprint (hash from reeds_zone_geography.csv) across every zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
             },
-            "hydro_run_of_river_2007_2013.parquet": {
-              "last_updated": "2026-11-24",
+            "offshore_wind.parquet": {
+              "last_updated": "2026-12-15",
               "license": "cc-by-4.0",
-              "md5": "33ce4f24c5a9eba29accd5372a6c134d",
+              "md5": "fd264218b314b7c907dc17f22f74b002",
               "sources": [
                 {
-                  "source": "Hourly run-of-river hydro capacity-factor profiles by ReEDS balancing area for weather years 2007-2013, built by build_hydro_profiles.py. Monthly capacity factor = net generation / (capacity x calendar-month hours) over generators that reported generation that month (unreported months are excluded rather than counted as zero output), with plants assigned to 'Run of River Hydroelectric' by ReEDS technology (transform_reeds_generators.py). Sites reporting at least 75% of 2007-2013 months fill gaps with their calendar-month mean; sites without usable 2007-2013 data use the same plants' 2014-2025 calendar-month means in every weather year (p32 and p108). Monthly values are expanded to hourly and smoothed with a 1-week centered window. Every site in the matching metadata file has a complete, nonzero 8760-hour series for each weather year."
-                },
-                {
-                  "source": "PUDL EIA-923/860 monthly generators (out_eia__monthly_generators.parquet, nightly build fetched 2026-11-24), hydro generators with prime_mover_code='HY' only.",
-                  "source_url": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia__monthly_generators.parquet"
+                  "source": "Hourly offshore wind capacity factors for weather years 2007\u20132013 and 2016\u20132023: capacity-weighted means of uncalibrated reV/SAM offshore weather-cell profiles (operating plants use their modeled cell; other plants the nearest cell to pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-15"
+            },
+            "onshore_wind.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "7c9d6194ca9b5267086cf20056278305",
+              "sources": [
+                {
+                  "source": "Hourly onshore wind capacity factors for weather years 2007\u20132013 and 2016\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
+                }
+              ],
+              "version": "2026-12-15"
             },
             "regional_hydro_True.json": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-03",
               "license": "cc-zero",
-              "md5": "a0824d4f3cf01f37f1156adeb9e8a79d",
+              "md5": "5dfbc65faf5e377aacc836c8d4eafdd8",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing conventional hydro (technology 'hydro', small=false): links existing_hydro_conventional_reeds_ba_metadata.csv to hydro_conventional_2007_2013.parquet."
+                  "source": "PowerGenome group definition linking the conventional hydro metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-03"
             },
             "regional_offshorewind_True.json": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-zero",
-              "md5": "79dd0b7c09fa92a36218270adb21ea9a",
+              "md5": "9cca962215f7485a50f6ef761ae6f8f3",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing offshore wind (technology 'offshorewind'): links existing_offshorewind_reeds_ba_metadata.csv to existing_osw_profiles_tidy.parquet."
+                  "source": "PowerGenome group definition linking the existing offshore wind metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
             "regional_small_hydro_True.json": {
-              "last_updated": "2026-11-24",
+              "last_updated": "2026-12-03",
               "license": "cc-zero",
-              "md5": "02dca3f967c00cea271b7799c52565b6",
+              "md5": "414305b420c2f4ed9eb965d489b0c903",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing run-of-river hydro (technology 'hydro', small=true): links existing_hydro_run_of_river_reeds_ba_metadata.csv to hydro_run_of_river_2007_2013.parquet."
+                  "source": "PowerGenome group definition linking the run_of_river hydro metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-11-24"
+              "version": "2026-12-03"
             },
             "regional_solar_photovoltaic_True.json": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-zero",
-              "md5": "ac2ec864509fb2b7211ec0dcf3f53a3b",
+              "md5": "2a8506a6dd927f92f8e23b4075682b0e",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing utility-scale solar PV (technology 'utilitypv'): links existing_solar_reeds_ba_metadata.csv to existing_solar_reeds_ba_profiles_20250513_tidy.parquet."
+                  "source": "PowerGenome group definition linking the existing solar metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
             },
             "regional_wind_True.json": {
-              "last_updated": "2026-08-31",
+              "last_updated": "2026-12-09",
               "license": "cc-zero",
-              "md5": "8ef3157cd915e12f3f0e75a149105d54",
+              "md5": "4448997b86fea3530b052c7d22306cd3",
               "sources": [
                 {
-                  "source": "PowerGenome resource group definition for existing onshore wind: links existing_onshorewind_reeds_ba_metadata.csv to existing_onshore_wind_reeds_ba_profiles_20250513_tidy.parquet."
+                  "source": "PowerGenome group definition linking the existing onshore wind metadata and hourly profiles, shared by every ReEDS zone set."
                 }
               ],
-              "version": "2026-08-31"
+              "version": "2026-12-09"
+            },
+            "solar_photovoltaic.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "ba222f5a4fff86c57d66e6e081964bfc",
+              "sources": [
+                {
+                  "source": "Hourly utility-scale solar AC capacity factors for weather years 2007\u20132013 and 2016\u20132023: capacity-weighted means of per-plant reV/SAM profiles calibrated to EIA-923 (plants without one use the nearest profiled plant, by pinned PUDL EIA-860M coordinates), one site per ReEDS county footprint across every zone set."
+                }
+              ],
+              "version": "2026-12-15"
             }
           },
-          "manifest_meta_hash": "2273c1478fc8a575f6068be628125035524d44033356895858507dbdac01b83c",
+          "manifest_meta_hash": "ab7301dfa50dd9e4308862a8ae9041323d0c4ad1fa96f8d789b70b5e175c7dbd",
           "published": true,
-          "release_version": "2026.11.24.v1",
+          "release_version": "2026.12.15.v1",
           "removal_notes": {},
           "versions": [
-            "2026.11.24.v1"
+            "2026.11.24.v1",
+            "2026.12.15.v1"
           ]
         }
       }
@@ -872,22 +1180,190 @@
     "profiles": {
       "environments": {
         "production": {
-          "data_version": "2026.08.31",
-          "deposition_id": "22235855",
-          "doi": "10.5281/zenodo.22235855",
+          "data_version": "2026.12.15",
+          "deposition_id": "25256813",
+          "doi": "10.5281/zenodo.25256813",
           "environment": "production",
           "files": {
-            "offshorewind_rev_profiles_20240801_tidy.parquet": "145cc41943fae1e31a4c80b0ef262d87",
-            "offshorewind_site_mapping_20240801.parquet": "bd38633e490fe647ab78ed4fa6d08e5b",
-            "onshorewind_rev_profiles_20240801_tidy.parquet": "84129006615a73d2a119ef386f179d6a",
-            "onshorewind_site_mapping_20240801.parquet": "a66a01d5226e1bead37b4419f455a3d2",
-            "solar_rev_profiles_20240801_tidy.parquet": "84bdffd609890bb6a936e1826d537fc4",
-            "solar_site_mapping_20240801.parquet": "bf83512fc11f4ee8409fd6791643f03f"
+            "offshorewind_rev_profiles_tidy.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "413718063f7ab5a6559b62ed89e993d0",
+              "sources": [
+                {
+                  "source": "Hourly offshore wind capacity-factor profiles generated with NREL reV/SAM (NREL ATB 15 MW offshore reference turbine, about 11% total losses, reV 0.17.1, PySAM 7.0.0) for each offshore site in the site mapping. Weather years 2007-2013 from WTK-CONUS.",
+                  "source_url": "https://www.nrel.gov/grid/wind-toolkit.html"
+                },
+                {
+                  "source": "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at 80, 100 and 120 m, same turbine and settings."
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "offshorewind_site_mapping.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "8c0c717c21f4f6c3dccb282c0278defd",
+              "sources": [
+                {
+                  "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+                  "source_url": "https://zenodo.org/records/5021146"
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "onshorewind_rev_profiles_tidy.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "ba82d668e8a8f6a164d550d200fa9e04",
+              "sources": [
+                {
+                  "source": "Hourly onshore wind capacity-factor profiles generated with NREL reV/SAM (NREL Reference 5.5 MW turbine, 115 m hub height, 32-turbine farm) at the nearest site to each 10 km CONUS grid point (Princeton CPA assignment). Weather years 2007-2013 from WTK-CONUS (July 2024 runs, reV 0.9.2, PySAM 4.1.0).",
+                  "source_url": "https://www.nrel.gov/grid/wind-toolkit.html"
+                },
+                {
+                  "source": "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at 80, 100 and 120 m, with the same turbine, layout and losses (reV 0.17.1, PySAM 7.0.0)."
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "onshorewind_site_mapping.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "22a2a1743f211c829f62873284af10dc",
+              "sources": [
+                {
+                  "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+                  "source_url": "https://zenodo.org/records/5021146"
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "solar_rev_profiles_tidy.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "1a5b628b6a7c328908af5a39840e029a",
+              "sources": [
+                {
+                  "source": "Hourly solar AC capacity-factor profiles generated with NREL reV/SAM PVWatts v8 (single-axis tracking, bifacial with bifaciality 0.7, DC/AC ratio 1.34, 14.08% losses; reV 0.17.1, PySAM 7.0.0) at the nearest site to each 10 km CONUS grid point (Princeton CPA assignment), from NSRDB v4 30-minute data averaged to hourly, for weather years 2007-2013 and 2016-2023.",
+                  "source_url": "https://nsrdb.nrel.gov/"
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "solar_site_mapping.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "02b0d6fbc3ffaaffa85cc1b27ca8d5b7",
+              "sources": [
+                {
+                  "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+                  "source_url": "https://zenodo.org/records/5021146"
+                }
+              ],
+              "version": "2026-12-15"
+            }
           },
+          "manifest_meta_hash": "22169e91f48e07f2efe6329748d57f68107d7709888a5bccca1bc2592ffd058d",
           "published": true,
-          "release_version": "2026.08.31.v1",
+          "release_version": "2026.12.15.v1",
+          "removal_notes": {},
           "versions": [
-            "2026.08.31.v1"
+            "2026.08.31.v1",
+            "2026.12.15.v1"
+          ]
+        },
+        "sandbox": {
+          "data_version": "2026.12.15",
+          "deposition_id": "661815",
+          "doi": "10.5072/zenodo.661815",
+          "environment": "sandbox",
+          "files": {
+            "offshorewind_rev_profiles_tidy.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "413718063f7ab5a6559b62ed89e993d0",
+              "sources": [
+                {
+                  "source": "Hourly offshore wind capacity-factor profiles generated with NREL reV/SAM (NREL ATB 15 MW offshore reference turbine, about 11% total losses, reV 0.17.1, PySAM 7.0.0) for each offshore site in the site mapping. Weather years 2007-2013 from WTK-CONUS.",
+                  "source_url": "https://www.nrel.gov/grid/wind-toolkit.html"
+                },
+                {
+                  "source": "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at 80, 100 and 120 m, same turbine and settings."
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "offshorewind_site_mapping.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "8c0c717c21f4f6c3dccb282c0278defd",
+              "sources": [
+                {
+                  "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+                  "source_url": "https://zenodo.org/records/5021146"
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "onshorewind_rev_profiles_tidy.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "ba82d668e8a8f6a164d550d200fa9e04",
+              "sources": [
+                {
+                  "source": "Hourly onshore wind capacity-factor profiles generated with NREL reV/SAM (NREL Reference 5.5 MW turbine, 115 m hub height, 32-turbine farm) at the nearest site to each 10 km CONUS grid point (Princeton CPA assignment). Weather years 2007-2013 from WTK-CONUS (July 2024 runs, reV 0.9.2, PySAM 4.1.0).",
+                  "source_url": "https://www.nrel.gov/grid/wind-toolkit.html"
+                },
+                {
+                  "source": "Weather years 2016-2023 from NOAA HRRR bias-corrected to WTK (BC-HRRR) at 80, 100 and 120 m, with the same turbine, layout and losses (reV 0.17.1, PySAM 7.0.0)."
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "onshorewind_site_mapping.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "22a2a1743f211c829f62873284af10dc",
+              "sources": [
+                {
+                  "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+                  "source_url": "https://zenodo.org/records/5021146"
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "solar_rev_profiles_tidy.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "1a5b628b6a7c328908af5a39840e029a",
+              "sources": [
+                {
+                  "source": "Hourly solar AC capacity-factor profiles generated with NREL reV/SAM PVWatts v8 (single-axis tracking, bifacial with bifaciality 0.7, DC/AC ratio 1.34, 14.08% losses; reV 0.17.1, PySAM 7.0.0) at the nearest site to each 10 km CONUS grid point (Princeton CPA assignment), from NSRDB v4 30-minute data averaged to hourly, for weather years 2007-2013 and 2016-2023.",
+                  "source_url": "https://nsrdb.nrel.gov/"
+                }
+              ],
+              "version": "2026-12-15"
+            },
+            "solar_site_mapping.parquet": {
+              "last_updated": "2026-12-15",
+              "license": "cc-by-4.0",
+              "md5": "02b0d6fbc3ffaaffa85cc1b27ca8d5b7",
+              "sources": [
+                {
+                  "source": "Maps each Princeton capacity area (CPA_ID) to the NREL resource site (Site) used for its profile and the great-circle distance (profile_dist) between them, from a 10 km CONUS grid with nearest-site selection.",
+                  "source_url": "https://zenodo.org/records/5021146"
+                }
+              ],
+              "version": "2026-12-15"
+            }
+          },
+          "manifest_meta_hash": "22169e91f48e07f2efe6329748d57f68107d7709888a5bccca1bc2592ffd058d",
+          "published": true,
+          "release_version": "2026.12.15.v1",
+          "removal_notes": {},
+          "versions": [
+            "2026.12.15.v1"
           ]
         }
       }
