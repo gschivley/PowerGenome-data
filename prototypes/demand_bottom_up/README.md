@@ -2,7 +2,7 @@
 
 Hourly demand for the 48 contiguous states and DC, built from end uses, with weather responses for
 heating, cooling, ventilation, water heating and refrigeration, EV charging and data center cooling.
-It is a prototype: nothing here feeds the PowerGenome data release yet.
+Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerGenome data release yet.
 
 ## Results
 
@@ -148,7 +148,7 @@ the exported table has each state's.)
   both energy and shape: `inputs/heating_stock.csv` has each state's electricity use for today's
   systems and for the same homes with a cold climate heat pump.
 - `end_uses.csv`: stock and efficiency for any other end use, by state or nationally.
-- `evs.csv`: vehicles, kWh per vehicle, truck and bus energy. `rooftop_solar.csv`: growth from 2023.
+- `evs.csv`: vehicles, kWh per vehicle, truck and bus energy.
 
 Two scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
 today's share to 60% of homes in 2050: the national winter peak rises from 810 to 868 GW in 2050, about a
@@ -172,7 +172,9 @@ third of the way to EER's IRA low case, and 14 states peak in winter instead of 
 - **Street lighting** uses 60% of dsgrid's 2012 energy, for LED conversions.
 - **Crypto mining** is not a separate load. Trucks and buses are in the projections, with a flat shape.
 - **Commercial heat pumps** have no share of their own; AEO's commercial electric heating barely changes.
-- **Rooftop solar** is EIA monthly generation shaped by ERA5 sunshine, subtracted in its own column.
+- **Rooftop solar** is not in any output: PowerGenome models it as a separate resource. EIA sales and
+  metered load are net of it, so calibration and scoring use EIA monthly generation shaped by ERA5
+  sunshine to put both on the same basis.
 
 ## Sources
 

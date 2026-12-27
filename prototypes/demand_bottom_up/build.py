@@ -3,7 +3,8 @@
     uv run python build.py 2023
 
 Writes data/load/{year}_{state}.parquet: MW at the customer meter, UTC hour beginning, one column per
-"sector|subsector", with rooftop solar as a separate negative column ("solar|small_scale").
+"sector|subsector". This is demand before rooftop solar, which PowerGenome treats as a generator.
+`solar` exists only so that benchmark.py and calibrate.py can compare with metered load, which is net of it.
 Nothing here uses EIA sales or EIA-930 load; benchmark.py compares with those, and calibrate.py
 adjusts to them.
 """
@@ -171,7 +172,6 @@ def build(year, states=None):
         col["transportation|rail"] = (profile(frames["rail"], s, index) * share["rail"][s]
                                       * national["transportation", "rail"] * 1e6)
         col["ev|light_duty"] = evs[s]
-        col["solar|small_scale"] = -solar(year, s, index)
         out[s] = damp(pd.DataFrame(col, index=index), s).astype("float32")
     return out, k
 

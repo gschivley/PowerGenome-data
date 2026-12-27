@@ -82,7 +82,7 @@ def case(tmp_path, monkeypatch):
     import scenario
     years = scenario.PLANNING_YEARS
     rows = pd.MultiIndex.from_product([years, outages.c.STATES], names=["planning_year", "state"])
-    values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0, 0.1), "rooftop_solar": (2.0,),
+    values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0, 0.1),
               "data_centers": (100.0, 0.5, 0.4, 1.0)}
     ref = {k: pd.DataFrame([v] * len(rows), rows, scenario.VALUES[k]).reset_index()
            for k, v in values.items()}

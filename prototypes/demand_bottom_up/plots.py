@@ -87,14 +87,14 @@ def end_uses(loads):
              "EV charging", "Space heating", "Space cooling"]
     t = 0
     for df in loads.values():
-        df = df.drop(columns="solar|small_scale")
+        df = df.drop(columns=b.SOLAR)
         g = df.T.groupby([group(x) for x in df.columns]).sum().T
         t = t + g.groupby(g.index.tz_convert("Etc/GMT+6").floor("D")).mean()
     t = t[order].iloc[1:-1] / 1e3
     fig, a = plt.subplots(figsize=(9.5, 4))
     a.stackplot(t.index, t.T.to_numpy(), colors=CAT, labels=order, edgecolor="white", linewidth=0.6)
     a.set_ylabel("Daily average, GW")
-    a.set_title("Modelled 2023 demand by end use, 48 states and DC (rooftop solar not subtracted)")
+    a.set_title("Modelled 2023 demand by end use, 48 states and DC (before rooftop solar)")
     a.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
     a.margins(x=0)
     h, lab = a.get_legend_handles_labels()

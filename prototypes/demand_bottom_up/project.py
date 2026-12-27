@@ -17,7 +17,7 @@ Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibra
 scenario.py turns the stock and efficiency assumptions behind steps 4 to 6 into editable tables.
 
 Output: data/projections/{scenario}/{state}_{planning_year}.parquet, MW at the meter, hour beginning UTC, all
-weather years in sequence; rooftop_solar is negative. totals.parquet has state sums before solar.
+weather years in sequence, before rooftop solar (a generator, not negative load). totals.parquet has state sums.
 """
 
 import argparse
@@ -133,17 +133,6 @@ def data_center_growth(year):
     return stock.aeo(year)[name] / stock.aeo(2024)[name]
 
 
-def solar_growth(year):
-    """Rooftop solar in `year` against 2023: EIA's actual growth to 2024, then AEO's."""
-    def aeo(y):
-        a = stock.aeo(y)
-        return (a["Residential : Electricity : Generation for Own Use", "quads"]
-                + a["Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic", "quads"])
-    def eia(y):
-        return c.solar_generation(y).groupby("state").sum().reindex(c.STATES).sum()
-    return eia(2024) / eia(BASE) * aeo(year) / aeo(2024)
-
-
 def division_growth(year):
     """AEO growth of each division relative to the nation, by sector, since 2024."""
     out = {}
@@ -221,7 +210,6 @@ def second_pass(args):
     base = pd.read_parquet(TMP / f"{state}.parquet")
     hp = heat_pump_heating(state)
     charge, cold = ev.shape(state, index)
-    solar_base = build.solar(BASE, state, index)
     weather = c.weather(state).reindex(index)
     totals = {}
     groups = [group(x) for x in base.columns]
@@ -243,7 +231,6 @@ def second_pass(args):
         out["ev_light_duty"] = charge * light_twh * 1e6 / 8766 / penalty
         out["ev_trucks_buses"] = cold * evs["truck_bus_twh"] * 1e6 / 8766 / penalty
         totals[y] = out.sum(axis=1).astype("float32")
-        out["rooftop_solar"] = -solar_base * case["rooftop_solar"].loc[y, "growth"]
         out.astype("float32").round(1).to_parquet(folder / f"{state}_{y}.parquet")
     return state, pd.DataFrame(totals)
 

@@ -11,6 +11,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
+import build
 import common as c
 import eia930
 import outages
@@ -19,12 +20,18 @@ LOSS = 0.051  # average T&D loss, share of generation (EPA eGRID2022, US grid gr
 LOSS_FIXED = 0.3  # share of losses that does not vary with load (transformer cores)
 SECTOR = {"residential": "residential", "commercial": "commercial", "industrial": "industrial",
           "transportation": "transportation"}
+SOLAR = "solar|small_scale"
 EV_HOME = 0.8  # share of light-duty charging billed as residential, the rest commercial
 
 
 def load(year, folder="load"):
-    files = sorted((c.DATA / folder).glob(f"{year}_*.parquet"))
-    return {f.stem[-2:]: pd.read_parquet(f).astype(float) for f in files}
+    """Demand by state, plus rooftop solar (negative) as SOLAR. The files hold demand only; metered load
+    and EIA sales are net of rooftop solar, so comparing with them needs it."""
+    out = {}
+    for f in sorted((c.DATA / folder).glob(f"{year}_*.parquet")):
+        df = pd.read_parquet(f).astype(float)
+        out[f.stem[-2:]] = df.assign(**{SOLAR: -build.solar(year, f.stem[-2:], df.index)})
+    return out
 
 
 def by_sector(df, state, year):
@@ -34,7 +41,7 @@ def by_sector(df, state, year):
     out["residential"] += EV_HOME * df["ev|light_duty"]
     out["commercial"] += (1 - EV_HOME) * df["ev|light_duty"]
     for s, share in solar_mix(year).loc[state].items():
-        out[s] += share * df["solar|small_scale"]
+        out[s] += share * df[SOLAR]
     return out
 
 
@@ -59,10 +66,10 @@ SOLAR_SEEN = {"VT": 2.5, "RI": 0.2, "MA": 0.45}
 
 def metered(df, state):
     """Model load as the grid operator's meters would see it, MW at the customer."""
-    return df.sum(axis=1) + (SOLAR_SEEN.get(state, 1) - 1) * df["solar|small_scale"]
+    return df.sum(axis=1) + (SOLAR_SEEN.get(state, 1) - 1) * df[SOLAR]
 
 
-def solar_seen(year, states=("ME", "NH", "VT", "CT", "RI", "MA"), folder="load_calibrated"):
+def solar_seen(year, states=("ME", "NH", "VT", "CT", "RI", "MA")):
     """Response of metered load to sunshine, as a multiple of that of the modelled small-scale solar.
 
     Regression within each month, hour and day type for 9 am to 3 pm, with temperature and humidity."""
@@ -70,7 +77,7 @@ def solar_seen(year, states=("ME", "NH", "VT", "CT", "RI", "MA"), folder="load_c
     for s in states:
         obs, _ = eia930.region(year, s)
         w, cal = c.weather(s).reindex(obs.index), c.calendar(obs.index, s)
-        solar = pd.read_parquet(c.DATA / folder / f"{year}_{s}.parquet")["solar|small_scale"]
+        solar = -build.solar(year, s, obs.index)
         ok = ~outages.mask(year)[s] & obs.notna() & cal["hour"].between(9, 15)
         key = [cal["month"][ok], cal["hour"][ok], cal["daytype"].clip(upper=1)[ok]]
         x = pd.DataFrame({"ghi": w["ghi"], "t": w["t"], "t2": w["t"] ** 2, "hr": w["hr"]})[ok].astype(float)

@@ -124,4 +124,4 @@ if __name__ == "__main__":
     folder.mkdir(exist_ok=True)
     for y in a.apply:
         for s, df in (loads if y == a.fit else b.load(y)).items():
-            apply(df, s, factors, a.fit).astype("float32").to_parquet(folder / f"{y}_{s}.parquet")
+            apply(df, s, factors, a.fit).drop(columns=b.SOLAR).astype("float32").to_parquet(folder / f"{y}_{s}.parquet")
