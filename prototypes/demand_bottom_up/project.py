@@ -88,7 +88,7 @@ def base_uses(state):
         out[f"{sector}|{g}"] = np.concatenate(parts) * share[g][state] * twh * 1e6
     df = build.damp(pd.DataFrame(out, index=index), state)
     f = pd.read_csv(c.RESULTS / f"factors_{BASE}.csv", index_col=["state", "sector"]).loc[state]
-    df = calibrate.apply(df, state, {(state, s): f.loc[s].dropna().to_dict() for s in f.index})
+    df = calibrate.apply(df, state, {(state, s): f.loc[s].dropna().to_dict() for s in f.index}, BASE)
     return df.astype("float32")
 
 

@@ -46,6 +46,10 @@ RIDGE = 0.02
 # raised to this power around its annual mean, keeping 2018 energy. Fitted to 2022 EIA-930 winter load
 # outside outages, where 0.65 to 0.8 fit about equally well; 2023 tests it.
 HEATING_POWER = 0.7
+# Metered cooling load trails the simulations: they run high in late morning and low from 9 pm to midnight
+# in nearly every region. Cooling is smoothed over the hours before (exponential, half-life in hours).
+# Fitted to 2022 EIA-930 load outside outages; 2023 tests it.
+COOLING_LAG = {"res": 1.5, "com": 0.5}
 COLD_KNOTS, HOT_KNOTS = (18, 13, 8, 2, -5, -12), (12, 16, 20, 24, 28, 32)
 
 
@@ -128,7 +132,7 @@ class Response:
             self.profile[use] = sim[use].groupby([cal["month"], cal["daytype"], cal["hour"]]).mean()
 
     def predict(self, index, raw=False):
-        """MW by end use. `raw` leaves out the levelling of heating, to compare with simulations."""
+        """MW by end use. `raw` leaves out the heating levelling and cooling lag, to compare with simulations."""
         w, cells = c.weather(self.state), _cells(index, self.state)
         out = {}
         for use, (side, coef) in self.coef.items():
@@ -142,6 +146,8 @@ class Response:
             raise ValueError(f"{self.sector} {self.state}: gaps in the profile")
         if "heating" in df and not raw and self.heating_mean > 0:
             df["heating"] = self.heating_gain * (df["heating"] / self.heating_mean) ** HEATING_POWER
+        if "cooling" in df and not raw:
+            df["cooling"] = df["cooling"].ewm(halflife=COOLING_LAG[self.sector]).mean()
         return df
 
 

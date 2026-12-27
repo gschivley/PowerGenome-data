@@ -123,8 +123,7 @@ def solar(year, state, index):
     matches EIA's generation. `index` may cover other years: same panels, other weather."""
     def panel(when):
         w = c.weather(state).reindex(when)
-        # ERA5's radiation for an hour-beginning stamp covers the hour before; average with the next.
-        ghi = (w["ghi"] + w["ghi"].shift(-1).fillna(0)) / 2
+        ghi = w["ghi"]
         return ghi * (1 - 0.004 * (w["t"] + 0.025 * ghi - 25)), c.calendar(when, state)["month"]
     shape, month = panel(c.hours(year))
     eia = c.solar_generation(year).get(state, pd.Series(0, range(1, 13)))

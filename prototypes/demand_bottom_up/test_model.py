@@ -139,3 +139,32 @@ def test_heat_pumps_add_load_in_gas_states_and_save_in_resistance_states():
         return sum(scenario.heating_energy(row | {"heat_pump_share": share, "from_resistance": rest}, state))
     assert energy("MN", 0.8) > 2 * energy("MN", 0.1)
     assert energy("FL", 0.8) < energy("FL", 0.5)
+
+
+def test_solar_seen_changes_only_the_solar_part(monkeypatch):
+    monkeypatch.setattr(benchmark, "SOLAR_SEEN", {"VT": 2.5})
+    d = pd.DataFrame({"residential|other": [10.0, 10], "solar|small_scale": [0.0, -2]})
+    assert benchmark.metered(d, "VT").tolist() == [10, 5]
+    assert benchmark.metered(d, "NY").tolist() == [10, 8]
+
+
+def test_industry_season_moves_energy_between_months_only(monkeypatch):
+    import calibrate
+    index = outages.c.hours(2023)
+    d = pd.DataFrame({"industrial|food": 5.0, "residential|other": 1.0}, index=index)
+    season = pd.Series(1.0, range(1, 13))
+    season[7] = 2.0
+    season /= season.reindex(index.tz_convert("America/Denver").month).mean()
+    monkeypatch.setattr(calibrate, "industry_season", lambda s, y: season)
+    out = calibrate.add_season(d, "ID", 2023)
+    july = index.tz_convert("America/Denver").month == 7
+    assert np.isclose(out["industrial|food"].sum(), d["industrial|food"].sum())
+    assert np.isclose(out["industrial|food"][july].mean() / out["industrial|food"][~july].mean(), 2)
+    assert (out["residential|other"] == 1).all()
+
+
+def test_cooling_lag_delays_but_keeps_energy():
+    x = pd.Series(np.clip(np.sin(np.arange(24 * 30) * 2 * np.pi / 24), 0, None))
+    y = x.ewm(halflife=shapes.COOLING_LAG["res"]).mean()
+    assert abs(y.sum() / x.sum() - 1) < 0.02
+    assert 1 <= (y[240:264].idxmax() - x[240:264].idxmax()) <= 3

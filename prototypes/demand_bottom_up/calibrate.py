@@ -5,10 +5,11 @@
 For each state and sector, monthly EIA sales (rooftop solar and outage losses added back) are fitted
 with three multipliers: heating, cooling and everything else. Industry gets one. The multipliers are
 pulled toward a common value so that a month-to-month wobble cannot turn into a large change in
-heating or cooling. Months in which outages cost more than MAX_LOST of a state's energy are left
+heating or cooling. Industry also takes the average seasonal pattern of EIA's industrial sales over
+SEASON_YEARS years, which carries irrigation pumping (July is 1.7 times the mean month in Idaho). Months in which outages cost more than MAX_LOST of a state's energy are left
 out: billing data then depend on how the lost energy is estimated.
 
-EIA-930 hourly demand is not used here. (build.DAMPING was set with 2022's; 2023 is the test year.) Results go to
+EIA-930 hourly demand is not used here. (It set build.DAMPING and the shape settings in shapes.py, on 2022; 2023 is the test year.) Results go to
 data/load_calibrated.
 """
 
@@ -24,6 +25,7 @@ import common as c
 MAX_LOST = 0.01
 RIDGE = 0.15  # penalty on multipliers that differ from the sector's overall factor
 BOUNDS = (0.4, 2.5)
+SEASON_YEARS = 5
 INDUSTRY_BOUNDS = (0.05, 10)  # one factor per state, and the state split it corrects is weak
 
 
@@ -37,6 +39,27 @@ def groups(df, sector):
     fixed = [x for x in cols if "data_center" in x]  # from the EPRI/LBNL inventory; not adjusted
     return {"heating": heat, "cooling": cool,
             "base": [x for x in cols if x not in heat + cool + fixed]}
+
+
+def industry_season(state, year):
+    """Industrial load per day by month against the year's mean, average of the years up to `year`."""
+    s = c.eia_sales().query("state == @state and sector == 'industrial' and @year - @SEASON_YEARS < year <= @year")
+    s = s.set_index(["year", "month"])["mwh"].unstack()
+    if s.empty or not (s.sum(axis=1) > 0).all():  # DC reports almost none
+        return pd.Series(1.0, range(1, 13))
+    days = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
+    return (s.div(s.sum(axis=1), axis=0) * days.sum() / days).mean()
+
+
+def add_season(df, state, year):
+    """Replace the seasonal pattern of industrial load (dsgrid's is nearly flat) with EIA's."""
+    cols = [x for x in df if x.startswith("industrial|")]
+    local = df.index.tz_convert(c.TZ[state])
+    total = df[cols].sum(axis=1)
+    now = total.groupby(local.month).transform("mean") / total.mean()
+    out = df.copy()
+    out[cols] = df[cols].mul(local.month.map(industry_season(state, year)) / now, axis=0)
+    return out
 
 
 def monthly_parts(df, state, sector, year, lag):
@@ -55,7 +78,7 @@ def fit(loads, year, lag):
     factors, resid = {}, []
     for s, df in loads.items():
         for sector in ("residential", "commercial", "industrial"):
-            p = monthly_parts(df, s, sector, year, lag)
+            p = monthly_parts(df if sector != "industrial" else add_season(df, s, year), s, sector, year, lag)
             y = eia[s, sector].reindex(p.index) + p["lost"] - p["fixed"]
             x = p.drop(columns=["fixed", "lost"])
             ok = x.notna().all(axis=1) & (p["lost"] <= MAX_LOST * eia[s, sector].reindex(p.index))
@@ -73,8 +96,9 @@ def fit(loads, year, lag):
     return factors, float((r ** 2).mean().mean() ** 0.5)
 
 
-def apply(df, state, factors):
-    out = df.copy()
+def apply(df, state, factors, year):
+    """Multipliers and industrial season fitted on `year`."""
+    out = add_season(df, state, year)
     for sector in ("residential", "commercial", "industrial"):
         for g, cols in groups(df, sector).items():
             out[cols] *= factors[state, sector][g]
@@ -100,4 +124,4 @@ if __name__ == "__main__":
     folder.mkdir(exist_ok=True)
     for y in a.apply:
         for s, df in (loads if y == a.fit else b.load(y)).items():
-            apply(df, s, factors).astype("float32").to_parquet(folder / f"{y}_{s}.parquet")
+            apply(df, s, factors, a.fit).astype("float32").to_parquet(folder / f"{y}_{s}.parquet")

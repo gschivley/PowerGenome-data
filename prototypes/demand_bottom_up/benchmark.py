@@ -51,6 +51,36 @@ def solar_mix(year):
 _MIX = {}
 
 
+# Solar that lowers ISO-NE's metered load, as a multiple of EIA's small-scale solar. ISO-NE counts many
+# Massachusetts and Rhode Island projects as supply, and Vermont's 1-5 MW plants as lower load. From
+# `solar_seen(2022)`; the other three states are near 1. This changes only what is scored, never the model.
+SOLAR_SEEN = {"VT": 2.5, "RI": 0.2, "MA": 0.45}
+
+
+def metered(df, state):
+    """Model load as the grid operator's meters would see it, MW at the customer."""
+    return df.sum(axis=1) + (SOLAR_SEEN.get(state, 1) - 1) * df["solar|small_scale"]
+
+
+def solar_seen(year, states=("ME", "NH", "VT", "CT", "RI", "MA"), folder="load_calibrated"):
+    """Response of metered load to sunshine, as a multiple of that of the modelled small-scale solar.
+
+    Regression within each month, hour and day type for 9 am to 3 pm, with temperature and humidity."""
+    out = {}
+    for s in states:
+        obs, _ = eia930.region(year, s)
+        w, cal = c.weather(s).reindex(obs.index), c.calendar(obs.index, s)
+        solar = pd.read_parquet(c.DATA / folder / f"{year}_{s}.parquet")["solar|small_scale"]
+        ok = ~outages.mask(year)[s] & obs.notna() & cal["hour"].between(9, 15)
+        key = [cal["month"][ok], cal["hour"][ok], cal["daytype"].clip(upper=1)[ok]]
+        x = pd.DataFrame({"ghi": w["ghi"], "t": w["t"], "t2": w["t"] ** 2, "hr": w["hr"]})[ok].astype(float)
+        x -= x.groupby(key).transform("mean")
+        slope = [np.linalg.lstsq(x, (y := v[ok].astype(float)) - y.groupby(key).transform("mean"),
+                                 rcond=None)[0][0] for v in (obs, solar)]
+        out[s] = slope[0] / slope[1]
+    return pd.Series(out)
+
+
 def busbar(mw):
     """Meter load to generation-level load, with losses that grow with load."""
     rate = LOSS * (LOSS_FIXED + (1 - LOSS_FIXED) * mw / mw.mean())
@@ -88,7 +118,7 @@ def hourly(loads, year, regions=None):
         obs, share = eia930.region(year, name)
         if set(share) - set(loads):
             continue
-        model = sum(busbar(loads[s].sum(axis=1)) * k for s, k in share.items())
+        model = sum(busbar(metered(loads[s], s)) * k for s, k in share.items())
         weight = pd.Series({s: k * loads[s].sum(axis=1).mean() for s, k in share.items()})
         # A region's hour is dropped when states with at least 5% of its load are affected.
         bad = mask[list(share)].mul(weight / weight.sum()).sum(axis=1) >= 0.05

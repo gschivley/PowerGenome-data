@@ -57,9 +57,9 @@ def history(year=2023):
     index, rows = c.hours(year), []
     theirs = ((eer("IRAlow", 2021) + eer("IRAlow", 2025)) / 2).reindex(index)
     solar = {s: build.solar(year, s, index) for s in STATES}
-    models = {"EER 2021/2025": {s: b.busbar(theirs[s] - solar[s]) for s in STATES}}
+    models = {"EER 2021/2025": {s: b.busbar(theirs[s] - solar[s] * b.SOLAR_SEEN.get(s, 1)) for s in STATES}}
     for folder in ("load", "load_calibrated"):
-        models[folder] = {s: b.busbar(d.sum(axis=1)) for s, d in b.load(year, folder).items()}
+        models[folder] = {s: b.busbar(b.metered(d, s)) for s, d in b.load(year, folder).items()}
     for name in eia930.REGIONS:
         obs, share = eia930.region(year, name)
         mask = outages.mask(year)[list(share)].any(axis=1)

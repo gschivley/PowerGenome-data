@@ -52,6 +52,8 @@ def weather(state):
     w = pd.read_parquet(path).rename(columns={
         "temperature_2m": "t", "dew_point_2m": "td", "shortwave_radiation": "ghi",
         "wind_speed_10m": "ws"})
+    # ERA5 radiation is the mean of the hour before its stamp; everything here is hour beginning.
+    w["ghi"] = w["ghi"].shift(-1).fillna(0)
     # Magnus vapour pressure -> humidity ratio (g/kg at sea-level pressure).
     e = 6.112 * np.exp(17.67 * w["td"] / (w["td"] + 243.5))
     w["hr"] = 622 * e / (1013.25 - e)

@@ -12,24 +12,25 @@ absolute error after removing the annual energy difference.
 
 | 2023 against EIA-930 | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
-| This model, uncalibrated | 0.882 | 8.5% | 13.5% |
-| This model, calibrated | 0.940 | 6.6% | 3.4% |
-| EER profiles from ReEDS | 0.954 | 5.6% | 1.8% |
+| This model, uncalibrated | 0.896 | 8.2% | 13.8% |
+| This model, calibrated | 0.958 | 5.3% | 3.1% |
+| EER profiles from ReEDS | 0.957 | 5.4% | 2.0% |
 
-Against EIA state sales, the mean error is 1.6% a year and 3.6% a month. The weakest regions are Vermont
-(correlation 0.62), Colorado (0.79) and California (0.86).
+Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Colorado
+(correlation 0.79), California (0.84) and Vermont (0.85). California runs low at midday and high in the
+evening in every season, as if its rooftop solar were too large; the cause is not established.
 
 **2025 to 2050 against the EER profiles published for ReEDS.** 48 states, at the meter, before rooftop
 solar, averages over 15 weather years:
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 Reference | 4,059 | 5,993 | 1,022 | 816 |
+| This model, AEO2025 Reference | 4,055 | 5,988 | 1,006 | 810 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
 
-Similar totals hide different end uses. In 2050 this model has 469 TWh more transport, 342 TWh more
+Similar totals hide different end uses. In 2050 this model has 468 TWh more transport, 336 TWh more
 industry and 329 TWh less data center load than the EER baseline. The
 [full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
 It is private until its owner shares it.
@@ -55,7 +56,7 @@ ResStock and ComStock; I found no public document with the current details.
 | Light-duty EVs | 2016/17 National Household Travel Survey | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
 | Medium and heavy vehicles | Flat | Planning years only: AEO energy, flat, with the EV temperature penalty |
 | Data centers | Siting from a facility database; in EER's 2024 results cooling is the same share of IT load in every state | EPRI state loads scaled to LBNL's 176 TWh; hourly PUE from dry-bulb and wet-bulb temperature |
-| Reconciliation | To FERC 714 system load | Optional: monthly EIA state sales, fitted on 2022 and tested on 2023, plus three national shape settings fitted to 2022 hourly load |
+| Reconciliation | To FERC 714 system load | Optional: monthly EIA state sales, fitted on 2022 and tested on 2023, plus five national shape settings fitted to 2022 hourly load |
 
 ## Outages
 
@@ -67,6 +68,9 @@ reduce demand. ORNL's EAGLE-I county records give the share of each state's cust
 - Masked hours are never scored. A region is masked when states with 5% or more of its load are.
 - Before comparing with EIA sales, energy that customers without power would have used is added back,
   and months where that exceeds 1% of a sector's sales are left out of the calibration.
+- ISO-NE's metered load does not net solar the way EIA counts it in Vermont, Rhode Island and
+  Massachusetts. `benchmark.SOLAR_SEEN` corrects the comparison for those three, for both models. It was
+  estimated on 2022, never touches the model's output, and leaves the median scores unchanged.
 - The model's own output has no outages in it: it is what would have been used.
 
 ## Run it
@@ -146,17 +150,24 @@ the exported table has each state's.)
 - `end_uses.csv`: stock and efficiency for any other end use, by state or nationally.
 - `evs.csv`: vehicles, kWh per vehicle, truck and bus energy. `rooftop_solar.csv`: growth from 2023.
 
+Two scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
+today's share to 60% of homes in 2050: the national winter peak rises from 810 to 868 GW in 2050, about a
+third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
+
 `scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
 
 ## Assumptions to replace
 
-- **Three national shape settings** were fitted to 2022 hourly load outside outages: `HEATING_POWER`
-  (heating levels off in extreme cold) and the two `DAMPING` values (industrial and commercial equipment
+- **Five national shape settings** were fitted to 2022 hourly load outside outages: `HEATING_POWER`
+  (heating levels off in extreme cold), `COOLING_LAG` (metered
+  cooling trails the simulations, with a half-life of 1.5 hours for homes and 0.5 for businesses) and the two `DAMPING` values (industrial and commercial equipment
   schedules are pulled toward their monthly mean).
 - **Data center cooling mix.** 40% of IT load evaporative or water cooled, 60% air cooled, the same
   everywhere, unless `data_centers.csv` says otherwise. PUE parameters are engineering estimates set to give LBNL's
   national average of about 1.4.
 - **EV temperature penalty.** Typical published values (+30% at 0 C, +10% at 32 C), not a fit.
+- **Industry by month** follows the last five years of EIA industrial sales in each state, which adds
+  irrigation (Idaho's July is 1.7 times its average month). It is not weather dependent.
 - **Industry by state.** dsgrid is 2012 and employment is a weak guide to electricity use.
 - **Street lighting** uses 60% of dsgrid's 2012 energy, for LED conversions.
 - **Crypto mining** is not a separate load. Trucks and buses are in the projections, with a flat shape.
