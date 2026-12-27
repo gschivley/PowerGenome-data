@@ -1,0 +1,278 @@
+"""Hourly demand by state for 2025-2050 planning years on 2007-2023 weather (AEO2025 Reference).
+
+    uv run python project.py [--scenario my_case]
+
+Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibrate.py --fit 2023 --apply 2023).
+
+1. The calibrated 2023 model is run on every weather year. Only the weather and the calendar change.
+2. Each end use grows as in AEO2025. AEO assumes warming; dividing its heating and cooling by its own
+   degree days takes that out, so the weather in the result is the historical weather and nothing else.
+3. State growth differs by Census division as in AEO, within each sector. Inside a division, states
+   grow alike. End uses keep AEO's national totals.
+4. New heat pumps change the shape of home heating, using ResStock's cold climate heat pump package.
+5. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
+   household counts by 2050. Trucks and buses are flat through the day.
+6. Data centers grow with AEO's commercial computing. States keep their 2023 shares.
+
+scenario.py turns the stock and efficiency assumptions behind steps 4 to 6 into editable tables.
+
+Output: data/projections/{scenario}/{state}_{planning_year}.parquet, MW at the meter, hour beginning UTC, all
+weather years in sequence; rooftop_solar is negative. totals.parquet has state sums before solar.
+"""
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+import build
+import calibrate
+import common as c
+import data_centers
+import ev
+import scenario
+import shapes
+import stock
+
+WEATHER_YEARS = range(2007, 2024)
+PLANNING_YEARS = scenario.PLANNING_YEARS
+BASE = 2023
+OUT, TMP = c.DATA / "projections", c.DATA / "projection_base"
+DIVISION_NAMES = {1: "New England", 2: "Middle Atlantic", 3: "East North Central",
+                  4: "West North Central", 5: "South Atlantic", 6: "East South Central",
+                  7: "West South Central", 8: "Mountain", 9: "Pacific"}
+TWH = stock.TWH_PER_QUAD
+KEEP = {"residential": ("heating", "cooling", "water"), "commercial": ("heating", "cooling", "ventilation")}
+
+
+@lru_cache(maxsize=None)
+def weather_index():
+    index = c.hours(WEATHER_YEARS[0])
+    for y in WEATHER_YEARS[1:]:
+        index = index.append(c.hours(y))
+    return index
+
+
+def group(column):
+    """Output column for a modelled one."""
+    sector, use = column.split("|")
+    if use in ("data_center_it", "data_center_cooling"):
+        return use
+    if sector == "industrial":
+        return "industrial"
+    if use == "rail":
+        return "rail"
+    return f"{sector}_{use if use in KEEP[sector] else 'other'}"
+
+
+def base_uses(state):
+    """2023 stock of `state` on all weather years, by detailed end use, MW."""
+    index, years = weather_index(), weather_index().tz_convert("Etc/GMT+5").year
+    scale = json.loads((c.DATA / f"load/scale_{BASE}.json").read_text())
+    out = {}
+    for sector, name in (("res", "residential"), ("com", "commercial")):
+        growth = build.customers(name).loc[BASE, state] / build.customers(name).loc[2018, state]
+        for use, v in shapes.Response(sector, state).predict(index).items():
+            out[f"{name}|{use}"] = v * growth * scale[f"{sector}|{use}"]
+    frames, share, totals = build.nonbuilding_profiles()
+    national = stock.national(BASE)
+    flat = {("industrial", g): national["industrial", g] for g in national["industrial"].index}
+    flat |= {("transportation", "rail"): national["transportation", "rail"],
+             ("commercial", "water_systems"): totals["water_systems"],
+             ("commercial", "street_lighting"): totals["street_lighting"] * build.LED_FACTOR}
+    for (sector, g), twh in flat.items():
+        parts = [build.profile(frames[g], state, index[years == y]) for y in WEATHER_YEARS]
+        out[f"{sector}|{g}"] = np.concatenate(parts) * share[g][state] * twh * 1e6
+    df = build.damp(pd.DataFrame(out, index=index), state)
+    f = pd.read_csv(c.RESULTS / f"factors_{BASE}.csv", index_col=["state", "sector"]).loc[state]
+    df = calibrate.apply(df, state, {(state, s): f.loc[s].dropna().to_dict() for s in f.index})
+    return df.astype("float32")
+
+
+def heat_pump_heating(state):
+    """Home heating shape if every home had a cold climate heat pump, mean 1."""
+    r = shapes.Response("res", state, folder="buildings_up4", uses=["heating"])
+    h = r.predict(weather_index())["heating"]
+    return (h / h.mean()).to_numpy(dtype="float32")
+
+
+def use_growth(year):
+    """National growth from 2023 to `year` by detailed end use, on constant weather."""
+    p, now = stock.aeo_energy(year), stock.national(BASE)
+    dd = {y: {k: stock.aeo(y)[f"Residential : {n} Degree Days : United States", u]
+              for k, n, u in (("heating", "Heating", "HDD"), ("cooling", "Cooling", "CDD"))}
+          for y in (2024, year)}
+    ed = c.degree_days()
+    ratio = {}
+    for (sector, use), e in p.items():
+        base = now[sector, use]
+        if use in ("heating", "cooling"):
+            col = {"heating": "hdd", "cooling": "cdd"}[use]
+            e *= dd[2024][use] / dd[year][use]
+            base *= ed.loc[(2024, 10), col] / ed.loc[(BASE, 10), col]
+        ratio[sector, use] = e / base
+    dc = data_center_growth(year)
+    _, _, totals = build.nonbuilding_profiles()
+    def equipment(s, dc_twh):
+        return s["commercial"][["computing", "office", "cooking", "other"]].sum() - dc_twh
+    fixed = totals["water_systems"] + totals["street_lighting"] * build.LED_FACTOR
+    ratio["commercial", "equipment"] = (
+        (equipment(p, dc * data_centers.LBNL_2023_TWH) - fixed)
+        / (equipment(now, data_centers.LBNL_2023_TWH) - fixed))
+    ratio["residential", "other"] = (p["residential"][["other", "computers"]].sum()
+                                     / now["residential"][["other", "computers"]].sum())
+    ratio["commercial", "water_systems"] = ratio["commercial", "street_lighting"] = 1.0
+    return pd.Series(ratio)
+
+
+def data_center_growth(year):
+    name = "Commercial : Purchased Electricity : Computing", "quads"
+    return stock.aeo(year)[name] / stock.aeo(2024)[name]
+
+
+def solar_growth(year):
+    """Rooftop solar in `year` against 2023: EIA's actual growth to 2024, then AEO's."""
+    def aeo(y):
+        a = stock.aeo(y)
+        return (a["Residential : Electricity : Generation for Own Use", "quads"]
+                + a["Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic", "quads"])
+    def eia(y):
+        return c.solar_generation(y).groupby("state").sum().reindex(c.STATES).sum()
+    return eia(2024) / eia(BASE) * aeo(year) / aeo(2024)
+
+
+def division_growth(year):
+    """AEO growth of each division relative to the nation, by sector, since 2024."""
+    out = {}
+    solar = c.solar_generation(BASE).groupby("state").sum().reindex(c.STATES).fillna(0)
+    solar = (solar / solar.sum()).groupby(c.DIVISION).sum()
+    for sector in ("residential", "commercial", "industrial"):
+        e = {}
+        for y in (2024, year):
+            a = stock.aeo(y)
+            e[y] = pd.Series({d: a[f"Energy Use : {sector.title()} : Electricity, {n}", "quads"]
+                              for d, n in DIVISION_NAMES.items()})
+            if sector == "residential":  # division sales are net of rooftop solar
+                e[y] += solar * a["Residential : Electricity : Generation for Own Use", "quads"]
+        g = e[year] / e[2024]
+        out[sector] = g / (e[year].sum() / e[2024].sum())
+    return pd.DataFrame(out)
+
+
+def growth_table(year, annual):
+    """Multiplier on 2023 loads by (state, column). `annual`: mean-weather energy, same layout."""
+    uses = use_growth(year)
+    rel = division_growth(year)
+    div = annual.index.map(c.DIVISION)
+    table = pd.DataFrame(index=annual.index, columns=annual.columns, dtype=float)
+    for col in annual.columns:
+        sector, use = col.split("|")
+        r = rel[sector].reindex(div).to_numpy() if sector in rel else np.ones(len(div))
+        # Regional differences only redistribute an end use; its national growth stays AEO's.
+        r = r * annual[col].sum() / (annual[col] * r).sum()
+        table[col] = r * uses[sector, use]
+    return table
+
+
+def ev_energy(year):
+    """TWh by state: (light duty, trucks and buses)."""
+    a = stock.aeo(year)
+    pre = "Transportation Energy Use : "
+    light = a[pre + "Light-Duty Vehicle : Electricity", "trillion Btu"] * TWH / 1000
+    heavy = sum(a[f"{pre}{k} : Electricity", "trillion Btu"] for k in (
+        "Commercial Light Trucks", "Freight Trucks", "Bus : Transit Bus", "Bus : School Bus")) * TWH / 1000
+    div = pd.Series({d: a[f"Energy Use : Transportation : Electricity, {n}", "quads"]
+                     for d, n in DIVISION_NAMES.items()})
+    div /= div.sum()
+    reg, homes = c.ev_registrations(BASE), build.customers("residential").loc[BASE, c.STATES]
+    now = reg["bev"] + ev.PHEV_SHARE * reg["phev"]
+    d = pd.Series(c.DIVISION).reindex(c.STATES)
+    def within(x):
+        return x / x.groupby(d).transform("sum")
+    late = min(max((year - 2024) / (2050 - 2024), 0), 1)
+    share = d.map(div) * ((1 - late) * within(now) + late * within(homes))
+    return share * light, share * heavy
+
+
+def first_pass(state):
+    """Annual energy by detailed use, and the EV temperature penalty, averaged over weather years."""
+    df = base_uses(state)
+    df.to_parquet(TMP / f"{state}.parquet")
+    _, penalty = ev.shape(state, weather_index())
+    return state, df.sum() / len(WEATHER_YEARS), float(penalty.mean())
+
+
+def data_center_load(sites, weather):
+    """MW by county (IT, cooling and losses) for one state and planning year."""
+    it, cooling = {}, {}
+    for county, r in sites.iterrows():
+        it[county] = r["capacity_mw"] * r["utilization"]
+        cooling[county] = it[county] * (data_centers.pue(
+            weather, r["evaporative_share"], r["cooling_efficiency"]) - 1)
+    return pd.Series(it), pd.DataFrame(cooling)
+
+
+def second_pass(args):
+    state, growth, case, ref, penalty, folder = args
+    index = weather_index()
+    base = pd.read_parquet(TMP / f"{state}.parquet")
+    hp = heat_pump_heating(state)
+    charge, cold = ev.shape(state, index)
+    solar_base = build.solar(BASE, state, index)
+    weather = c.weather(state).reindex(index)
+    totals = {}
+    groups = [group(x) for x in base.columns]
+    for y in PLANNING_YEARS:
+        df = base * (growth[y] * case["end_uses"].loc[y].reindex(growth[y].index).fillna(1)).astype("float32")
+        # Heating energy is AEO's, changed by how far this case's heat pumps are from the reference.
+        kept, gained = scenario.heating_energy(case["heating"].loc[y], state)
+        h = df["residential|heating"]
+        h = h / sum(scenario.heating_energy(ref.loc[y], state))
+        df["residential|heating"] = kept * h + gained * h.mean() * hp
+        out = df.T.groupby(groups).sum().T
+        it, cooling = data_center_load(case["data_centers"].loc[y], weather)
+        out["data_center_it"], out["data_center_cooling"] = it.sum(), cooling.sum(axis=1)
+        if list(cooling) != [""]:
+            (cooling + it).astype("float32").round(1).to_parquet(
+                folder / f"{state}_{y}_data_centers_by_county.parquet")
+        evs = case["evs"].loc[y]
+        light_twh = evs["light_duty_vehicles"] * evs["kwh_per_vehicle"] / 1e9
+        out["ev_light_duty"] = charge * light_twh * 1e6 / 8766 / penalty
+        out["ev_trucks_buses"] = cold * evs["truck_bus_twh"] * 1e6 / 8766 / penalty
+        totals[y] = out.sum(axis=1).astype("float32")
+        out["rooftop_solar"] = -solar_base * case["rooftop_solar"].loc[y, "growth"]
+        out.astype("float32").round(1).to_parquet(folder / f"{state}_{y}.parquet")
+    return state, pd.DataFrame(totals)
+
+
+def run(name, workers, states=c.STATES):
+    folder = OUT / (name or "aeo_reference")
+    folder.mkdir(parents=True, exist_ok=True)
+    TMP.mkdir(exist_ok=True)
+    case, ref = scenario.load(name), scenario.load()
+    with ProcessPoolExecutor(workers) as pool:
+        first = list(pool.map(first_pass, states))
+        annual = pd.DataFrame({s: a for s, a, _ in first}).T
+        penalties = pd.Series({s: p for s, _, p in first})
+        growth = {y: growth_table(y, annual) for y in PLANNING_YEARS}
+        # One national norm from the reference fleet: cold states use more per vehicle.
+        fleet = ref["evs"]["light_duty_vehicles"].groupby("state").sum().reindex(states)
+        penalty = (penalties * fleet).sum() / fleet.sum()
+        jobs = [(s, {y: growth[y].loc[s] for y in PLANNING_YEARS},
+                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty, folder)
+                for s in states]
+        totals = dict(pool.map(second_pass, jobs))
+    wide = pd.concat({y: pd.DataFrame({s: totals[s][y] for s in states}) for y in PLANNING_YEARS},
+                     names=["planning_year"])
+    wide.round().astype("int32").reset_index().to_parquet(folder / "totals.parquet")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--scenario", help="folder in scenarios/ (see scenario.py); default AEO2025 Reference")
+    ap.add_argument("--workers", type=int, default=6)
+    a = ap.parse_args()
+    run(a.scenario, a.workers)

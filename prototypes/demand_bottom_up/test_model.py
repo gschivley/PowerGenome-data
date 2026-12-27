@@ -1,0 +1,141 @@
+"""uv run --with pytest pytest -q test_model.py  (no downloaded data needed)"""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import benchmark
+import data_centers
+import eia930
+import ev
+import outages
+import shapes
+
+
+def test_rare_hinge_is_ignored():
+    """A temperature reached in a handful of training hours must not set a slope."""
+    rng = np.random.default_rng(0)
+    t = np.r_[rng.uniform(10, 30, 995), np.full(5, 32.05)]
+    x = np.column_stack([np.ones(1000), np.clip(t - 16, 0, None), np.clip(t - 32, 0, None)])
+    y = 5 + 2 * x[:, 1]
+    y[-5:] += 40  # noise in the hottest hours
+    coef = shapes.fit_cells(x, y, np.zeros(1000, dtype=int))[0]
+    assert coef[2] == 0
+    assert abs(coef[1] - 2) < 0.1
+
+
+def test_mask_pads_outage_hours(monkeypatch):
+    index = pd.date_range("2023-01-01", periods=100, freq="h", tz="UTC")
+    share = pd.DataFrame(0.0, index, outages.c.STATES)
+    share.loc[index[50], "ME"] = 0.3
+    monkeypatch.setattr(outages, "share", lambda year: share)
+    mask = outages.mask(2023)
+    assert mask["ME"].sum() == 2 * outages.PAD + 1 and mask["ME"].iloc[50]
+    assert not mask.drop(columns="ME").to_numpy().any()
+
+
+def test_score_ignores_masked_hours():
+    index = pd.date_range("2023-01-01", periods=1000, freq="h", tz="UTC")
+    model = pd.Series(100 + 20 * np.sin(np.arange(1000) / 4), index)
+    d = pd.DataFrame({"obs": model, "model": model, "masked": False})
+    d.iloc[100:150, 0] = 10.0
+    d.iloc[100:150, 2] = True
+    assert abs(benchmark.score(d)["energy_%"]) < 1e-9
+
+
+def test_clean_drops_spikes_only():
+    index = pd.date_range("2023-01-01", periods=500, freq="h", tz="UTC")
+    s = pd.Series(100 + 30 * np.sin(np.arange(500) * 2 * np.pi / 24), index)
+    s.iloc[[40, 200]] = [9000, 0]
+    assert eia930.clean(s).isna().sum() == 2
+
+
+def test_busbar_adds_average_loss():
+    mw = pd.Series([50.0, 100, 150])
+    added = 1 - mw.sum() / benchmark.busbar(mw).sum()
+    assert abs(added - benchmark.LOSS) < 0.01
+
+
+def test_cooling_and_ev_energy_rise_in_heat():
+    w = pd.DataFrame({"t": [0.0, 20, 38], "twb": [-1.0, 15, 25]})
+    assert data_centers.pue(w).is_monotonic_increasing
+    p = ev.efficiency_penalty(np.array([-10, 20, 38]))
+    assert p[0] > p[2] > p[1] == 1
+
+
+def test_growth_table_keeps_national_growth(monkeypatch):
+    import project
+    annual = pd.DataFrame({"residential|cooling": [10.0, 30], "industrial|food": [5.0, 5]},
+                          index=["TX", "OH"])
+    monkeypatch.setattr(project, "use_growth", lambda y: pd.Series(
+        {("residential", "cooling"): 1.2, ("industrial", "food"): 0.9}))
+    monkeypatch.setattr(project, "division_growth", lambda y: pd.DataFrame(
+        {"residential": {3: 0.8, 7: 1.5}, "industrial": {3: 1.0, 7: 1.0}}))
+    total = (annual * project.growth_table(2050, annual)).sum() / annual.sum()
+    assert np.allclose(total, [1.2, 0.9])
+
+
+
+@pytest.fixture
+def case(tmp_path, monkeypatch):
+    """Write scenario tables, load them; the reference is a small stand-in."""
+    import scenario
+    years = scenario.PLANNING_YEARS
+    rows = pd.MultiIndex.from_product([years, outages.c.STATES], names=["planning_year", "state"])
+    values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0, 0.1), "rooftop_solar": (2.0,),
+              "data_centers": (100.0, 0.5, 0.4, 1.0)}
+    ref = {k: pd.DataFrame([v] * len(rows), rows, scenario.VALUES[k]).reset_index()
+           for k, v in values.items()}
+    ref["data_centers"]["county"] = ""
+    monkeypatch.setattr(scenario, "reference", lambda: ref)
+    monkeypatch.setattr(scenario, "FOLDER", tmp_path)
+
+    def load(**tables):
+        (tmp_path / "x").mkdir()
+        for name, text in tables.items():
+            (tmp_path / "x" / f"{name}.csv").write_text(text)
+        return scenario.load("x")
+    return load
+
+
+def test_scenario_state_row_beats_us_row_and_years_interpolate(case):
+    h = case(heating="planning_year,state,heat_pump_share,heat_pump_efficiency\n"
+                     "2030,US,0.3,\n2050,US,0.7,\n2025,TX,0.9,1.2\n")["heating"]
+    assert np.isclose(h.loc[("OH", 2040), "heat_pump_share"], 0.5)
+    assert h.loc[("OH", 2040), "heat_pump_efficiency"] == 1.0
+    assert (h.loc["TX", "heat_pump_share"] == 0.9).all()
+
+
+def test_scenario_counties_replace_the_state(case):
+    d = case(data_centers="planning_year,state,county,capacity_mw,evaporative_share\n"
+                          "2025,VA,51107,1000,0.4\n2050,VA,51107,6000,0\n2025,VA,51153,500,\n")
+    d = d["data_centers"]
+    assert list(d.loc[("VA", 2030)].index) == ["51107", "51153"]
+    assert np.isclose(d.loc[("VA", 2030, "51107"), "capacity_mw"], 2000)
+    assert np.isclose(d.loc[("VA", 2030, "51107"), "evaporative_share"], 0.32)
+    assert d.loc[("VA", 2030, "51153"), "utilization"] == 0.5
+    assert d.loc[("OH", 2030, ""), "capacity_mw"] == 100
+
+
+def test_scenario_end_use_row_beats_all(case):
+    e = case(end_uses="planning_year,state,sector,end_use,stock,efficiency\n"
+                      "2025,US,residential,all,1.1,1\n2025,US,residential,cooling,1.2,1.5\n")["end_uses"]
+    row = e.loc[("TX", 2050)]
+    assert np.isclose(row["residential|cooling"], 0.8) and np.isclose(row["residential|water"], 1.1)
+    assert row["commercial|cooling"] == 1
+
+
+def test_scenario_rejects_typos(case):
+    with pytest.raises(ValueError, match="unknown end uses"):
+        case(end_uses="planning_year,state,sector,end_use,stock\n2025,US,residential,coolng,2\n")
+
+
+def test_heat_pumps_add_load_in_gas_states_and_save_in_resistance_states():
+    import scenario
+    row = {"heat_pump_efficiency": 1.0}
+    def energy(state, share):
+        homes = scenario.heating_stock()["homes"].loc[state]
+        rest = homes["resistance"] / (homes["resistance"] + homes["other"])
+        return sum(scenario.heating_energy(row | {"heat_pump_share": share, "from_resistance": rest}, state))
+    assert energy("MN", 0.8) > 2 * energy("MN", 0.1)
+    assert energy("FL", 0.8) < energy("FL", 0.5)

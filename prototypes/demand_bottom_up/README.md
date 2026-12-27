@@ -1,0 +1,180 @@
+# Bottom-up hourly electricity demand by state (first pass)
+
+Hourly demand for the 48 contiguous states and DC, built from end uses, with weather responses for
+heating, cooling, ventilation, water heating and refrigeration, EV charging and data center cooling.
+It is a prototype: nothing here feeds the PowerGenome data release yet.
+
+## Results
+
+**2023 check.** The calibrated model was fitted on 2022 and scored on 2023 in 26 regions, with outage
+hours left out. Errors are medians across regions, except the top 100 hours: a mean
+absolute error after removing the annual energy difference.
+
+| 2023 against EIA-930 | Hourly correlation | Shape error | Top 100 hours |
+|---|---|---|---|
+| This model, uncalibrated | 0.882 | 8.5% | 13.5% |
+| This model, calibrated | 0.940 | 6.6% | 3.4% |
+| EER profiles from ReEDS | 0.954 | 5.6% | 1.8% |
+
+Against EIA state sales, the mean error is 1.6% a year and 3.6% a month. The weakest regions are Vermont
+(correlation 0.62), Colorado (0.79) and California (0.86).
+
+**2025 to 2050 against the EER profiles published for ReEDS.** 48 states, at the meter, before rooftop
+solar, averages over 15 weather years:
+
+| | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
+|---|---|---|---|---|
+| This model, AEO2025 Reference | 4,059 | 5,993 | 1,022 | 816 |
+| EER baseline | 4,056 | 5,501 | 904 | 797 |
+| EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
+| EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
+
+Similar totals hide different end uses. In 2050 this model has 469 TWh more transport, 342 TWh more
+industry and 329 TWh less data center load than the EER baseline. The
+[full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
+It is private until its owner shares it.
+
+![Modeled and metered load in the weeks of the 2023 winter and summer peaks](figures/peak_weeks.png)
+
+![A Maine storm: metered load falls, modeled demand does not](figures/storm_maine.png)
+
+## How EER does it, and what this model uses instead
+
+Evolved Energy Research (EER) multiplies annual energy for each subsector by an 8,760-hour shape, sums
+the shapes, and reconciles the sum to observed system load. The table is from Annex A2 of Net-Zero
+America (Table 20 and the text around it), the fullest public description. EER's later slides mention
+ResStock and ComStock; I found no public document with the current details.
+
+| Load | EER (Annex A2) | This model |
+|---|---|---|
+| Annual energy | EnergyPATHWAYS stock model, AEO and other inputs | AEO2025 Reference, 2024 values moved to the target year with EIA degree days and customer counts |
+| Home and commercial heating, cooling | Regressions on NREL building simulations in selected cities, run on county degree days | Regressions on every state's ResStock 2025 R1 and ComStock 2025 R3 results, run on hourly ERA5 weather |
+| Home appliances, water heating | NEEA metering study (RBSA) | ResStock |
+| Commercial lighting, ventilation, refrigeration, other | EPRI Load Shape Library 5.0 | ComStock |
+| Industry, agriculture | California load research data, EPRI shapes | dsgrid 2012 profiles by industry; state split from dsgrid and 2023 employment (QCEW) |
+| Light-duty EVs | 2016/17 National Household Travel Survey | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
+| Medium and heavy vehicles | Flat | Planning years only: AEO energy, flat, with the EV temperature penalty |
+| Data centers | Siting from a facility database; in EER's 2024 results cooling is the same share of IT load in every state | EPRI state loads scaled to LBNL's 176 TWh; hourly PUE from dry-bulb and wet-bulb temperature |
+| Reconciliation | To FERC 714 system load | Optional: monthly EIA state sales, fitted on 2022 and tested on 2023, plus three national shape settings fitted to 2022 hourly load |
+
+## Outages
+
+Metered load drops when storms cut customers off, so matching it would teach the model that storms
+reduce demand. ORNL's EAGLE-I county records give the share of each state's customers without power.
+
+- An hour is masked when more than 2% of a state's customers are out, plus 6 hours on each side. Load
+  shedding in Winter Storm Elliott (December 2022, Southeast) is added by hand.
+- Masked hours are never scored. A region is masked when states with 5% or more of its load are.
+- Before comparing with EIA sales, energy that customers without power would have used is added back,
+  and months where that exceeds 1% of a sector's sales are left out of the calibration.
+- The model's own output has no outages in it: it is what would have been used.
+
+## Run it
+
+```bash
+uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid (about 4 GB)
+uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
+uv run python outages.py
+uv run python build.py 2022 2023    # data/load
+uv run python calibrate.py --fit 2022 --apply 2022 2023   # data/load_calibrated
+uv run python benchmark.py 2023 --load load
+uv run python benchmark.py 2023 --load load_calibrated
+uv run --with matplotlib python plots.py
+uv run python compare_reeds.py history   # EER profiles against 2023 load
+uv run python compare_reeds.py future    # needs project.py output, below
+```
+
+`data/weather/era5ncar_{state}.parquet` is not downloaded here. It comes from the load and weather
+prototype and covers December 2006 to January 2024, which is why 2023 is the benchmark year.
+
+| File | Purpose |
+|---|---|
+| `stock.py` | National energy by end use; industry mapping |
+| `shapes.py` | Weather response of building end uses; run it for the 2012 holdout test |
+| `dsgrid.py` | Industrial, water system, street lighting and rail profiles |
+| `ev.py`, `data_centers.py` | EV charging; IT load and cooling |
+| `build.py` | Puts the parts together, one file per state and year |
+| `outages.py` | Outage shares and the mask |
+| `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
+| `calibrate.py` | Heating, cooling and base multipliers from monthly sales |
+| `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
+| `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
+| `compare_reeds.py`, `plots.py` | EER profiles published for ReEDS, 2023 and 2025 to 2050; figures |
+
+## Planning years and scenarios
+
+`project.py` runs the calibrated model for 2025, 2030, ..., 2050 on weather years 2007 to 2023. End uses
+grow as in AEO2025 Reference, and states follow AEO's growth for their Census division. AEO assumes
+warming; its own degree days are divided out, so the only weather is the historical weather.
+
+Every stock and efficiency assumption can be changed in a table:
+
+```bash
+uv run python fetch_buildings.py --upgrade 4 --sectors res   # heat pump simulations, about 7 GB
+uv run python calibrate.py --fit 2023 --apply 2023           # multipliers used for projections
+uv run python project.py                                     # reference: data/projections/aeo_reference
+uv run python scenario.py my_case      # writes scenarios/my_case/*.csv filled with reference values
+uv run python project.py --scenario my_case                  # data/projections/my_case
+```
+
+Keep only the rows you change. For example, this puts Virginia's data centers in two counties, with
+Loudoun's fleet moving off evaporative cooling between 2030 and 2050 (`data_centers.csv`). The
+capacities are illustrative, and well below the reference case for Virginia:
+
+| planning_year | state | county | capacity_mw | utilization | evaporative_share | cooling_efficiency |
+|---|---|---|---|---|---|---|
+| 2025 | VA | 51107 | 4000 | 0.5 | 0.4 | 1 |
+| 2030 | VA | 51107 | 7000 | 0.5 | 0.4 | 1 |
+| 2050 | VA | 51107 | 12000 | 0.5 | 0 | 1.2 |
+| 2025 | VA | 51153 | 1000 | 0.5 | 0.4 | 1 |
+
+And this takes every state to 60% heat pumps by 2050, 25% more efficient than AEO's (`heating.csv`):
+
+| planning_year | state | heat_pump_share | from_resistance | heat_pump_efficiency |
+|---|---|---|---|---|
+| 2025 | US | | | 1 |
+| 2050 | US | 0.6 | | 1.25 |
+
+(A share given only for 2050 applies to every year, so add a 2025 row with today's share for a ramp;
+the exported table has each state's.)
+
+- `data_centers.csv`: capacity, utilization, evaporative share, cooling efficiency, by state or county.
+  County rows also give hourly load by county, though cooling still follows the state's weather.
+- `heating.csv`: share of homes heated by heat pumps, what they replace, efficiency. The share changes
+  both energy and shape: `inputs/heating_stock.csv` has each state's electricity use for today's
+  systems and for the same homes with a cold climate heat pump.
+- `end_uses.csv`: stock and efficiency for any other end use, by state or nationally.
+- `evs.csv`: vehicles, kWh per vehicle, truck and bus energy. `rooftop_solar.csv`: growth from 2023.
+
+`scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
+
+## Assumptions to replace
+
+- **Three national shape settings** were fitted to 2022 hourly load outside outages: `HEATING_POWER`
+  (heating levels off in extreme cold) and the two `DAMPING` values (industrial and commercial equipment
+  schedules are pulled toward their monthly mean).
+- **Data center cooling mix.** 40% of IT load evaporative or water cooled, 60% air cooled, the same
+  everywhere, unless `data_centers.csv` says otherwise. PUE parameters are engineering estimates set to give LBNL's
+  national average of about 1.4.
+- **EV temperature penalty.** Typical published values (+30% at 0 C, +10% at 32 C), not a fit.
+- **Industry by state.** dsgrid is 2012 and employment is a weak guide to electricity use.
+- **Street lighting** uses 60% of dsgrid's 2012 energy, for LED conversions.
+- **Crypto mining** is not a separate load. Trucks and buses are in the projections, with a flat shape.
+- **Commercial heat pumps** have no share of their own; AEO's commercial electric heating barely changes.
+- **Rooftop solar** is EIA monthly generation shaped by ERA5 sunshine, subtracted in its own column.
+
+## Sources
+
+- EER method: [Net-Zero America Annex A2](https://netzeroamerica.princeton.edu/img/NZA%20Annex%20A2%20-%20Technical%20appendix%20to%20EER%20report.pdf);
+  [EnergyPATHWAYS code](https://github.com/energyPATHWAYS/EnergyPATHWAYS);
+  [EER load shapes shared by UCS](https://github.com/ucsusa/eer_load_shapes)
+- Annual energy: [AEO2025](https://www.eia.gov/outlooks/aeo/);
+  [EIA-861M](https://www.eia.gov/electricity/data/eia861m/); [EIA-861](https://www.eia.gov/electricity/data/eia861/)
+- Hourly load: [EIA-930](https://www.eia.gov/electricity/gridmonitor/)
+- Buildings: [ResStock and ComStock](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=nrel-pds-building-stock%2F)
+- Industry profiles: [dsgrid EFS data](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=dsgrid-2018-efs%2F)
+- EVs: [AFDC registrations](https://afdc.energy.gov/vehicle-registration);
+  [TEMPO on dsgrid](https://data.openei.org/s3_viewer?bucket=nrel-pds-dsgrid&prefix=tempo%2F)
+- Data centers: [EPRI, Powering Intelligence](https://www.epri.com/research/products/3002028905);
+  [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report)
+- Outages: [EAGLE-I](https://doi.org/10.6084/m9.figshare.24237376)
