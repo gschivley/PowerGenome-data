@@ -4,7 +4,11 @@
     # edit the numbers, delete rows or whole files you do not need
     uv run python project.py --scenario my_case
 
-Anything missing keeps the reference (AEO2025 Reference), so a scenario can be a single row. A row
+Anything missing keeps the reference, so a scenario can be a single row. The reference is AEO2025 Reference
+except for data centers, which follow a forecast of 2030 IT capacity by state (siting_case.py writes it to
+BASELINE, which git ignores). Without that file only scenarios with their own data centers run, such as
+aeo_data_centers. Join names with + to combine scenarios, for example high_heat_pumps+aeo_data_centers; for a
+table found in several, the last one counts. A row
 applies to one state, or to every state when `state` is US; a state's own rows win over US rows.
 Planning years between rows are interpolated, and the first and last rows extend to the ends.
 Blank cells also mean the reference value. Efficiency is relative to the reference in the same year:
@@ -50,7 +54,8 @@ import trucks
 
 PLANNING_YEARS = (2025, 2030, 2035, 2040, 2045, 2050)
 FOLDER = c.HERE / "scenarios"
-UTILIZATION = 0.5  # LBNL-2001637 puts servers near half of rated power
+UTILIZATION = 0.5  # LBNL-2001637 puts servers near half of rated power; used with AEO's data centers
+BASELINE = c.HERE / "inputs/local_data_centers.csv"  # planning_year, state, capacity_mw, utilization
 VALUES = {
     "heating": ["heat_pump_share", "from_resistance", "heat_pump_efficiency"],
     "commercial_heating": ["heat_pump_twh", "resistance_twh"],
@@ -94,25 +99,42 @@ def _reference_heating(year):
     return pd.DataFrame({"heat_pump_share": share, "from_resistance": rest, "heat_pump_efficiency": 1.0})
 
 
+def aeo_data_centers():
+    """AEO2025's national growth, placed by the project pipeline."""
+    import project
+    it = data_centers.it_load(project.BASE)
+    return pd.concat({y: pd.DataFrame({
+        "capacity_mw": data_centers.site_growth(it, project.data_center_growth(y)) / UTILIZATION,
+        "utilization": UTILIZATION}) for y in PLANNING_YEARS}, names=["planning_year", "state"])
+
+
+def _reference_data_centers():
+    """The forecast in BASELINE; capacity stays blank without it, and load() then stops."""
+    index = pd.MultiIndex.from_product([PLANNING_YEARS, c.STATES], names=["planning_year", "state"])
+    t = pd.DataFrame({"capacity_mw": np.nan, "utilization": UTILIZATION}, index)
+    if BASELINE.exists():
+        t = pd.read_csv(BASELINE, comment="#", keep_default_na=False).set_index(index.names).astype(float)
+        if t.index.has_duplicates or not index.isin(t.index).all():
+            raise ValueError(f"{BASELINE}: needs one row for every state and planning year")
+        t = t.loc[index]
+    return t.assign(county="", evaporative_share=data_centers.EVAP_SHARE, cooling_efficiency=1.0).reset_index()
+
+
 @lru_cache(maxsize=None)
 def reference():
     """{table: rows for every state and planning year}."""
     import project  # projections of energy live there
     out = {k: [] for k in VALUES}
-    it = data_centers.it_load(project.BASE)
     for y in PLANNING_YEARS:
         out["heating"].append(_reference_heating(y).assign(planning_year=y))
         out["commercial_heating"].append(pd.DataFrame(
             0.0, c.STATES, VALUES["commercial_heating"]).assign(planning_year=y))
-        out["data_centers"].append(pd.DataFrame({
-            "county": "", "capacity_mw": data_centers.site_growth(it, project.data_center_growth(y)) / UTILIZATION,
-            "utilization": UTILIZATION, "evaporative_share": data_centers.EVAP_SHARE,
-            "cooling_efficiency": 1.0}).assign(planning_year=y))
         light, heavy = project.ev_energy(y)
         out["trucks"].append(heavy.assign(planning_year=y, long_haul_en_route_share=trucks.EN_ROUTE_SHARE))
         kwh = stock.ev_kwh_per_vehicle(ev.PHEV_SHARE, y)
         out["evs"].append(pd.DataFrame({"light_duty_vehicles": light * 1e9 / kwh, "kwh_per_vehicle": kwh}).assign(planning_year=y))
     tables = {k: pd.concat(v).rename_axis("state").reset_index() for k, v in out.items() if v}
+    tables["data_centers"] = _reference_data_centers()
     tables["end_uses"] = pd.DataFrame(
         [("US", y, s, u, 1.0, 1.0) for s, uses in END_USES.items() for u in uses.split()
          for y in PLANNING_YEARS],
@@ -121,9 +143,14 @@ def reference():
 
 
 def _read(name, table):
-    path = FOLDER / name / f"{table}.csv"
-    if not path.exists():
+    folders = [FOLDER / n for n in name.split("+")]
+    for folder in folders:
+        if not folder.is_dir():
+            raise FileNotFoundError(f"no scenario {folder}")
+    paths = [f / f"{table}.csv" for f in folders if (f / f"{table}.csv").exists()]
+    if not paths:
         return None
+    path = paths[-1]
     # NA handling: only empty cells are missing.
     t = pd.read_csv(path, dtype={"county": str, "state": str}, comment="#",
                     keep_default_na=False, na_values={v: [""] for v in VALUES[table]})
@@ -156,7 +183,7 @@ def _path(rows, value):
     return np.interp(PLANNING_YEARS, r["planning_year"], r[value]) if len(r) else None
 
 
-def load(name=None):
+def load(name=None, need_data_centers=True):
     """Tables for a scenario, indexed by (state, planning year[, county]); end uses as multipliers."""
     ref, out = reference(), {}
     for table in ("heating", "commercial_heating", "evs", "trucks"):
@@ -171,6 +198,8 @@ def load(name=None):
                         base.loc[[(s, y) for y in PLANNING_YEARS], v] = path
         out[table] = base
     out["data_centers"] = _data_centers(ref["data_centers"], _read(name, "data_centers") if name else None)
+    if need_data_centers and out["data_centers"].isna().any().any():
+        raise FileNotFoundError(f"no {BASELINE}: make it with siting_case.py, or add aeo_data_centers to the scenario")
     out["end_uses"] = _end_uses(_read(name, "end_uses") if name else None)
     return out
 

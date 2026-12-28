@@ -273,10 +273,10 @@ def second_pass(args):
 
 
 def run(name, workers, states=c.STATES):
-    folder = OUT / (name or "aeo_reference")
+    folder = OUT / (name or "reference")
     folder.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(exist_ok=True)
-    case, ref = scenario.load(name), scenario.load()
+    case, ref = scenario.load(name), scenario.load(need_data_centers=False)
     with ProcessPoolExecutor(workers) as pool:
         first = list(pool.map(first_pass, states))
         annual = pd.DataFrame({s: a for s, a, _ in first}).T
@@ -298,7 +298,7 @@ def run(name, workers, states=c.STATES):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--scenario", help="folder in scenarios/ (see scenario.py); default AEO2025 Reference")
+    ap.add_argument("--scenario", help="folders in scenarios/, joined with + (see scenario.py); default the reference")
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
     run(a.scenario, a.workers)

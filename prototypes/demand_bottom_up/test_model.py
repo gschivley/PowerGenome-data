@@ -273,3 +273,38 @@ def test_state_sites_are_split_without_changing_the_load(pipeline):
     assert (none.sum(axis=1) == 0).all() and len(none) == len(w)
     mine, _ = project.data_center_load("TX", pd.DataFrame([row], ["48301"]), w, 10)
     assert mine.to_dict() == {"48301": 40}
+
+
+def test_scenarios_combine_and_the_last_table_counts(case, tmp_path):
+    import scenario
+    case(heating="planning_year,state,heat_pump_share\n2025,US,0.3\n",
+         data_centers="planning_year,state,capacity_mw\n2025,US,10\n")
+    (tmp_path / "y").mkdir()
+    (tmp_path / "y/data_centers.csv").write_text("planning_year,state,capacity_mw\n2025,US,70\n")
+    both = scenario.load("x+y")
+    assert (both["heating"]["heat_pump_share"] == 0.3).all()
+    assert (both["data_centers"]["capacity_mw"] == 70).all()
+    with pytest.raises(FileNotFoundError):
+        scenario.load("x+typo")
+
+
+def test_missing_data_center_baseline_stops_unless_the_scenario_has_its_own(case, tmp_path, monkeypatch):
+    import scenario
+    monkeypatch.setattr(scenario, "BASELINE", tmp_path / "none.csv")
+    scenario.reference()["data_centers"] = scenario._reference_data_centers()
+    with pytest.raises(FileNotFoundError, match="siting_case"):
+        scenario.load()
+    assert scenario.load(need_data_centers=False)["heating"].notna().all().all()
+    d = case(data_centers="planning_year,state,capacity_mw\n2025,US,10\n")["data_centers"]
+    assert (d["capacity_mw"] == 10).all() and (d["utilization"] == scenario.UTILIZATION).all()
+
+
+def test_forecast_grows_after_2030_and_keeps_todays_load():
+    import siting_case
+    years = pd.MultiIndex.from_product([[2025, 2030], ["TX", "OH"]], names=["planning_year", "state"])
+    aeo = pd.DataFrame({"capacity_mw": 140.0, "utilization": 0.5}, years)
+    t = siting_case.table(pd.Series({"TX": 2.0, "OH": 1.0}).rename_axis("state"), aeo)
+    load = t["capacity_mw"] * t["utilization"]
+    assert np.isclose(load[2025, "OH"], 70) and np.isclose(t.loc[(2030, "TX"), "capacity_mw"], 2000)
+    assert np.isclose(load[2035, "TX"] / load[2030, "TX"], 1.0507 ** 5)
+    assert np.isclose(load[2050, "TX"] / load[2035, "TX"], 1.023 ** 15)

@@ -21,11 +21,12 @@ Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The wea
 evening in every season, as if its rooftop solar were too large; the cause is not established.
 
 **2025 to 2050 against the EER profiles published for ReEDS.** 48 states, at the meter, before rooftop
-solar, averages over 15 weather years:
+solar, averages over 15 weather years. This model's rows use AEO2025's data center growth (`aeo_data_centers`),
+not the model's reference, which has a data center forecast that is not in this repository:
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 Reference | 4,055 | 5,991 | 1,006 | 818 |
+| This model, AEO2025 throughout | 4,055 | 5,991 | 1,006 | 818 |
 | This model, EER Current Policy stock | 4,075 | 6,991 | 1,128 | 1,057 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
@@ -99,7 +100,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `dsgrid.py` | Industrial, water system, street lighting and rail profiles |
 | `ev.py`, `trucks.py`, `data_centers.py` | Car charging; truck and bus charging by type; IT load and cooling |
 | `truck_counts.py` | Weekend and hourly truck traffic from New York's vehicle class counts (results are in `inputs/`) |
-| `siting_case.py` | Data center scenarios from a workbook of 2030 capacity by state |
+| `siting_case.py` | The reference's data centers from a workbook of 2030 capacity by state; AEO2025's from public data |
 | `build.py` | Puts the parts together, one file per state and year |
 | `outages.py` | Outage shares and the mask |
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
@@ -115,13 +116,20 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 grow as in AEO2025 Reference, and states follow AEO's growth for their Census division. AEO assumes
 warming; its own degree days are divided out, so the only weather is the historical weather.
 
+**Data centers in the reference** follow a forecast of IT capacity by state in 2030, not AEO, which has far less
+growth. `siting_case.py` reads the forecast from a workbook and writes `inputs/local_data_centers.csv`. Git ignores
+that file because the forecast is not public, so a fresh clone cannot run the reference. It can run any scenario
+with its own data centers: `aeo_data_centers` keeps AEO2025's, and names joined with `+` combine scenarios, such as
+`high_heat_pumps+aeo_data_centers`.
+
 Every stock and efficiency assumption can be changed in a table:
 
 ```bash
 uv run python fetch_buildings.py --upgrade 4 --sectors res   # heat pump simulations, about 7 GB
 uv run python fetch_buildings.py --upgrade 55 --sectors com  # the same for businesses, 17 GB
 uv run python calibrate.py --fit 2023 --apply 2023           # multipliers used for projections
-uv run python project.py                                     # reference: data/projections/aeo_reference
+uv run python project.py --scenario aeo_data_centers         # data/projections/aeo_data_centers
+uv run python project.py                                     # the reference; needs a data center forecast, below
 uv run python scenario.py my_case      # writes scenarios/my_case/*.csv filled with reference values
 uv run python project.py --scenario my_case                  # data/projections/my_case
 ```
@@ -159,24 +167,25 @@ the exported table has each state's.)
 - `evs.csv`: vehicles, kWh per vehicle.
 - `trucks.csv`: energy of six truck and bus types, and the share of long-haul energy charged on the road.
 
-Three scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
+Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
+below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
 today's share to 60% of homes in 2050: the national winter peak rises from 818 to 874 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
 published none with the ReEDS profiles; this is its closest scenario to IRA low, not the same one.
-`adp_stock.py` builds the tables from EER's workbook (after a reference run of `project.py`):
+`adp_stock.py` builds the tables from EER's workbook (after a run of `aeo_data_centers`):
 
 ```bash
 uv run --with python-calamine python adp_stock.py ADP2024_detailed_output_data.xlsx
-uv run python project.py --scenario eer_current_policy
-uv run python compare_reeds.py future eer_current_policy
+uv run python project.py --scenario eer_current_policy+aeo_data_centers
+uv run python compare_reeds.py future eer_current_policy+aeo_data_centers
 ```
 
 It takes home heat pumps, water heaters and cars from EER's stock, and energy per car, truck and bus energy and
-added commercial heating from EER's energy. Data centers, industry and cooling stay at AEO. In 2050:
+added commercial heating from EER's energy. Industry and cooling stay at AEO, and here data centers too. In 2050:
 
-| | Reference | `eer_current_policy` | The same, trucks flat | EER IRA low |
+| | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | The same, trucks flat | EER IRA low |
 |---|---|---|---|---|
 | Energy, TWh | 5,991 | 6,991 | 6,991 | 6,451 |
 | Winter peak, GW | 818 | 1,057 | 1,002 | 992 |
@@ -187,8 +196,13 @@ added commercial heating from EER's energy. Data centers, industry and cooling s
 EER keeps trucks flat, so its profiles match better without truck profiles. That does not make flat charging
 right: fleets park, and so charge, in the evening and overnight, when winter load is highest.
 
-`siting_case.py` makes data center scenarios from a workbook with IT capacity by state in 2030. It writes them to
-`scenarios/local_*`, which git ignores, because such forecasts may not be public.
+To set the reference's data centers, give `siting_case.py` a workbook with IT capacity by state in 2030 (its docstring
+has the layout). Its lower case becomes the reference and its higher case `scenarios/local_data_centers_higher`, also
+ignored by git:
+
+```bash
+uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
+```
 
 `scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
 
@@ -221,10 +235,11 @@ right: fleets park, and so charge, in the evening and overnight, when winter loa
   Counts around Washington, DC give 0.36 and 0.42 to 0.45 for the whole weekend, and Oregon's highways 0.57 for combinations.
   No count separates commercial vans from private pickups, so vans follow single-unit trucks. Weekend activity 30%
   higher or lower moves the 2050 winter peak of `eer_current_policy` by about 7 GW.
-- **Data center siting.** The national total stays AEO's. Growth after 2023 is placed by 90% of the capacity under
+- **Data center siting.** In `aeo_data_centers` the national total is AEO's, and growth after 2023 is placed by 90% of the capacity under
   construction and 20% of the capacity planned in February 2026 in DOE's Speed to Power data, and that pattern is held
   to 2050. Compared with fixed 2023 shares it moves 67 TWh to Texas in 2050 and takes 38 TWh from Virginia. It does
-  not bring states closer to EER, whose profiles have more load in Virginia and California.
+  not bring states closer to EER, whose profiles have more load in Virginia and California. The reference takes
+  state totals from its forecast and uses the same projects only to split states among counties.
 - **Rooftop solar** is not in any output: PowerGenome models it as a separate resource. EIA sales and
   metered load are net of it, so calibration and scoring use EIA monthly generation shaped by ERA5
   sunshine to put both on the same basis.

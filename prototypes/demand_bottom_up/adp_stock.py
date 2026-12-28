@@ -116,7 +116,7 @@ def water_heating(stock):
     """Energy relative to AEO's, both measured from 2025."""
     n = by_kind(stock, "residential water heating")
     use = n["resistance"] + n["heat_pump"] / WATER_RATIO
-    ref = pd.DataFrame({y: {s: pd.read_parquet(c.DATA / f"projections/aeo_reference/{s}_{y}.parquet",
+    ref = pd.DataFrame({y: {s: pd.read_parquet(c.DATA / f"projections/aeo_data_centers/{s}_{y}.parquet",
                                                columns=["residential_water"]).iloc[:, 0].sum()
                             for s in c.STATES} for y in YEARS})
     multiple = use.div(use[2025], axis=0) / ref.div(ref[2025], axis=0)

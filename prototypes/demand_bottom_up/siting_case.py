@@ -1,12 +1,13 @@
-"""Data center scenarios from a workbook of 2030 IT capacity by state.
+"""Data center inputs: the reference, a higher case and AEO2025's.
 
     uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
-    uv run python project.py --scenario local_data_centers_lower
+    uv run python siting_case.py                # only AEO2025's, from public data
 
-Reads the columns `Lower forecast` and `Higher forecast` (GW of IT) from the sheet `State estimates` and writes
-scenarios/local_data_centers_lower and _higher. 2025 is the reference. After 2030 every state grows at
-the national rates of EER's ADP 2024. The model adds cooling and splits states among counties.
-Folders named local_* are ignored by git, because the workbook may not be public.
+The workbook gives IT capacity by state in 2030 (GW): columns `Lower forecast` and `Higher forecast` of the sheet
+`State estimates`. The lower one becomes the reference (scenario.BASELINE), the higher one
+scenarios/local_data_centers_higher. 2025 is the same as in the AEO case. After 2030 every state grows at the
+national rates of EER's ADP 2024. The model adds cooling and splits states among counties.
+Files named local_* are ignored by git, because the workbook may not be public.
 """
 
 import sys
@@ -38,15 +39,28 @@ def growth_since_2030(year):
     return g
 
 
+def table(gw, aeo):
+    """MW and utilization by planning year and state from GW in 2030; 2025 keeps the average load of `aeo`."""
+    today = (aeo["capacity_mw"] * aeo["utilization"]).loc[2025] / UTILIZATION
+    mw = {2025: today.reindex(gw.index)} | {
+        y: gw * 1000 * growth_since_2030(y) for y in scenario.PLANNING_YEARS if y >= 2030}
+    return pd.concat(mw, names=["planning_year", "state"]).to_frame("capacity_mw").assign(utilization=UTILIZATION)
+
+
+def write(path, t, note):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        f.write(f"# {note} Made by siting_case.py.\n")
+        t.to_csv(f, float_format="%.7g")
+    print(path.relative_to(c.HERE), t["capacity_mw"].groupby("planning_year").sum().round(-2).to_dict())
+
+
 if __name__ == "__main__":
-    gw = capacity(sys.argv[1])
-    ref = scenario.reference()["data_centers"].query("planning_year == 2025").set_index("state")
-    today = ref["capacity_mw"] * ref["utilization"] / UTILIZATION
-    for case in gw:
-        mw = {2025: today.reindex(gw.index)} | {
-            y: gw[case] * 1000 * growth_since_2030(y) for y in scenario.PLANNING_YEARS if y >= 2030}
-        t = pd.concat(mw, names=["planning_year", "state"]).rename("capacity_mw").reset_index()
-        folder = scenario.FOLDER / f"local_data_centers_{case}"
-        folder.mkdir(parents=True, exist_ok=True)
-        t.assign(utilization=UTILIZATION).to_csv(folder / "data_centers.csv", index=False, float_format="%.6g")
-        print(folder.name, t.groupby("planning_year")["capacity_mw"].sum().round(-2).to_dict())
+    aeo = scenario.aeo_data_centers()
+    write(scenario.FOLDER / "aeo_data_centers/data_centers.csv", aeo,
+          "AEO2025 Reference growth in commercial computing, placed by projects under construction and planned.")
+    if len(sys.argv) > 1:
+        gw = capacity(sys.argv[1])
+        write(scenario.BASELINE, table(gw["lower"], aeo), "Lower forecast of IT capacity in 2030.")
+        write(scenario.FOLDER / "local_data_centers_higher/data_centers.csv", table(gw["higher"], aeo),
+              "Higher forecast of IT capacity in 2030.")

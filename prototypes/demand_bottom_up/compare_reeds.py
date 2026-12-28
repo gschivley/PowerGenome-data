@@ -25,7 +25,7 @@ from scenario import PLANNING_YEARS
 
 CASES = {"Baseline_AEO2023": "EER baseline (AEO2023)", "IRAlow": "EER IRA low (ReEDS default)",
          "100by2050": "EER 100% by 2050"}
-OURS = "This model (AEO2025)"
+OURS = "This model"
 STATES = [s for s in c.STATES if s != "DC"]
 
 
@@ -38,7 +38,7 @@ def eer(case, planning_year):
         return pd.DataFrame({s: g[s][:] for s in STATES}, index=time - pd.Timedelta(hours=1), dtype="float32")
 
 
-def ours(planning_year, folder="aeo_reference"):
+def ours(planning_year, folder="reference"):
     t = pd.read_parquet(c.DATA / f"projections/{folder}/totals.parquet",
                         filters=[("planning_year", "==", planning_year)])
     return t.set_index("time")[STATES].astype("float32")
@@ -93,8 +93,8 @@ def describe(load, label, planning_year):
     return nat, st.assign(case=label, planning_year=planning_year)
 
 
-def future(folder="aeo_reference"):
-    tag = "" if folder == "aeo_reference" else f"_{folder}"
+def future(folder="reference"):
+    tag = "" if folder == "reference" else f"_{folder}"
     national, states, shape, profile = [], [], [], []
     for p in PLANNING_YEARS:
         mine = ours(p, folder)
