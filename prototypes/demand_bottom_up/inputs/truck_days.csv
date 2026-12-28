@@ -1,0 +1,8 @@
+# New York State DOT continuous vehicle classification counts, 2018, 2019 and 2022; made by truck_counts.py
+trucks,road,stations,saturday,sunday
+single,all,89,0.5195,0.3507
+single,interstate,24,0.5432,0.3664
+single,other,65,0.4856,0.3282
+combination,all,89,0.4349,0.3785
+combination,interstate,24,0.4595,0.4021
+combination,other,65,0.3665,0.3130

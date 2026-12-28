@@ -199,11 +199,11 @@ def test_eer_technologies_are_sorted_by_kind():
 
 @pytest.fixture
 def depot(monkeypatch):
-    """Depot charging only at 2 am local time; weekends use half the energy."""
+    """Depot charging only at 2 am local time; Saturdays use half the energy, Sundays a quarter."""
     import trucks
     night = pd.DataFrame({k: np.eye(24)[2] for k in trucks.TYPES})
-    weekend = pd.Series(0.5, [*trucks.TYPES, "en_route"])
-    monkeypatch.setattr(trucks, "profiles", lambda: (night, weekend))
+    days = pd.DataFrame({k: [1.0, 0.5, 0.25] for k in trucks.TYPES})
+    monkeypatch.setattr(trucks, "profiles", lambda: (night, days))
     return trucks
 
 
@@ -214,7 +214,7 @@ def test_truck_charging_before_noon_belongs_to_the_previous_day(depot):
     local = s.index.tz_convert("America/New_York")
     june = local.month == 6
     by_day = s[june & (local.day != 20)].groupby(local[june & (local.day != 20)].dayofweek).mean()
-    assert np.allclose(by_day / by_day.max(), [0.5, 1, 1, 1, 1, 1, 0.5])
+    assert np.allclose(by_day / by_day.max(), [0.25, 1, 1, 1, 1, 1, 0.5])
 
 
 def test_truck_load_keeps_energy_and_moves_long_haul_to_daytime(depot):
@@ -226,4 +226,50 @@ def test_truck_load_keeps_energy_and_moves_long_haul_to_daytime(depot):
         load = depot.load(s, pd.concat([row, pd.Series({"long_haul_en_route_share": share})]))
         assert np.isclose(load.sum() / 1e6, 6 * 8760 / 8766)
         assert (load[noon].mean() > 0) == (share > 0)
-    assert np.isclose(depot.ROAD.sum(), 1)
+    assert np.allclose(depot.road().sum(axis=0), 1, atol=1e-3)
+
+
+def test_truck_counts_compare_weekends_with_the_same_stations_weekdays():
+    import truck_counts
+    days = pd.date_range("2019-04-01", "2019-04-28")
+    d = pd.DataFrame([(s, fc, "1", day, h, 1.0, n * (0.4 if day.dayofweek == 5 else 0.2 if day.dayofweek == 6 else 1))
+                      for s, fc, n in (("a", 1, 100), ("b", 14, 10)) for day in days for h in range(24)],
+                     columns=[*truck_counts.KEY, "date", "hour", "single", "combination"])
+    d = d[~((d["RCSTA"] == "a") & (d["date"] == days[5]) & (d["hour"] > 3))]  # a day cut short is dropped
+    table, hours = truck_counts.summarize(d)
+    assert np.allclose(table.loc[("combination", "interstate"), ["saturday", "sunday"]].astype(float), [0.4, 0.2])
+    assert list(hours.columns) == ["weekday", "saturday", "sunday"] and np.allclose(hours.sum(), 1)
+
+
+@pytest.fixture
+def pipeline(monkeypatch):
+    p = pd.DataFrame({"state": ["TX", "TX", "OH", "WV"], "county": ["48001", "48003", "39001", "54001"],
+                      "operating": [100.0, 0, 50, 0], "added": [0.0, 300, 100, 0]}).set_index(["state", "county"])
+    monkeypatch.setattr(data_centers, "pipeline", lambda: p)
+
+
+def test_data_center_growth_follows_the_pipeline_and_keeps_the_national_total(pipeline):
+    it = pd.Series({"TX": 10.0, "OH": 20, "VT": 10})
+    out = data_centers.site_growth(it, 2.0)
+    assert np.allclose(out, [40, 30, 10]) and np.isclose(out.sum(), 80)
+    assert np.allclose(data_centers.site_growth(it, 0.5), it / 2)
+
+
+def test_counties_add_up_to_the_state(pipeline):
+    assert data_centers.by_county("TX", 40, 10).to_dict() == {"48001": 10, "48003": 30}
+    assert data_centers.by_county("TX", 5, 10).to_dict() == {"48001": 5}  # shrinking
+    for state in ("VT", "WV"):  # not in the county data; nothing there
+        assert data_centers.by_county(state, 7, 7).to_dict() == {"": 7}
+
+
+def test_state_sites_are_split_without_changing_the_load(pipeline):
+    import project
+    w = pd.DataFrame({"t": [0.0, 35], "twb": [-1.0, 25]})
+    row = {"capacity_mw": 80.0, "utilization": 0.5, "evaporative_share": 0.4, "cooling_efficiency": 1.0}
+    it, cooling = project.data_center_load("TX", pd.DataFrame([row], [""]), w, 10)
+    assert it.to_dict() == {"48001": 10, "48003": 30}
+    assert np.allclose(cooling.sum(axis=1), 40 * (data_centers.pue(w) - 1))
+    _, none = project.data_center_load("TX", pd.DataFrame([row | {"capacity_mw": 0.0}], [""]), w, 0)
+    assert (none.sum(axis=1) == 0).all() and len(none) == len(w)
+    mine, _ = project.data_center_load("TX", pd.DataFrame([row], ["48301"]), w, 10)
+    assert mine.to_dict() == {"48301": 40}

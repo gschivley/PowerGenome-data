@@ -5,12 +5,16 @@ charging in each local hour if every vehicle charges evenly while parked at its 
 managed charging; plugging in at full power on arrival would move load from the night to the early evening.
 
 Long-haul trucks take part of their energy on the road (`long_haul_en_route_share`). No hourly data on that
-was found, so it follows highway truck traffic: the default hourly distribution of the AASHTO pavement design
-guide, from LTPP counts (Table 2.4.7 of Mississippi DOT's traffic load spectra report, rosap dot_24151). The rest
-charges like regional tractors, overnight.
+was found, so it follows combination trucks on New York's interstates, by hour, for weekdays, Saturdays and
+Sundays. Weekdays there are close to the national default of the AASHTO pavement design guide (Table 2.4.7 of
+Mississippi DOT's traffic load spectra report, rosap dot_24151). The rest charges like regional tractors, overnight.
 
-Energy on Saturdays, Sundays and holidays relative to weekdays is NREL's share of vehicles that move times
-their median distance. Depot charging before noon belongs to the previous day's driving.
+Trucks' energy on Saturdays and Sundays relative to weekdays comes from highway counts by vehicle class
+(truck_counts.py): single units for light commercial and medium trucks, combinations off the interstates for
+regional tractors, and for long haul the mean of combinations on New York's interstates and on Oregon's highways
+(10 weigh-in-motion sites, 2018; Table 7.10 of rosap dot_56275). Holidays count as Sundays. Buses use NREL's
+fleets: share of vehicles that move times their median distance. Depot charging before noon belongs to the
+previous day's driving.
 """
 
 from functools import lru_cache
@@ -31,7 +35,9 @@ TYPES = {
     "school_bus": ("School Bus", None, None)}
 COLUMNS = [f"{k}_twh" for k in TYPES]
 EN_ROUTE_SHARE = 0.5  # of long-haul energy; "about 50%" in US studies cited by Canada's NRC (NR16-489-2023)
-ROAD = np.repeat([2.3, 5.0, 5.9, 4.6, 3.1], [6, 4, 6, 4, 4]) / 100
+OREGON = (0.59, 0.55)  # combination trucks on Saturdays and Sundays / weekdays
+COUNTED = {"light_commercial": ("single", "all"), "medium": ("single", "all"),
+           "regional": ("combination", "other"), "long_haul": ("combination", "interstate")}
 
 
 def _summary(sheet):
@@ -50,11 +56,12 @@ def _activity(s):
 
 @lru_cache(maxsize=None)
 def profiles():
-    """(depot share of a day's charging by local hour, weekend / weekday energy), by vehicle type;
-    long haul on the road has its own weekend ratio, `en_route`."""
+    """(depot share of a day's charging by local hour, energy of a weekday, Saturday and Sunday relative to a
+    weekday), by vehicle type."""
     curves, stats = _summary("Load_Curves"), _summary("Statistics")
     stats["energy"] = _activity(stats)
-    shape, weekend = {}, {}
+    counts = pd.read_csv(c.HERE / "inputs/truck_days.csv", comment="#", index_col=["trucks", "road"])
+    shape, days = {}, {}
     for name, (category, classes, vocations) in TYPES.items():
         def pick(t):
             t = t[t["Category"] == category]
@@ -64,36 +71,42 @@ def profiles():
             return t
         s = pick(stats)
         s = s.assign(weight=s["energy"] * s["Vocation_Pct_Of_Included_Class"].fillna(1))
-        # Vocation shares sum to 1 within a class and day; classes and the two weekend days are averaged.
-        daily = s.groupby(["day", "Class", "Days"])["weight"].sum().groupby("day").mean()
-        weekend[name] = daily[1] / daily[0]
+        if name in COUNTED:
+            days[name] = counts.loc[COUNTED[name], ["saturday", "sunday"]].to_numpy(float)
+        else:
+            # Vocation shares sum to 1 within a class and day; classes and the two weekend days are averaged.
+            daily = s.groupby(["day", "Class", "Days"])["weight"].sum().groupby("day").mean()
+            days[name] = np.repeat(daily[1] / daily[0], 2)
         k = pick(curves)
         k = k[k["day"] == 0].merge(s[s["day"] == 0][["Class", "Vocation", "weight"]], on=["Class", "Vocation"])
         p = (k["Charging_Share"] * k["weight"]).groupby(k["Hour"]).sum()
         shape[name] = p / p.sum()
-    road = stats[(stats["Class"] == "8") & (stats["Vocation"] == "Long Distance")].set_index("day")["energy"]
-    weekend["en_route"] = road[1] / road[0]
-    shape, weekend = pd.DataFrame(shape), pd.Series(weekend)
-    if shape.isna().any().any() or weekend.isna().any() or len(shape) != 24:
+    days["long_haul"] = (days["long_haul"] + OREGON) / 2
+    shape = pd.DataFrame(shape)
+    days = pd.DataFrame({k: [1.0, *v] for k, v in days.items()})
+    if shape.isna().any().any() or days.isna().any().any() or len(shape) != 24:
         raise ValueError("gaps in the depot charging curves")
-    return shape, weekend
+    return shape, days
 
 
-def _follow(shape, weekend, hour, off):
-    x = np.asarray(shape)[hour] * np.where(off, weekend, 1.0)
-    return x / x.mean()
+@lru_cache(maxsize=None)
+def road():
+    """Share of a day's highway truck traffic by local hour, on weekdays, Saturdays and Sundays."""
+    t = pd.read_csv(c.HERE / "inputs/truck_hours.csv", comment="#", index_col="hour")
+    return t[["weekday", "saturday", "sunday"]].to_numpy()
 
 
 def shapes(state, index):
     """Charging by vehicle type on every hour of `index`, mean 1, before the effect of temperature.
     `long_haul` is the overnight part and `en_route` the part on the road."""
-    depot, weekend = profiles()
+    depot, days = profiles()
     cal = c.calendar(index, state)
-    hour, today = cal["hour"].to_numpy(), cal["daytype"].to_numpy() > 0
-    drove = c.calendar(index - pd.Timedelta(hours=12), state)["daytype"].to_numpy() > 0
-    out = {k: _follow(depot[k], weekend["en_route" if k == "long_haul" else k], hour, drove) for k in TYPES}
-    out["en_route"] = _follow(ROAD, weekend["en_route"], hour, today)
-    return pd.DataFrame(out, index=index)
+    hour, today = cal["hour"].to_numpy(), cal["daytype"].to_numpy()
+    drove = c.calendar(index - pd.Timedelta(hours=12), state)["daytype"].to_numpy()
+    out = {k: depot[k].to_numpy()[hour] * days[k].to_numpy()[drove] for k in TYPES}
+    out["en_route"] = road()[hour, today] * days["long_haul"].to_numpy()[today]
+    out = pd.DataFrame(out, index=index)
+    return out / out.mean()
 
 
 def load(shape, row):
@@ -105,6 +118,6 @@ def load(shape, row):
 
 
 if __name__ == "__main__":
-    depot, weekend = profiles()
-    print((100 * depot.assign(en_route=ROAD)).round(1).to_string())
-    print(weekend.round(2).to_string())
+    depot, days = profiles()
+    print((100 * depot.assign(en_route=road()[:, 0])).round(1).to_string())
+    print(days.round(2).to_string())

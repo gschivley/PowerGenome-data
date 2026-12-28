@@ -25,14 +25,14 @@ solar, averages over 15 weather years:
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 Reference | 4,055 | 5,988 | 1,007 | 819 |
-| This model, EER Current Policy stock | 4,074 | 6,988 | 1,136 | 1,069 |
+| This model, AEO2025 Reference | 4,055 | 5,991 | 1,006 | 818 |
+| This model, EER Current Policy stock | 4,075 | 6,991 | 1,128 | 1,057 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
 
 Similar totals hide different end uses. In 2050 this model has 468 TWh more transport, 336 TWh more
-industry and 329 TWh less data center load than the EER baseline. The
+industry and 326 TWh less data center load than the EER baseline. The
 [full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
 It is private until its owner shares it.
 
@@ -55,8 +55,8 @@ ResStock and ComStock; I found no public document with the current details.
 | Commercial lighting, ventilation, refrigeration, other | EPRI Load Shape Library 5.0 | ComStock |
 | Industry, agriculture | California load research data, EPRI shapes | dsgrid 2012 profiles by industry; state split from dsgrid and 2023 employment (QCEW) |
 | Light-duty EVs | 2016/17 National Household Travel Survey | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
-| Medium and heavy vehicles | Flat | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, on-road charging from highway truck counts, with the EV temperature penalty |
-| Data centers | Siting from a facility database; in EER's 2024 results cooling is the same share of IT load in every state | EPRI state loads scaled to LBNL's 176 TWh; hourly PUE from dry-bulb and wet-bulb temperature |
+| Medium and heavy vehicles | Flat | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, weekends and on-road charging from highway truck counts, with the EV temperature penalty |
+| Data centers | Siting from a facility database; in EER's 2024 results cooling is the same share of IT load in every state | EPRI state loads scaled to LBNL's 176 TWh; growth placed by county with DOE's list of projects under construction and planned; hourly PUE from dry-bulb and wet-bulb temperature |
 | Reconciliation | To FERC 714 system load | Optional: monthly EIA state sales, fitted on 2022 and tested on 2023, plus five national shape settings fitted to 2022 hourly load |
 
 ## Outages
@@ -77,7 +77,7 @@ reduce demand. ORNL's EAGLE-I county records give the share of each state's cust
 ## Run it
 
 ```bash
-uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid, truck depots (about 4 GB)
+uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid, truck depots, data center counties (about 4 GB)
 uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
 uv run python outages.py
 uv run python build.py 2022 2023    # data/load
@@ -98,6 +98,8 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `shapes.py` | Weather response of building end uses; run it for the 2012 holdout test |
 | `dsgrid.py` | Industrial, water system, street lighting and rail profiles |
 | `ev.py`, `trucks.py`, `data_centers.py` | Car charging; truck and bus charging by type; IT load and cooling |
+| `truck_counts.py` | Weekend and hourly truck traffic from New York's vehicle class counts (results are in `inputs/`) |
+| `siting_case.py` | Data center scenarios from a workbook of 2030 capacity by state |
 | `build.py` | Puts the parts together, one file per state and year |
 | `outages.py` | Outage shares and the mask |
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
@@ -146,7 +148,9 @@ And this takes every state to 60% heat pumps by 2050, 25% more efficient than AE
 the exported table has each state's.)
 
 - `data_centers.csv`: capacity, utilization, evaporative share, cooling efficiency, by state or county.
-  County rows also give hourly load by county, though cooling still follows the state's weather.
+  A state total is split among counties: today's load by operating capacity, growth by the projects under
+  construction and planned. `{state}_{year}_data_centers_by_county.parquet` has the hourly load of each county;
+  cooling still follows the state's weather.
 - `heating.csv`: share of homes heated by heat pumps, what they replace, efficiency. The share changes
   both energy and shape: `inputs/heating_stock.csv` has each state's electricity use for today's
   systems and for the same homes with a cold climate heat pump.
@@ -156,7 +160,7 @@ the exported table has each state's.)
 - `trucks.csv`: energy of six truck and bus types, and the share of long-haul energy charged on the road.
 
 Three scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 819 to 875 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 818 to 874 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
@@ -174,14 +178,17 @@ added commercial heating from EER's energy. Data centers, industry and cooling s
 
 | | Reference | `eer_current_policy` | The same, trucks flat | EER IRA low |
 |---|---|---|---|---|
-| Energy, TWh | 5,988 | 6,988 | 6,988 | 6,451 |
-| Winter peak, GW | 819 | 1,069 | 1,002 | 992 |
-| Summer peak, GW | 1,007 | 1,136 | 1,108 | 1,004 |
+| Energy, TWh | 5,991 | 6,991 | 6,991 | 6,451 |
+| Winter peak, GW | 818 | 1,057 | 1,002 | 992 |
+| Summer peak, GW | 1,006 | 1,128 | 1,108 | 1,004 |
 | States that peak in winter | 6 | 16 | 14 | 29 |
-| Median state correlation with IRA low | 0.85 | 0.86 | 0.91 | |
+| Median state correlation with IRA low | 0.85 | 0.87 | 0.91 | |
 
 EER keeps trucks flat, so its profiles match better without truck profiles. That does not make flat charging
 right: fleets park, and so charge, in the evening and overnight, when winter load is highest.
+
+`siting_case.py` makes data center scenarios from a workbook with IT capacity by state in 2030. It writes them to
+`scenarios/local_*`, which git ignores, because such forecasts may not be public.
 
 `scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
 
@@ -208,8 +215,16 @@ right: fleets park, and so charge, in the evening and overnight, when winter loa
 - **Truck charging** assumes vehicles charge evenly while parked at their depot. Plugging in at full power on
   arrival would raise the early evening further. Half of long-haul energy is charged on the road, following
   highway truck traffic; anything from none to all of it moves the 2050 winter peak of `eer_current_policy` by
-  about 10 GW. Weekend activity comes from NREL's fleets, which drive far less on weekends (0.2 to 0.3 of a
-  weekday). At half of a weekday the winter peak is 14 GW lower. All trucks get the cars' temperature penalty.
+  about 10 GW. All trucks get the cars' temperature penalty.
+- **Trucks on weekends** follow highway counts, which are far above NREL's fleets (0.2 to 0.3 of a weekday). In New York
+  single-unit trucks run at 0.52 of a weekday on Saturdays and 0.35 on Sundays, combination trucks at 0.44 and 0.38.
+  Counts around Washington, DC give 0.36 and 0.42 to 0.45 for the whole weekend, and Oregon's highways 0.57 for combinations.
+  No count separates commercial vans from private pickups, so vans follow single-unit trucks. Weekend activity 30%
+  higher or lower moves the 2050 winter peak of `eer_current_policy` by about 7 GW.
+- **Data center siting.** The national total stays AEO's. Growth after 2023 is placed by 90% of the capacity under
+  construction and 20% of the capacity planned in February 2026 in DOE's Speed to Power data, and that pattern is held
+  to 2050. Compared with fixed 2023 shares it moves 67 TWh to Texas in 2050 and takes 38 TWh from Virginia. It does
+  not bring states closer to EER, whose siting puts more load in Virginia and California.
 - **Rooftop solar** is not in any output: PowerGenome models it as a separate resource. EIA sales and
   metered load are net of it, so calibration and scoring use EIA monthly generation shaped by ERA5
   sunshine to put both on the same basis.
@@ -226,10 +241,14 @@ right: fleets park, and so charge, in the evening and overnight, when winter loa
 - Buildings: [ResStock and ComStock](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=nrel-pds-building-stock%2F)
 - Industry profiles: [dsgrid EFS data](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=dsgrid-2018-efs%2F)
 - Trucks and buses: [NREL depot operations and load curves](https://data.openei.org/submissions/8280) (CC BY 4.0);
-  hourly truck traffic, Table 2.4.7 in [Mississippi DOT's traffic load spectra report](https://rosap.ntl.bts.gov/view/dot/24151);
+  [New York State DOT continuous vehicle classification counts](https://dot.ny.gov/divisions/engineering/technical-services/data/traffic-data);
+  [Oregon weigh-in-motion counts](https://rosap.ntl.bts.gov/view/dot/56275), Table 7.10;
+  [Washington, DC area classification counts](https://www.arcgis.com/home/item.html?id=9b961906bb9246a59202fc0f55a6c3b6);
+  national hourly truck traffic (a check), Table 2.4.7 in [Mississippi DOT's traffic load spectra report](https://rosap.ntl.bts.gov/view/dot/24151);
   on-road share of long-haul charging, [NRC Canada NR16-489-2023](https://publications.gc.ca/collections/collection_2025/cnrc-nrc/NR16-489-2023-eng.pdf)
 - EVs: [AFDC registrations](https://afdc.energy.gov/vehicle-registration);
   [TEMPO on dsgrid](https://data.openei.org/s3_viewer?bucket=nrel-pds-dsgrid&prefix=tempo%2F)
 - Data centers: [EPRI, Powering Intelligence](https://www.epri.com/research/products/3002028905);
-  [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report)
+  [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report);
+  counties from [DOE's Speed to Power viewer, archived by Christopher Dunlap](https://github.com/ctdunlap32/data-center-flexibility-resource-adequacy) (MIT)
 - Outages: [EAGLE-I](https://doi.org/10.6084/m9.figshare.24237376)

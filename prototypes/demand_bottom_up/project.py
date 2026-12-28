@@ -219,8 +219,15 @@ def first_pass(state):
     return state, df.sum() / len(WEATHER_YEARS), float(penalty.mean())
 
 
-def data_center_load(sites, weather):
-    """MW by county (IT, cooling and losses) for one state and planning year."""
+def data_center_load(state, sites, weather, now):
+    """MW by county (IT, cooling and losses) for one state and planning year. Sites given for the state as a
+    whole are split among counties; `now` is the state's IT MW in 2023."""
+    if list(sites.index) == [""]:
+        r = sites.loc[""]
+        mw = r["capacity_mw"] * r["utilization"]
+        split = data_centers.by_county(state, mw, now)
+        sites = pd.DataFrame([r] * len(split), split.index)
+        sites["capacity_mw"] = split / r["utilization"]
     it, cooling = {}, {}
     for county, r in sites.iterrows():
         it[county] = r["capacity_mw"] * r["utilization"]
@@ -230,7 +237,7 @@ def data_center_load(sites, weather):
 
 
 def second_pass(args):
-    state, growth, case, ref, penalty, folder = args
+    state, growth, case, ref, penalty, it_now, folder = args
     index = weather_index()
     base = pd.read_parquet(TMP / f"{state}.parquet")
     hp = heat_pump_heating(state)
@@ -251,7 +258,7 @@ def second_pass(args):
         df["commercial|heating"] += (added.loc[y, "heat_pump_twh"] * com_hp
                                      + added.loc[y, "resistance_twh"] * com_res) * 1e6 / 8766
         out = df.T.groupby(groups).sum().T
-        it, cooling = data_center_load(case["data_centers"].loc[y], weather)
+        it, cooling = data_center_load(state, case["data_centers"].loc[y], weather, it_now)
         out["data_center_it"], out["data_center_cooling"] = it.sum(), cooling.sum(axis=1)
         if list(cooling) != [""]:
             (cooling + it).astype("float32").round(1).to_parquet(
@@ -278,8 +285,10 @@ def run(name, workers, states=c.STATES):
         # One national norm from the reference fleet: cold states use more per vehicle.
         fleet = ref["evs"]["light_duty_vehicles"].groupby("state").sum().reindex(states)
         penalty = (penalties * fleet).sum() / fleet.sum()
+        it_now = data_centers.it_load(BASE)
         jobs = [(s, {y: growth[y].loc[s] for y in PLANNING_YEARS},
-                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty, folder)
+                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty,
+                 it_now[s], folder)
                 for s in states]
         totals = dict(pool.map(second_pass, jobs))
     wide = pd.concat({y: pd.DataFrame({s: totals[s][y] for s in states}) for y in PLANNING_YEARS},

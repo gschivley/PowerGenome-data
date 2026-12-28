@@ -18,7 +18,8 @@ commercial_heating.csv  electric heating added to today's in businesses; the ref
                   heat_pump_twh          a year, average weather; per state, so avoid US rows
                   resistance_twh         electric boilers, furnaces and heaters
 data_centers.csv  county                 5-digit FIPS or any label; blank = whole state. Rows for a
-                                         state replace that state's total, so list all its counties
+                                         state replace that state's total, so list all its counties.
+                                         A whole state is split among counties by data_centers.by_county
                   capacity_mw            IT capacity
                   utilization            average IT load / IT capacity
                   evaporative_share      share of IT load on evaporative cooling; the rest is air cooled
@@ -104,7 +105,7 @@ def reference():
         out["commercial_heating"].append(pd.DataFrame(
             0.0, c.STATES, VALUES["commercial_heating"]).assign(planning_year=y))
         out["data_centers"].append(pd.DataFrame({
-            "county": "", "capacity_mw": it * project.data_center_growth(y) / UTILIZATION,
+            "county": "", "capacity_mw": data_centers.site_growth(it, project.data_center_growth(y)) / UTILIZATION,
             "utilization": UTILIZATION, "evaporative_share": data_centers.EVAP_SHARE,
             "cooling_efficiency": 1.0}).assign(planning_year=y))
         light, heavy = project.ev_energy(y)

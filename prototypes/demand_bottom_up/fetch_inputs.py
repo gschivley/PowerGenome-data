@@ -51,6 +51,11 @@ FILES = {
     # NREL: when trucks and buses are parked at their depots (telematics summary)
     "nrel_fleets/MHDV_Operations_Summaries.xlsx":
         "https://data.nlr.gov/system/files/231/1709657061-MHDV_Operations_Summaries.xlsx",
+    # Data centers operating, under construction and planned by county (MIT license), from DOE's Speed to
+    # Power viewer; February 2026 archive by Christopher Dunlap
+    "data_centers/counties.csv": "https://raw.githubusercontent.com/ctdunlap32/"
+        "data-center-flexibility-resource-adequacy/6c7bd78b2e1b2f41ce54b1a4c752dae2b1d78b03/"
+        "data/raw/dc_capacity_mapped.csv",
     # NREL dsgrid: EV charging (TEMPO) and non-building state hourly loads (2012 weather)
     "tempo/reference.parquet": TEMPO,
     **{f"dsgrid/{n}.dsg": f"{DSGRID}/{n}.dsg" for n in
