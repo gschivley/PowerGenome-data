@@ -224,7 +224,7 @@ right: fleets park, and so charge, in the evening and overnight, when winter loa
 - **Data center siting.** The national total stays AEO's. Growth after 2023 is placed by 90% of the capacity under
   construction and 20% of the capacity planned in February 2026 in DOE's Speed to Power data, and that pattern is held
   to 2050. Compared with fixed 2023 shares it moves 67 TWh to Texas in 2050 and takes 38 TWh from Virginia. It does
-  not bring states closer to EER, whose siting puts more load in Virginia and California.
+  not bring states closer to EER, whose profiles have more load in Virginia and California.
 - **Rooftop solar** is not in any output: PowerGenome models it as a separate resource. EIA sales and
   metered load are net of it, so calibration and scoring use EIA monthly generation shaped by ERA5
   sunshine to put both on the same basis.
