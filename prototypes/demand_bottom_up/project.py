@@ -10,9 +10,9 @@ Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibra
 3. State growth differs by Census division as in AEO, within each sector. Inside a division, states
    grow alike. End uses keep AEO's national totals.
 4. New heat pumps change the shape of home heating, using ResStock's cold climate heat pump package.
-   Businesses can add heat pumps or resistance heat (none in the reference).
+   Businesses can add heat pumps (ComStock's package) or resistance heat (none in the reference).
 5. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
-   household counts by 2050. Trucks and buses are flat through the day.
+   household counts by 2050. Trucks and buses charge by type (trucks.py).
 6. Data centers grow with AEO's commercial computing. States keep their 2023 shares.
 
 scenario.py turns the stock and efficiency assumptions behind steps 4 to 6 into editable tables.
@@ -37,6 +37,7 @@ import ev
 import scenario
 import shapes
 import stock
+import trucks
 
 WEATHER_YEARS = range(2007, 2024)
 PLANNING_YEARS = scenario.PLANNING_YEARS
@@ -46,6 +47,8 @@ DIVISION_NAMES = {1: "New England", 2: "Middle Atlantic", 3: "East North Central
                   4: "West North Central", 5: "South Atlantic", 6: "East South Central",
                   7: "West South Central", 8: "Mountain", 9: "Pacific"}
 TWH = stock.TWH_PER_QUAD
+LONG_HAUL_SHARE = 0.45  # of heavy truck electricity, as in EER's Current Policy case in 2050; AEO has no split
+COMMERCIAL_HEAT_PUMPS = "buildings_up55"  # variable speed; buildings_up57 has standard ones
 KEEP = {"residential": ("heating", "cooling", "water"), "commercial": ("heating", "cooling", "ventilation")}
 
 
@@ -103,13 +106,14 @@ def heat_pump_heating(state):
 def commercial_heating(state):
     """Shapes of added electric heating in businesses, mean 1: (heat pump, resistance).
 
-    Resistance heat follows ComStock's electric heating today. Heat pumps divide that by an efficiency
-    that falls with temperature: typical cold climate values with electric backup, not a fit.
+    Heat pumps: ComStock's buildings refitted with heat pump rooftop units or boilers. Resistance: its
+    electric heating today.
     """
-    index = weather_index()
-    heat = shapes.Response("com", state).predict(index)["heating"].to_numpy()
-    cop = np.interp(c.weather(state)["t"].reindex(index), [-25, -15, -8, 0, 8, 15], [1.0, 1.4, 2.0, 2.6, 3.4, 3.9])
-    return [(x / x.mean()).astype("float32") for x in (heat / cop, heat)]
+    out = []
+    for folder in (COMMERCIAL_HEAT_PUMPS, None):
+        h = shapes.Response("com", state, folder=folder, uses=["heating"]).predict(weather_index())["heating"]
+        out.append((h / h.mean()).to_numpy(dtype="float32"))
+    return out
 
 
 def use_growth(year):
@@ -180,12 +184,20 @@ def growth_table(year, annual):
 
 
 def ev_energy(year):
-    """TWh by state: (light duty, trucks and buses)."""
+    """TWh by state: light duty, and a table of trucks and buses by type."""
     a = stock.aeo(year)
     pre = "Transportation Energy Use : "
     light = a[pre + "Light-Duty Vehicle : Electricity", "trillion Btu"] * TWH / 1000
-    heavy = sum(a[f"{pre}{k} : Electricity", "trillion Btu"] for k in (
-        "Commercial Light Trucks", "Freight Trucks", "Bus : Transit Bus", "Bus : School Bus")) * TWH / 1000
+    def tbtu(*names):
+        return sum(a[f"{n} : Electric{'' if n.startswith('Freight') else 'ity'}", "trillion Btu"]
+                   for n in names) * TWH / 1000
+    use = "Freight : Truck Stock : Use : "
+    heavy = {"light_commercial_twh": tbtu(pre + "Commercial Light Trucks", use + "Light Medium"),
+             "medium_twh": tbtu(use + "Medium"),
+             "regional_twh": tbtu(use + "Heavy") * (1 - LONG_HAUL_SHARE),
+             "long_haul_twh": tbtu(use + "Heavy") * LONG_HAUL_SHARE,
+             "transit_bus_twh": tbtu(pre + "Bus : Transit Bus"),
+             "school_bus_twh": tbtu(pre + "Bus : School Bus")}
     div = pd.Series({d: a[f"Energy Use : Transportation : Electricity, {n}", "quads"]
                      for d, n in DIVISION_NAMES.items()})
     div /= div.sum()
@@ -196,7 +208,7 @@ def ev_energy(year):
         return x / x.groupby(d).transform("sum")
     late = min(max((year - 2024) / (2050 - 2024), 0), 1)
     share = d.map(div) * ((1 - late) * within(now) + late * within(homes))
-    return share * light, share * heavy
+    return share * light, pd.DataFrame({k: share * v for k, v in heavy.items()})
 
 
 def first_pass(state):
@@ -225,6 +237,7 @@ def second_pass(args):
     added = case["commercial_heating"]
     com_hp, com_res = commercial_heating(state) if added.to_numpy().any() else (0.0, 0.0)
     charge, cold = ev.shape(state, index)
+    truck_shapes = trucks.shapes(state, index)
     weather = c.weather(state).reindex(index)
     totals = {}
     groups = [group(x) for x in base.columns]
@@ -246,7 +259,7 @@ def second_pass(args):
         evs = case["evs"].loc[y]
         light_twh = evs["light_duty_vehicles"] * evs["kwh_per_vehicle"] / 1e9
         out["ev_light_duty"] = charge * light_twh * 1e6 / 8766 / penalty
-        out["ev_trucks_buses"] = cold * evs["truck_bus_twh"] * 1e6 / 8766 / penalty
+        out["ev_trucks_buses"] = cold * trucks.load(truck_shapes, case["trucks"].loc[y]) / penalty
         totals[y] = out.sum(axis=1).astype("float32")
         out.astype("float32").round(1).to_parquet(folder / f"{state}_{y}.parquet")
     return state, pd.DataFrame(totals)

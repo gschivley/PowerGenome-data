@@ -54,7 +54,7 @@ def aeo_table():
     if not cache.exists():
         keep = re.compile(r"Residential : Electricity : |Commercial : Purchased Electricity : |"
                           r"Purchased Electricity|Transportation Energy Use|Total Vehicle Stock|"
-                          r"Energy Use : \w+ : Electricity, |Degree Days|Main Space Heaters|"
+                          r"Freight : Truck Stock : Use : |Energy Use : \w+ : Electricity, |Degree Days|Main Space Heaters|"
                           r"Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic")
         rows = {}
         with zipfile.ZipFile(c.RAW / "aeo/AEO2025.zip").open("AEO2025.txt") as f:

@@ -25,8 +25,8 @@ solar, averages over 15 weather years:
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 Reference | 4,055 | 5,988 | 1,006 | 810 |
-| This model, EER Current Policy stock | 4,075 | 6,988 | 1,108 | 1,009 |
+| This model, AEO2025 Reference | 4,055 | 5,988 | 1,007 | 819 |
+| This model, EER Current Policy stock | 4,074 | 6,988 | 1,136 | 1,069 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -55,7 +55,7 @@ ResStock and ComStock; I found no public document with the current details.
 | Commercial lighting, ventilation, refrigeration, other | EPRI Load Shape Library 5.0 | ComStock |
 | Industry, agriculture | California load research data, EPRI shapes | dsgrid 2012 profiles by industry; state split from dsgrid and 2023 employment (QCEW) |
 | Light-duty EVs | 2016/17 National Household Travel Survey | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
-| Medium and heavy vehicles | Flat | Planning years only: AEO energy, flat, with the EV temperature penalty |
+| Medium and heavy vehicles | Flat | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, on-road charging from highway truck counts, with the EV temperature penalty |
 | Data centers | Siting from a facility database; in EER's 2024 results cooling is the same share of IT load in every state | EPRI state loads scaled to LBNL's 176 TWh; hourly PUE from dry-bulb and wet-bulb temperature |
 | Reconciliation | To FERC 714 system load | Optional: monthly EIA state sales, fitted on 2022 and tested on 2023, plus five national shape settings fitted to 2022 hourly load |
 
@@ -77,7 +77,7 @@ reduce demand. ORNL's EAGLE-I county records give the share of each state's cust
 ## Run it
 
 ```bash
-uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid (about 4 GB)
+uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid, truck depots (about 4 GB)
 uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
 uv run python outages.py
 uv run python build.py 2022 2023    # data/load
@@ -97,7 +97,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `stock.py` | National energy by end use; industry mapping |
 | `shapes.py` | Weather response of building end uses; run it for the 2012 holdout test |
 | `dsgrid.py` | Industrial, water system, street lighting and rail profiles |
-| `ev.py`, `data_centers.py` | EV charging; IT load and cooling |
+| `ev.py`, `trucks.py`, `data_centers.py` | Car charging; truck and bus charging by type; IT load and cooling |
 | `build.py` | Puts the parts together, one file per state and year |
 | `outages.py` | Outage shares and the mask |
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
@@ -117,6 +117,7 @@ Every stock and efficiency assumption can be changed in a table:
 
 ```bash
 uv run python fetch_buildings.py --upgrade 4 --sectors res   # heat pump simulations, about 7 GB
+uv run python fetch_buildings.py --upgrade 55 --sectors com  # the same for businesses, 17 GB
 uv run python calibrate.py --fit 2023 --apply 2023           # multipliers used for projections
 uv run python project.py                                     # reference: data/projections/aeo_reference
 uv run python scenario.py my_case      # writes scenarios/my_case/*.csv filled with reference values
@@ -151,10 +152,11 @@ the exported table has each state's.)
   systems and for the same homes with a cold climate heat pump.
 - `commercial_heating.csv`: electricity of heat pumps and of resistance heat added in businesses, TWh by state.
 - `end_uses.csv`: stock and efficiency for any other end use, by state or nationally.
-- `evs.csv`: vehicles, kWh per vehicle, truck and bus energy.
+- `evs.csv`: vehicles, kWh per vehicle.
+- `trucks.csv`: energy of six truck and bus types, and the share of long-haul energy charged on the road.
 
 Three scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 810 to 868 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 819 to 875 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
@@ -168,10 +170,18 @@ uv run python compare_reeds.py future eer_current_policy
 ```
 
 It takes home heat pumps, water heaters and cars from EER's stock, and energy per car, truck and bus energy and
-added commercial heating from EER's energy. Data centers, industry and cooling stay at AEO. In 2050 the
-winter peak is 1,009 GW (IRA low: 992) and the median state correlation with IRA low is 0.91 (reference:
-0.86). Energy is 8% above IRA low. Of the 198 GW added to the reference winter peak, trucks and buses are 86, cars
-39, home heating 34, commercial heating 32 and water heating 10. 15 states peak in winter; in IRA low 29 do.
+added commercial heating from EER's energy. Data centers, industry and cooling stay at AEO. In 2050:
+
+| | Reference | `eer_current_policy` | The same, trucks flat | EER IRA low |
+|---|---|---|---|---|
+| Energy, TWh | 5,988 | 6,988 | 6,988 | 6,451 |
+| Winter peak, GW | 819 | 1,069 | 1,002 | 992 |
+| Summer peak, GW | 1,007 | 1,136 | 1,108 | 1,004 |
+| States that peak in winter | 6 | 16 | 14 | 29 |
+| Median state correlation with IRA low | 0.85 | 0.86 | 0.91 | |
+
+EER keeps trucks flat, so its profiles match better without truck profiles. That does not make flat charging
+right: fleets park, and so charge, in the evening and overnight, when winter load is highest.
 
 `scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
 
@@ -191,11 +201,15 @@ winter peak is 1,009 GW (IRA low: 992) and the median state correlation with IRA
 - **Street lighting** uses 60% of dsgrid's 2012 energy, for LED conversions.
 - **Crypto mining** is not a separate load.
 - **Commercial heat pumps** are only in scenarios that add them (`commercial_heating.csv`). Their shape is
-  ComStock's electric heating today divided by a typical efficiency curve, not a heat pump simulation. With
-  no efficiency curve the 2050 winter peak of `eer_current_policy` is 8 GW lower.
+  ComStock's variable speed package. Standard heat pumps (package 57) give the same 2050 winter peak within
+  0.1 GW. The simulations replaced an estimate that was too high in extreme cold.
 - **Hybrid heat pumps** count as full heat pumps, which overstates load in extreme cold. EER's 2050 stock has
   them in about 6% of homes and 14% of commercial heating.
-- **Trucks and buses** are flat through the day, which matters more with EER's stock (727 TWh in 2050).
+- **Truck charging** assumes vehicles charge evenly while parked at their depot. Plugging in at full power on
+  arrival would raise the early evening further. Half of long-haul energy is charged on the road, following
+  highway truck traffic; anything from none to all of it moves the 2050 winter peak of `eer_current_policy` by
+  about 10 GW. Weekend activity comes from NREL's fleets, which drive far less on weekends (0.2 to 0.3 of a
+  weekday). At half of a weekday the winter peak is 14 GW lower. All trucks get the cars' temperature penalty.
 - **Rooftop solar** is not in any output: PowerGenome models it as a separate resource. EIA sales and
   metered load are net of it, so calibration and scoring use EIA monthly generation shaped by ERA5
   sunshine to put both on the same basis.
@@ -211,6 +225,9 @@ winter peak is 1,009 GW (IRA low: 992) and the median state correlation with IRA
 - Hourly load: [EIA-930](https://www.eia.gov/electricity/gridmonitor/)
 - Buildings: [ResStock and ComStock](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=nrel-pds-building-stock%2F)
 - Industry profiles: [dsgrid EFS data](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=dsgrid-2018-efs%2F)
+- Trucks and buses: [NREL depot operations and load curves](https://data.openei.org/submissions/8280) (CC BY 4.0);
+  hourly truck traffic, Table 2.4.7 in [Mississippi DOT's traffic load spectra report](https://rosap.ntl.bts.gov/view/dot/24151);
+  on-road share of long-haul charging, [NRC Canada NR16-489-2023](https://publications.gc.ca/collections/collection_2025/cnrc-nrc/NR16-489-2023-eng.pdf)
 - EVs: [AFDC registrations](https://afdc.energy.gov/vehicle-registration);
   [TEMPO on dsgrid](https://data.openei.org/s3_viewer?bucket=nrel-pds-dsgrid&prefix=tempo%2F)
 - Data centers: [EPRI, Powering Intelligence](https://www.epri.com/research/products/3002028905);

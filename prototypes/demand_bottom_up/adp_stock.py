@@ -13,8 +13,8 @@ commercial_heating.csv  EER's growth in commercial heating electricity since 202
                         and electric boilers or furnaces by the growth of each in its stock.
 end_uses.csv            Home water heaters: electric units and their heat pump share, replacing AEO's, which
                         assumes far more heat pump water heaters.
-evs.csv                 Cars and passenger trucks with EER's energy per vehicle; energy of all other
-                        electric road vehicles.
+evs.csv                 Cars and passenger trucks with EER's energy per vehicle.
+trucks.csv              EER's energy of all other electric road vehicles by type.
 
 Data centers, industry, cooling and everything else stay at AEO2025 Reference.
 """
@@ -33,9 +33,11 @@ YEARS = list(scenario.PLANNING_YEARS)
 WATER_RATIO = 2.9  # electricity per resistance / heat pump water heater, fitted to EER's energy and stock
 COMMERCIAL_COP = 3.3  # assumed, only to split EER's commercial heating growth between equipment types
 LIGHT = ["passenger car", "passenger truck"]
-TRUCKS = ["light-commercial truck", "combination long-haul truck", "combination short-haul truck",
-          "single unit long-haul truck", "single unit short-haul truck", "refuse truck", "motor home",
-          "motorcycle", "school bus", "transit bus", "other bus"]
+TRUCKS = {"light_commercial_twh": ["light-commercial truck", "motorcycle"],
+          "medium_twh": ["single unit short-haul truck", "refuse truck", "motor home", "other bus"],
+          "regional_twh": ["combination short-haul truck"],
+          "long_haul_twh": ["combination long-haul truck", "single unit long-haul truck"],
+          "transit_bus_twh": ["transit bus"], "school_bus_twh": ["school bus"]}
 
 
 def sheet(path, name):
@@ -127,8 +129,11 @@ def vehicles(stock, twh):
     phev = d[d["tech"].str.endswith("_phev")].groupby("state")[YEARS].sum()
     n = (bev + ev.PHEV_SHARE * phev).astype(float).reindex(c.STATES)
     light = twh.loc[LIGHT].groupby(level="state").sum().reindex(c.STATES)
-    trucks = twh.loc[TRUCKS].groupby(level="state").sum().reindex(c.STATES)
-    return stack(light_duty_vehicles=n, kwh_per_vehicle=light * 1e9 / n, truck_bus_twh=trucks)
+    return stack(light_duty_vehicles=n, kwh_per_vehicle=light * 1e9 / n)
+
+
+def trucks(twh):
+    return stack(**{k: twh.loc[v].groupby(level="state").sum().reindex(c.STATES) for k, v in TRUCKS.items()})
 
 
 def stack(**values):
@@ -147,7 +152,8 @@ if __name__ == "__main__":
     note = ("# From EER's Annual Decarbonization Perspective 2024, Current Policy scenario, by adp_stock.py. "
             "Do not edit; copy to a new scenario.\n")
     for name, t in {"heating": home_heating(stock), "commercial_heating": commercial_heating(stock, twh),
-                    "end_uses": water_heating(stock), "evs": vehicles(stock, twh)}.items():
+                    "end_uses": water_heating(stock), "evs": vehicles(stock, twh),
+                    "trucks": trucks(twh)}.items():
         keys = ["planning_year", "state", *scenario.KEYS.get(name, [])]
         with open(folder / f"{name}.csv", "w") as f:
             f.write(note)

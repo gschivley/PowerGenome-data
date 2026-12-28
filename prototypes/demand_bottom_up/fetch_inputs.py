@@ -48,6 +48,9 @@ FILES = {
        for y in (2022, 2023)},
     "qcew/2023_annual_by_industry.zip":
         "https://data.bls.gov/cew/data/files/2023/csv/2023_annual_by_industry.zip",
+    # NREL: when trucks and buses are parked at their depots (telematics summary)
+    "nrel_fleets/MHDV_Operations_Summaries.xlsx":
+        "https://data.nlr.gov/system/files/231/1709657061-MHDV_Operations_Summaries.xlsx",
     # NREL dsgrid: EV charging (TEMPO) and non-building state hourly loads (2012 weather)
     "tempo/reference.parquet": TEMPO,
     **{f"dsgrid/{n}.dsg": f"{DSGRID}/{n}.dsg" for n in

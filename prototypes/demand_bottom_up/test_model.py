@@ -82,7 +82,8 @@ def case(tmp_path, monkeypatch):
     import scenario
     years = scenario.PLANNING_YEARS
     rows = pd.MultiIndex.from_product([years, outages.c.STATES], names=["planning_year", "state"])
-    values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0, 0.1),
+    values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0),
+              "trucks": (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5),
               "commercial_heating": (0.0, 0.0),
               "data_centers": (100.0, 0.5, 0.4, 1.0)}
     ref = {k: pd.DataFrame([v] * len(rows), rows, scenario.VALUES[k]).reset_index()
@@ -171,20 +172,21 @@ def test_cooling_lag_delays_but_keeps_energy():
     assert 1 <= (y[240:264].idxmax() - x[240:264].idxmax()) <= 3
 
 
-def test_commercial_heat_pumps_lean_harder_on_cold_hours(monkeypatch):
+def test_commercial_heating_uses_the_heat_pump_simulation(monkeypatch):
     import project
     index = pd.date_range("2023-01-01", periods=100, freq="h", tz="UTC")
-    t = pd.Series(np.linspace(-20, 15, 100), index)
     monkeypatch.setattr(project, "weather_index", lambda: index)
-    monkeypatch.setattr(project.c, "weather", lambda s: pd.DataFrame({"t": t}))
 
     class Response:
-        def __init__(self, *a): pass
-        def predict(self, i): return pd.DataFrame({"heating": 20.0 - t})
+        def __init__(self, sector, state, folder=None, uses=None):
+            self.peak = 9.0 if folder == project.COMMERCIAL_HEAT_PUMPS else 4.0
+
+        def predict(self, i):
+            return pd.DataFrame({"heating": np.r_[self.peak, np.ones(99)]}, index=i)
     monkeypatch.setattr(project.shapes, "Response", Response)
     hp, res = project.commercial_heating("OH")
     assert np.isclose(hp.mean(), 1) and np.isclose(res.mean(), 1)
-    assert hp[0] > res[0] and hp[-1] < res[-1]
+    assert hp[0] > res[0] > 1
 
 
 def test_eer_technologies_are_sorted_by_kind():
@@ -193,3 +195,35 @@ def test_eer_technologies_are_sorted_by_kind():
     assert kind("Reference Natural Gas Heat Pump  - Heating") == "other"
     assert kind("Commercial Electric Boiler") == kind("Reference Electric Furnace") == "resistance"
     assert kind("Electric Hybrid Commercial Gas Boiler") == "other"
+
+
+@pytest.fixture
+def depot(monkeypatch):
+    """Depot charging only at 2 am local time; weekends use half the energy."""
+    import trucks
+    night = pd.DataFrame({k: np.eye(24)[2] for k in trucks.TYPES})
+    weekend = pd.Series(0.5, [*trucks.TYPES, "en_route"])
+    monkeypatch.setattr(trucks, "profiles", lambda: (night, weekend))
+    return trucks
+
+
+def test_truck_charging_before_noon_belongs_to_the_previous_day(depot):
+    index = outages.c.hours(2023)
+    s = depot.shapes("OH", index)["regional"]
+    s = s[s > 0]
+    local = s.index.tz_convert("America/New_York")
+    june = local.month == 6
+    by_day = s[june & (local.day != 20)].groupby(local[june & (local.day != 20)].dayofweek).mean()
+    assert np.allclose(by_day / by_day.max(), [0.5, 1, 1, 1, 1, 1, 0.5])
+
+
+def test_truck_load_keeps_energy_and_moves_long_haul_to_daytime(depot):
+    index = outages.c.hours(2023)
+    s = depot.shapes("TX", index)
+    row = pd.Series(1.0, depot.COLUMNS)
+    noon = s.index.tz_convert("America/Chicago").hour == 12
+    for share in (0.0, 1.0):
+        load = depot.load(s, pd.concat([row, pd.Series({"long_haul_en_route_share": share})]))
+        assert np.isclose(load.sum() / 1e6, 6 * 8760 / 8766)
+        assert (load[noon].mean() > 0) == (share > 0)
+    assert np.isclose(depot.ROAD.sum(), 1)

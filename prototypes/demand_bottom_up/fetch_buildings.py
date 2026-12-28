@@ -10,7 +10,10 @@ Output: data/buildings/{res,com}_{state}.parquet, MWh per hour, columns "end use
 
 `--weather 2012` fetches the same baseline buildings run on 2012 weather into data/buildings2012;
 only the out-of-sample test in shapes.py uses it. `--upgrade 4 --sectors res` fetches homes refitted with
-cold climate heat pumps into data/buildings_up4, which project.py uses for the shape of future heating.
+cold climate heat pumps into data/buildings_up4, which project.py uses for the shape of future heating;
+`--upgrade 55 --sectors com` does the same for businesses (variable speed heat pumps, 17 GB streamed), and 57
+for standard heat pumps. The release's lookup file swaps 56 and 57 (KI-030): in the data, 56 is the package
+with insulation. Package numbers differ between releases, so California uses R3 here.
 """
 
 import argparse
@@ -51,7 +54,7 @@ def list_files(sector, state, year, upgrade=0):
     if year == 2012:
         release = RELEASES_2012[sector]
     else:
-        release = COM_CA if (sector, state) == ("com", "CA") else RELEASES[sector]
+        release = COM_CA if (sector, state, upgrade) == ("com", "CA", 0) else RELEASES[sector]
     prefix = f"{ROOT}/{release}/timeseries_aggregates/by_state/upgrade={upgrade}/state={state}/"
     xml = get(f"{BUCKET}/", params={"list-type": 2, "prefix": prefix}).text
     return [k for k in re.findall(r"<Key>([^<]+\.csv)</Key>", xml)]
@@ -98,7 +101,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--weather", type=int, default=2018, choices=(2012, 2018))
-    ap.add_argument("--upgrade", type=int, default=0, help="retrofit package; 4 = cold climate heat pumps")
+    ap.add_argument("--upgrade", type=int, default=0, help="retrofit package, see above")
     ap.add_argument("--sectors", nargs="+", default=["res", "com"])
     ap.add_argument("--states", nargs="+", default=STATES)
     args = ap.parse_args()

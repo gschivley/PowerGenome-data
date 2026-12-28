@@ -27,7 +27,12 @@ end_uses.csv      sector, end_use        as in build.py; `all` for every end use
                   stock, efficiency      energy changes by stock / efficiency
 evs.csv           light_duty_vehicles    battery EVs; a plug-in hybrid counts as 0.4
                   kwh_per_vehicle        per year, averaged over weather years and the nation
-                  truck_bus_twh
+trucks.csv        light_commercial_twh   class 2b-3 trucks and vans
+                  medium_twh             class 4-7 trucks
+                  regional_twh           class 8 trucks that return to a depot
+                  long_haul_twh          class 8 trucks on long trips
+                  transit_bus_twh, school_bus_twh
+                  long_haul_en_route_share  charged during the day on the road; the rest overnight
 """
 
 import sys
@@ -40,6 +45,7 @@ import common as c
 import data_centers
 import ev
 import stock
+import trucks
 
 PLANNING_YEARS = (2025, 2030, 2035, 2040, 2045, 2050)
 FOLDER = c.HERE / "scenarios"
@@ -49,7 +55,8 @@ VALUES = {
     "commercial_heating": ["heat_pump_twh", "resistance_twh"],
     "data_centers": ["capacity_mw", "utilization", "evaporative_share", "cooling_efficiency"],
     "end_uses": ["stock", "efficiency"],
-    "evs": ["light_duty_vehicles", "kwh_per_vehicle", "truck_bus_twh"]}
+    "evs": ["light_duty_vehicles", "kwh_per_vehicle"],
+    "trucks": [*trucks.COLUMNS, "long_haul_en_route_share"]}
 KEYS = {"data_centers": ["county"], "end_uses": ["sector", "end_use"]}
 END_USES = {
     "residential": "cooling water fans refrigerator freezer dryer washer dishwasher cooking "
@@ -101,9 +108,9 @@ def reference():
             "utilization": UTILIZATION, "evaporative_share": data_centers.EVAP_SHARE,
             "cooling_efficiency": 1.0}).assign(planning_year=y))
         light, heavy = project.ev_energy(y)
+        out["trucks"].append(heavy.assign(planning_year=y, long_haul_en_route_share=trucks.EN_ROUTE_SHARE))
         kwh = stock.ev_kwh_per_vehicle(ev.PHEV_SHARE, y)
-        out["evs"].append(pd.DataFrame({"light_duty_vehicles": light * 1e9 / kwh, "kwh_per_vehicle": kwh,
-                                        "truck_bus_twh": heavy}).assign(planning_year=y))
+        out["evs"].append(pd.DataFrame({"light_duty_vehicles": light * 1e9 / kwh, "kwh_per_vehicle": kwh}).assign(planning_year=y))
     tables = {k: pd.concat(v).rename_axis("state").reset_index() for k, v in out.items() if v}
     tables["end_uses"] = pd.DataFrame(
         [("US", y, s, u, 1.0, 1.0) for s, uses in END_USES.items() for u in uses.split()
@@ -151,7 +158,7 @@ def _path(rows, value):
 def load(name=None):
     """Tables for a scenario, indexed by (state, planning year[, county]); end uses as multipliers."""
     ref, out = reference(), {}
-    for table in ("heating", "commercial_heating", "evs"):
+    for table in ("heating", "commercial_heating", "evs", "trucks"):
         base = ref[table].set_index(["state", "planning_year"])[VALUES[table]].astype(float)
         mine = _read(name, table) if name else None
         if mine is not None:
