@@ -1,7 +1,7 @@
 """Compare with the EER demand profiles published for ReEDS (doi.org/10.5281/zenodo.18435264).
 
     uv run python compare_reeds.py history    # EER and this model against EIA-930, 2023
-    uv run python compare_reeds.py future     # 2025-2050, three EER cases
+    uv run python compare_reeds.py future [SCENARIO]    # 2025-2050, three EER cases
 
 EER's profiles are end-use load at the meter, before rooftop solar, stamped at the end of each hour in
 UTC-6; 48 states without DC. This model's projections are on the same basis and are put on the same
@@ -94,6 +94,7 @@ def describe(load, label, planning_year):
 
 
 def future(folder="aeo_reference"):
+    tag = "" if folder == "aeo_reference" else f"_{folder}"
     national, states, shape, profile = [], [], [], []
     for p in PLANNING_YEARS:
         mine = ours(p, folder)
@@ -114,15 +115,15 @@ def future(folder="aeo_reference"):
                 shape.append(pd.DataFrame({"corr": o.corrwith(d), "mean_ratio": o.mean() / d.mean()})
                              .assign(case=label, planning_year=p))
     n = pd.DataFrame(national)
-    n.to_csv(c.RESULTS / "reeds_national.csv", index=False)
-    pd.concat(states).rename_axis("state").to_csv(c.RESULTS / "reeds_states.csv")
+    n.to_csv(c.RESULTS / f"reeds_national{tag}.csv", index=False)
+    pd.concat(states).rename_axis("state").to_csv(c.RESULTS / f"reeds_states{tag}.csv")
     s = pd.concat(shape).rename_axis("state")
-    s.to_csv(c.RESULTS / "reeds_shape.csv")
-    pd.concat(profile).to_csv(c.RESULTS / "reeds_profiles.csv", index=False)
+    s.to_csv(c.RESULTS / f"reeds_shape{tag}.csv")
+    pd.concat(profile).to_csv(c.RESULTS / f"reeds_profiles{tag}.csv", index=False)
     print(n.round(2).to_string())
     print(s.groupby(["case", "planning_year"])["corr"].describe()[["min", "50%", "max"]].round(3).to_string())
 
 
 if __name__ == "__main__":
     c.RESULTS.mkdir(exist_ok=True)
-    {"history": history, "future": future}[sys.argv[1]]()
+    {"history": history, "future": future}[sys.argv[1]](*sys.argv[2:])

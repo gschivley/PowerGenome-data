@@ -14,6 +14,9 @@ heating.csv       heat_pump_share        homes with a heat pump as main heating,
                   from_resistance        share of added heat pumps replacing electric resistance heat;
                                          the rest replace gas, oil and propane and add load
                   heat_pump_efficiency   of all heat pumps
+commercial_heating.csv  electric heating added to today's in businesses; the reference is 0
+                  heat_pump_twh          a year, average weather; per state, so avoid US rows
+                  resistance_twh         electric boilers, furnaces and heaters
 data_centers.csv  county                 5-digit FIPS or any label; blank = whole state. Rows for a
                                          state replace that state's total, so list all its counties
                   capacity_mw            IT capacity
@@ -43,6 +46,7 @@ FOLDER = c.HERE / "scenarios"
 UTILIZATION = 0.5  # LBNL-2001637 puts servers near half of rated power
 VALUES = {
     "heating": ["heat_pump_share", "from_resistance", "heat_pump_efficiency"],
+    "commercial_heating": ["heat_pump_twh", "resistance_twh"],
     "data_centers": ["capacity_mw", "utilization", "evaporative_share", "cooling_efficiency"],
     "end_uses": ["stock", "efficiency"],
     "evs": ["light_duty_vehicles", "kwh_per_vehicle", "truck_bus_twh"]}
@@ -90,6 +94,8 @@ def reference():
     it = data_centers.it_load(project.BASE)
     for y in PLANNING_YEARS:
         out["heating"].append(_reference_heating(y).assign(planning_year=y))
+        out["commercial_heating"].append(pd.DataFrame(
+            0.0, c.STATES, VALUES["commercial_heating"]).assign(planning_year=y))
         out["data_centers"].append(pd.DataFrame({
             "county": "", "capacity_mw": it * project.data_center_growth(y) / UTILIZATION,
             "utilization": UTILIZATION, "evaporative_share": data_centers.EVAP_SHARE,
@@ -145,7 +151,7 @@ def _path(rows, value):
 def load(name=None):
     """Tables for a scenario, indexed by (state, planning year[, county]); end uses as multipliers."""
     ref, out = reference(), {}
-    for table in ("heating", "evs"):
+    for table in ("heating", "commercial_heating", "evs"):
         base = ref[table].set_index(["state", "planning_year"])[VALUES[table]].astype(float)
         mine = _read(name, table) if name else None
         if mine is not None:

@@ -26,6 +26,7 @@ solar, averages over 15 weather years:
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
 | This model, AEO2025 Reference | 4,055 | 5,988 | 1,006 | 810 |
+| This model, EER Current Policy stock | 4,075 | 6,988 | 1,108 | 1,009 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -102,6 +103,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
 | `calibrate.py` | Heating, cooling and base multipliers from monthly sales |
 | `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
+| `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
 | `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
 | `compare_reeds.py`, `plots.py` | EER profiles published for ReEDS, 2023 and 2025 to 2050; figures |
 
@@ -147,12 +149,29 @@ the exported table has each state's.)
 - `heating.csv`: share of homes heated by heat pumps, what they replace, efficiency. The share changes
   both energy and shape: `inputs/heating_stock.csv` has each state's electricity use for today's
   systems and for the same homes with a cold climate heat pump.
+- `commercial_heating.csv`: electricity of heat pumps and of resistance heat added in businesses, TWh by state.
 - `end_uses.csv`: stock and efficiency for any other end use, by state or nationally.
 - `evs.csv`: vehicles, kWh per vehicle, truck and bus energy.
 
-Two scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
+Three scenarios are included. `example` shows the table formats. `high_heat_pumps` takes every state from
 today's share to 60% of homes in 2050: the national winter peak rises from 810 to 868 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
+
+`eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
+published none with the ReEDS profiles; this is its closest scenario to IRA low, not the same one.
+`adp_stock.py` builds the tables from EER's workbook (after a reference run of `project.py`):
+
+```bash
+uv run --with python-calamine python adp_stock.py ADP2024_detailed_output_data.xlsx
+uv run python project.py --scenario eer_current_policy
+uv run python compare_reeds.py future eer_current_policy
+```
+
+It takes home heat pumps, water heaters and cars from EER's stock, and energy per car, truck and bus energy and
+added commercial heating from EER's energy. Data centers, industry and cooling stay at AEO. In 2050 the
+winter peak is 1,009 GW (IRA low: 992) and the median state correlation with IRA low is 0.91 (reference:
+0.86). Energy is 8% above IRA low. Of the 198 GW added to the reference winter peak, trucks and buses are 86, cars
+39, home heating 34, commercial heating 32 and water heating 10. 15 states peak in winter; in IRA low 29 do.
 
 `scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
 
@@ -170,8 +189,13 @@ third of the way to EER's IRA low case, and 14 states peak in winter instead of 
   irrigation (Idaho's July is 1.7 times its average month). It is not weather dependent.
 - **Industry by state.** dsgrid is 2012 and employment is a weak guide to electricity use.
 - **Street lighting** uses 60% of dsgrid's 2012 energy, for LED conversions.
-- **Crypto mining** is not a separate load. Trucks and buses are in the projections, with a flat shape.
-- **Commercial heat pumps** have no share of their own; AEO's commercial electric heating barely changes.
+- **Crypto mining** is not a separate load.
+- **Commercial heat pumps** are only in scenarios that add them (`commercial_heating.csv`). Their shape is
+  ComStock's electric heating today divided by a typical efficiency curve, not a heat pump simulation. With
+  no efficiency curve the 2050 winter peak of `eer_current_policy` is 8 GW lower.
+- **Hybrid heat pumps** count as full heat pumps, which overstates load in extreme cold. EER's 2050 stock has
+  them in about 6% of homes and 14% of commercial heating.
+- **Trucks and buses** are flat through the day, which matters more with EER's stock (727 TWh in 2050).
 - **Rooftop solar** is not in any output: PowerGenome models it as a separate resource. EIA sales and
   metered load are net of it, so calibration and scoring use EIA monthly generation shaped by ERA5
   sunshine to put both on the same basis.
@@ -181,6 +205,7 @@ third of the way to EER's IRA low case, and 14 states peak in winter instead of 
 - EER method: [Net-Zero America Annex A2](https://netzeroamerica.princeton.edu/img/NZA%20Annex%20A2%20-%20Technical%20appendix%20to%20EER%20report.pdf);
   [EnergyPATHWAYS code](https://github.com/energyPATHWAYS/EnergyPATHWAYS);
   [EER load shapes shared by UCS](https://github.com/ucsusa/eer_load_shapes)
+- EER stock: Annual Decarbonization Perspective 2024, detailed output data workbook, Evolved Energy Research
 - Annual energy: [AEO2025](https://www.eia.gov/outlooks/aeo/);
   [EIA-861M](https://www.eia.gov/electricity/data/eia861m/); [EIA-861](https://www.eia.gov/electricity/data/eia861/)
 - Hourly load: [EIA-930](https://www.eia.gov/electricity/gridmonitor/)

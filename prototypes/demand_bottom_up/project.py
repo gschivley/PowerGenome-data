@@ -10,6 +10,7 @@ Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibra
 3. State growth differs by Census division as in AEO, within each sector. Inside a division, states
    grow alike. End uses keep AEO's national totals.
 4. New heat pumps change the shape of home heating, using ResStock's cold climate heat pump package.
+   Businesses can add heat pumps or resistance heat (none in the reference).
 5. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
    household counts by 2050. Trucks and buses are flat through the day.
 6. Data centers grow with AEO's commercial computing. States keep their 2023 shares.
@@ -97,6 +98,18 @@ def heat_pump_heating(state):
     r = shapes.Response("res", state, folder="buildings_up4", uses=["heating"])
     h = r.predict(weather_index())["heating"]
     return (h / h.mean()).to_numpy(dtype="float32")
+
+
+def commercial_heating(state):
+    """Shapes of added electric heating in businesses, mean 1: (heat pump, resistance).
+
+    Resistance heat follows ComStock's electric heating today. Heat pumps divide that by an efficiency
+    that falls with temperature: typical cold climate values with electric backup, not a fit.
+    """
+    index = weather_index()
+    heat = shapes.Response("com", state).predict(index)["heating"].to_numpy()
+    cop = np.interp(c.weather(state)["t"].reindex(index), [-25, -15, -8, 0, 8, 15], [1.0, 1.4, 2.0, 2.6, 3.4, 3.9])
+    return [(x / x.mean()).astype("float32") for x in (heat / cop, heat)]
 
 
 def use_growth(year):
@@ -209,6 +222,8 @@ def second_pass(args):
     index = weather_index()
     base = pd.read_parquet(TMP / f"{state}.parquet")
     hp = heat_pump_heating(state)
+    added = case["commercial_heating"]
+    com_hp, com_res = commercial_heating(state) if added.to_numpy().any() else (0.0, 0.0)
     charge, cold = ev.shape(state, index)
     weather = c.weather(state).reindex(index)
     totals = {}
@@ -220,6 +235,8 @@ def second_pass(args):
         h = df["residential|heating"]
         h = h / sum(scenario.heating_energy(ref.loc[y], state))
         df["residential|heating"] = kept * h + gained * h.mean() * hp
+        df["commercial|heating"] += (added.loc[y, "heat_pump_twh"] * com_hp
+                                     + added.loc[y, "resistance_twh"] * com_res) * 1e6 / 8766
         out = df.T.groupby(groups).sum().T
         it, cooling = data_center_load(case["data_centers"].loc[y], weather)
         out["data_center_it"], out["data_center_cooling"] = it.sum(), cooling.sum(axis=1)

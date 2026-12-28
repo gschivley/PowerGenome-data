@@ -83,6 +83,7 @@ def case(tmp_path, monkeypatch):
     years = scenario.PLANNING_YEARS
     rows = pd.MultiIndex.from_product([years, outages.c.STATES], names=["planning_year", "state"])
     values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0, 0.1),
+              "commercial_heating": (0.0, 0.0),
               "data_centers": (100.0, 0.5, 0.4, 1.0)}
     ref = {k: pd.DataFrame([v] * len(rows), rows, scenario.VALUES[k]).reset_index()
            for k, v in values.items()}
@@ -168,3 +169,27 @@ def test_cooling_lag_delays_but_keeps_energy():
     y = x.ewm(halflife=shapes.COOLING_LAG["res"]).mean()
     assert abs(y.sum() / x.sum() - 1) < 0.02
     assert 1 <= (y[240:264].idxmax() - x[240:264].idxmax()) <= 3
+
+
+def test_commercial_heat_pumps_lean_harder_on_cold_hours(monkeypatch):
+    import project
+    index = pd.date_range("2023-01-01", periods=100, freq="h", tz="UTC")
+    t = pd.Series(np.linspace(-20, 15, 100), index)
+    monkeypatch.setattr(project, "weather_index", lambda: index)
+    monkeypatch.setattr(project.c, "weather", lambda s: pd.DataFrame({"t": t}))
+
+    class Response:
+        def __init__(self, *a): pass
+        def predict(self, i): return pd.DataFrame({"heating": 20.0 - t})
+    monkeypatch.setattr(project.shapes, "Response", Response)
+    hp, res = project.commercial_heating("OH")
+    assert np.isclose(hp.mean(), 1) and np.isclose(res.mean(), 1)
+    assert hp[0] > res[0] and hp[-1] < res[-1]
+
+
+def test_eer_technologies_are_sorted_by_kind():
+    from adp_stock import kind
+    assert kind("ASHP Hybrid - Reference Natural Gas Furnace") == "heat_pump"
+    assert kind("Reference Natural Gas Heat Pump  - Heating") == "other"
+    assert kind("Commercial Electric Boiler") == kind("Reference Electric Furnace") == "resistance"
+    assert kind("Electric Hybrid Commercial Gas Boiler") == "other"
