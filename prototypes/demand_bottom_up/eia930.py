@@ -1,7 +1,7 @@
 """EIA-930 hourly demand for regions that line up with whole states.
 
 A region is a set of balancing areas (or their subregions) and the share of each state's 2023 retail
-sales served inside them (EIA-861), so the model's states can be added up to match the meter.
+sales, by sector, served inside them (EIA-861), so the model's states can be added up to match the meter.
 """
 
 from functools import lru_cache
@@ -40,14 +40,36 @@ REGIONS = {
 }
 
 
+SECTORS = {"residential": "Megawatthours", "commercial": "Megawatthours.1", "industrial": "Megawatthours.2",
+           "transportation": "Megawatthours.3", "total": "Megawatthours.4"}
+
+
+def _number(x):
+    return pd.to_numeric(x, errors="coerce").fillna(0)
+
+
 @lru_cache(maxsize=None)
-def sales_shares():
-    """Share of each state's 2023 sales by balancing area (bundled plus delivery-only sales)."""
+def shares():
+    """Share of each state's 2023 sales by balancing area: one column per sector, "total", and "solar".
+
+    Sales are bundled plus delivery-only. Solar is net-metered capacity. An area's mix can be far from its
+    state's: PNM has 60% of New Mexico's home sales, 32% of industrial sales and three quarters of the solar.
+    Western Wisconsin (Northern States Power and Dairyland's cooperatives) is its own area, "MISO:LRZ1",
+    because EIA-930's zone for Michigan and Wisconsin leaves it out."""
     d = pd.read_excel(c.RAW / "eia861/2023/Sales_Ult_Cust_2023.xlsx", sheet_name="States", header=2)
     d = d[d["Service Type"].isin(["Bundled", "Delivery"])]
-    mwh = pd.to_numeric(d["Megawatthours.4"], errors="coerce").fillna(0)
-    t = mwh.groupby([d["State"], d["BA Code"].str.strip()]).sum().unstack(fill_value=0)
-    return t.div(t.sum(axis=1), axis=0).reindex(c.STATES)
+    area = d["BA Code"].str.strip()
+    west = (d["State"] == "WI") & ((d["Ownership"] == "Cooperative")
+                                   | d["Utility Name"].str.startswith("Northern States Power"))
+    mwh = pd.DataFrame({k: _number(d[v]) for k, v in SECTORS.items()})
+    t = mwh.groupby([d["State"].rename("state"), area.mask(west, "MISO:LRZ1").rename("area")]).sum()
+    n = pd.read_excel(c.RAW / "eia861/2023/Net_Metering_2023.xlsx", sheet_name=0, header=2)
+    mw = _number(n["Total"]) * n["Type"].map({"DC": 0.8}).fillna(1)
+    t["solar"] = mw.groupby([n["State"].rename("state"), n["BA Code"].str.strip().rename("area")]).sum()
+    t["solar"] = t["solar"].fillna(0).clip(lower=0)
+    whole = t.groupby("state").transform("sum")
+    t = (t / whole.where(whole > 0)).astype(float)
+    return t.apply(lambda x: x.fillna(t["total"]))
 
 
 def clean(s):
@@ -57,6 +79,17 @@ def clean(s):
     s = s.where((s < 2.6 * med) & (s > 0.3 * med))
     jump = (s / s.rolling(5, center=True, min_periods=2).median() - 1).abs()
     return s.where(jump < 0.3)
+
+
+@lru_cache(maxsize=None)
+def solar_plants(year, area):
+    """MW from the metered solar plants of a balancing area."""
+    use = ["Balancing Authority", "UTC Time at End of Hour", "Net Generation (MW) from Solar"]
+    d = pd.concat(pd.read_csv(c.RAW / f"eia930/BAL_{year}_{h}.csv", thousands=",", low_memory=False, usecols=use)
+                  for h in ("Jan_Jun", "Jul_Dec"))
+    d = d[d[use[0]] == area]
+    time = pd.to_datetime(d[use[1]], format="%m/%d/%Y %I:%M:%S %p", utc=True) - pd.Timedelta(hours=1)
+    return pd.Series(d[use[2]].astype(float).to_numpy(), index=time).groupby(level=0).mean().reindex(c.hours(year))
 
 
 @lru_cache(maxsize=None)
@@ -82,10 +115,13 @@ def areas(year):
 
 
 def region(year, name):
-    """(observed MW, {state: share of that state's load inside the region})."""
+    """(observed MW, share of each state's sales by sector and of its solar inside the region)."""
     parts, codes, states = REGIONS[name]
     a = areas(year)
     obs = a[[p for p in parts if p in a and a[p].notna().mean() > 0.4]]
-    share = sales_shares()[[k for k in codes if k in sales_shares()]].sum(axis=1)
-    share = share[share > 0.002] if states is None else share[states]
-    return obs.sum(axis=1, min_count=obs.shape[1]), share[np.isfinite(share)].to_dict()
+    if name == "MISO":
+        codes = [*codes, "MISO:LRZ1"]
+    t = shares()
+    share = t[t.index.get_level_values("area").isin(codes)].groupby("state").sum()
+    share = share[share["total"] > 0.002] if states is None else share.loc[states]
+    return obs.sum(axis=1, min_count=obs.shape[1]), share[share.index.isin(c.STATES)]

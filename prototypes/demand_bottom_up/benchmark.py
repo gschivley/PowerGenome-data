@@ -7,6 +7,7 @@ are compared after adding back the energy that customers without power would hav
 """
 
 import argparse
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -40,8 +41,9 @@ def by_sector(df, state, year):
     out = pd.DataFrame({s: df.loc[:, col == s].sum(axis=1) for s in SECTOR})
     out["residential"] += EV_HOME * df["ev|light_duty"]
     out["commercial"] += (1 - EV_HOME) * df["ev|light_duty"]
-    for s, share in solar_mix(year).loc[state].items():
-        out[s] += share * df[SOLAR]
+    if SOLAR in df:
+        for s, share in solar_mix(year).loc[state].items():
+            out[s] += share * df[SOLAR]
     return out
 
 
@@ -58,26 +60,74 @@ def solar_mix(year):
 _MIX = {}
 
 
-# Solar that lowers ISO-NE's metered load, as a multiple of EIA's small-scale solar. ISO-NE counts many
-# Massachusetts and Rhode Island projects as supply, and Vermont's 1-5 MW plants as lower load. From
-# `solar_seen(2022)`; the other three states are near 1. This changes only what is scored, never the model.
-SOLAR_SEEN = {"VT": 2.5, "RI": 0.2, "MA": 0.45}
+# Behind-the-meter solar in ISO-NE's load, MW AC on 1 July: ISO-NE's 2023 and 2024 PV forecasts, peak reduction by
+# state over the regional ratio of reduction to capacity. ISO-NE counts many projects as supply, so this is less
+# than EIA's small-scale capacity in most states. In Vermont it is more: 1-5 MW plants lower load there.
+BEHIND_METER = {2022: ({"CT": 194.2, "MA": 482.0, "ME": 44.5, "NH": 49.2, "RI": 26.2, "VT": 140.8}, 0.295),
+                2023: ({"CT": 222.3, "MA": 538.9, "ME": 65.7, "NH": 58.9, "RI": 35.7, "VT": 137.4}, 0.273)}
 
 
-def metered(df, state):
-    """Model load as the grid operator's meters would see it, MW at the customer."""
-    return df.sum(axis=1) + (SOLAR_SEEN.get(state, 1) - 1) * df[SOLAR]
+@lru_cache(maxsize=None)
+def solar_seen(year, state):
+    """Solar that lowers the state's metered load, as a multiple of EIA's small-scale solar."""
+    reduction, ratio = BEHIND_METER.get(year, ({}, 1))
+    if state not in reduction:
+        return 1.0
+    raw = pd.read_excel(c.RAW / f"eia861m/small_scale_solar_{year}.xlsx",
+                        sheet_name="Monthly Totals- States", header=None)
+    july = raw[(raw[2] == state) & (pd.to_numeric(raw[1], errors="coerce") == 7)]
+    return reduction[state] / ratio / float(july[7].iloc[0])
 
 
-def solar_seen(year, states=("ME", "NH", "VT", "CT", "RI", "MA")):
+@lru_cache(maxsize=None)
+def winter_solar(year, state):
+    """By month, output of New England's metered solar plants over EIA's estimate for small solar, 1 in summer.
+
+    Each is first divided by the month's sunshine and by its own May to August level. In January EIA has small solar
+    making 1.6 to 1.8 times as much per unit of sunshine as in summer, but metered plants make 0.9 to 1.05 times,
+    probably because of snow. Only December to March are changed, and only in what is scored."""
+    out = pd.Series(1.0, range(1, 13))
+    if state in BEHIND_METER[2022][0]:
+        index = c.hours(year)
+        month = index.tz_convert(c.TZ[state]).month
+        sun = c.weather("MA")["ghi"].reindex(index).groupby(month).sum()  # where most plants are
+        plants = eia930.solar_plants(year, "ISNE").groupby(month).sum() / sun
+        small = build.solar(year, "MA", index).groupby(month).sum() / sun
+        ratio = (plants / plants.loc[5:8].mean()) / (small / small.loc[5:8].mean())
+        out.loc[[12, 1, 2, 3]] = ratio.loc[[12, 1, 2, 3]]
+    return out
+
+
+def seen_solar(df, state, year, share):
+    """Solar as the region's meters see it, MW (negative)."""
+    month = df.index.tz_convert(c.TZ[state]).month
+    return df[SOLAR] * share["solar"] * solar_seen(year, state) * winter_solar(year, state).loc[month].to_numpy()
+
+
+WHOLE = pd.Series(1.0, [*SECTOR, "solar"])
+
+
+def metered(df, state, year, share=WHOLE):
+    """Model load as the grid operator's meters would see it, MW at the customer, for `share` of the state."""
+    gross = by_sector(df.drop(columns=SOLAR), state, year)
+    return (gross * share[list(SECTOR)]).sum(axis=1) + seen_solar(df, state, year, share)
+
+
+def metered_total(gross, df, state, year, share=WHOLE):
+    """The same for a model without sectors (EER's), given this model's `df` for the solar and the sector mix."""
+    mine = by_sector(df.drop(columns=SOLAR), state, year)
+    inside = (mine * share[list(SECTOR)]).sum(axis=1) / mine.sum(axis=1)
+    return gross * inside + seen_solar(df, state, year, share)
+
+
+def solar_response(year, states=("ME", "NH", "VT", "CT", "RI", "MA", "NM")):
     """Response of metered load to sunshine, as a multiple of that of the modelled small-scale solar.
-
-    Regression within each month, hour and day type for 9 am to 3 pm, with temperature and humidity."""
+    A check on `solar_seen` from metered load; nothing uses it. Regression within each month, hour and day type for 9 am to 3 pm, with temperature and humidity."""
     out = {}
     for s in states:
-        obs, _ = eia930.region(year, s)
+        obs, share = eia930.region(year, s)
         w, cal = c.weather(s).reindex(obs.index), c.calendar(obs.index, s)
-        solar = -build.solar(year, s, obs.index)
+        solar = -build.solar(year, s, obs.index) * share.loc[s, "solar"]
         ok = ~outages.mask(year)[s] & obs.notna() & cal["hour"].between(9, 15)
         key = [cal["month"][ok], cal["hour"][ok], cal["daytype"].clip(upper=1)[ok]]
         x = pd.DataFrame({"ghi": w["ghi"], "t": w["t"], "t2": w["t"] ** 2, "hr": w["hr"]})[ok].astype(float)
@@ -123,12 +173,12 @@ def hourly(loads, year, regions=None):
     out = {}
     for name in regions or eia930.REGIONS:
         obs, share = eia930.region(year, name)
-        if set(share) - set(loads):
+        if set(share.index) - set(loads):
             continue
-        model = sum(busbar(metered(loads[s], s)) * k for s, k in share.items())
-        weight = pd.Series({s: k * loads[s].sum(axis=1).mean() for s, k in share.items()})
+        model = sum(busbar(metered(loads[s], s, year, k)) for s, k in share.iterrows())
+        weight = pd.Series({s: k["total"] * loads[s].sum(axis=1).mean() for s, k in share.iterrows()})
         # A region's hour is dropped when states with at least 5% of its load are affected.
-        bad = mask[list(share)].mul(weight / weight.sum()).sum(axis=1) >= 0.05
+        bad = mask[list(weight.index)].mul(weight / weight.sum()).sum(axis=1) >= 0.05
         out[name] = pd.DataFrame({"obs": obs, "model": model, "masked": bad})
     return out
 

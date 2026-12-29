@@ -15,12 +15,12 @@ absolute error after removing the annual energy difference.
 
 | 2023 against metered load | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
-| This model, uncalibrated | 0.894 | 8.2% | 14.0% |
-| This model, calibrated | 0.959 | 5.0% | 2.9% |
-| EER profiles from ReEDS | 0.957 | 5.4% | 2.0% |
+| This model, uncalibrated | 0.893 | 8.0% | 13.7% |
+| This model, calibrated | 0.961 | 5.1% | 3.0% |
+| EER profiles from ReEDS | 0.957 | 5.5% | 1.7% |
 
 Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Vermont
-(correlation 0.85), New Mexico (0.89) and Maine (0.89).
+(correlation 0.87), Michigan and Wisconsin (0.92) and New Mexico (0.93).
 
 Metered load is EIA-930 demand, except in Colorado and California, where it has faults.
 
@@ -38,6 +38,22 @@ show up an hour after California ISO reported them. It also counts batteries cha
 Changing the source took California's 2023 correlation from 0.84 to 0.90 with no change to the model. The rest of the gap was
 the model's: daytime load was too low because commercial schedules were flattened as in other states
 (`build.STATE_DAMPING`). Keeping them, a choice made on 2022, gives 0.94 in 2023. California still runs 3% below metered energy.
+
+**What is left, region by region.** These errors are about the same in 2022 and 2023. None has been tuned away:
+
+| Region | Correlation | What is left | Likely cause |
+|---|---|---|---|
+| Vermont | 0.87 | 6% to 11% low in winter, 12% high in May | Not known; perhaps small hydro that lowers metered load in spring |
+| Michigan and Wisconsin | 0.92 | 6% to 9% low from midnight to 4 am | Perhaps pumping at the Ludington storage plant, but daily hydro output does not confirm it |
+| New Mexico | 0.93 | 11% below metered energy; high on summer evenings, low on winter nights | Perhaps differences within the state: one weather series and one cooling stock serve both PNM and the hotter south |
+| Maine, New Hampshire, Rhode Island, Massachusetts | 0.93 to 0.95 | 3% to 10% low in July 2023 and on winter middays | Not known |
+| California | 0.94 | About 10% high from 5 to 9 pm, 5% to 8% low in the morning | Not known; it does not follow time-of-use hours, and solar timing is right |
+| Montana | 0.94 | Up to 9% low in summer | Not known |
+| All others | 0.95 or more | | |
+
+Two other changes were tried and dropped. Smaller day-to-night swings for home appliances and commercial lighting help
+about half the regions and hurt the rest. Rooftop solar shifted later would fit California and New England better, but the model's solar is
+already centered within 8 minutes of solar noon.
 
 **Cooling level.** Calibration to EIA sales raises cooling to 1.46 times AEO's. `cooling_check.py` tests that
 with data that did not set it: how metered load changes between hot and mild days of the same month. National
@@ -107,9 +123,12 @@ reduce demand. ORNL's EAGLE-I county records give the share of each state's cust
 - Masked hours are never scored. A region is masked when states with 5% or more of its load are.
 - Before comparing with EIA sales, energy that customers without power would have used is added back,
   and months where that exceeds 1% of a sector's sales are left out of the calibration.
-- ISO-NE's metered load does not net solar the way EIA counts it in Vermont, Rhode Island and
-  Massachusetts. `benchmark.SOLAR_SEEN` corrects the comparison for those three, for both models. It was
-  estimated on 2022, never touches the model's output, and leaves the median scores unchanged.
+- A region's share of a state is taken by sector and for solar separately (`eia930.shares`), because an area's mix can
+  be far from its state's. EER's totals get the same shares, using this model's sector mix.
+- ISO-NE counts much small solar as supply, not as lower load. `benchmark.solar_seen` uses its own count of capacity behind
+  the meter: 0.25 to 0.3 times EIA's in Rhode Island, 0.6 in Maine and about 3 in Vermont. `benchmark.winter_solar` also
+  lowers New England's solar from December to March to follow metered solar plants. EIA's estimate for small solar is too
+  high then, probably because of snow. Both apply to both models and never touch the model's output.
 - The model's own output has no outages in it: it is what would have been used.
 
 ## Run it
@@ -305,6 +324,8 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 - Hourly load: [EIA-930](https://www.eia.gov/electricity/gridmonitor/); [California ISO daily files](https://www.caiso.com/todays-outlook);
   [its peak load history](https://www.caiso.com/documents/californiaisopeakloadhistory.pdf) and
   [eclipse report](https://www.caiso.com/documents/performance-of-isos-system-during-october-14-2023-eclipse.pdf), used to check the clock
+- New England's solar behind the meter: ISO-NE's [2023](https://www.iso-ne.com/static-assets/documents/2023/04/2023_pv_forecast_final.pdf) and
+  [2024](https://www.iso-ne.com/static-assets/documents/100010/2024_pv_forecast_final_updated.pdf) PV forecasts
 - Colorado's hourly load: FERC Form 714, from Catalyst Cooperative's [PUDL](https://docs.catalyst.coop/pudl/) (CC BY 4.0)
 - Buildings: [ResStock and ComStock](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=nrel-pds-building-stock%2F)
 - Refrigeration: [Navigant for DOE, 2009](https://www1.eere.energy.gov/buildings/pdfs/commercial_refrigeration_equipment_research_opportunities.pdf), Table 3-1;

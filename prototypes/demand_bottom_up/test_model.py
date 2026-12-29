@@ -147,10 +147,20 @@ def test_heat_pumps_add_load_in_gas_states_and_save_in_resistance_states():
 
 
 def test_solar_seen_changes_only_the_solar_part(monkeypatch):
-    monkeypatch.setattr(benchmark, "SOLAR_SEEN", {"VT": 2.5})
-    d = pd.DataFrame({"residential|other": [10.0, 10], "solar|small_scale": [0.0, -2]})
-    assert benchmark.metered(d, "VT").tolist() == [10, 5]
-    assert benchmark.metered(d, "NY").tolist() == [10, 8]
+    monkeypatch.setattr(benchmark, "solar_seen", lambda year, state: {"VT": 2.5}.get(state, 1))
+    monkeypatch.setattr(benchmark, "winter_solar", lambda year, state: pd.Series(1.0, range(1, 13)))
+    d = pd.DataFrame({"residential|other": [10.0, 10], "ev|light_duty": 0.0, "solar|small_scale": [0.0, -2]},
+                     index=outages.c.hours(2023)[:2])
+    assert benchmark.metered(d, "VT", 2023).tolist() == [10, 5]
+    assert benchmark.metered(d, "NY", 2023).tolist() == [10, 8]
+
+
+def test_region_takes_each_sector_and_solar_by_its_own_share():
+    d = pd.DataFrame({"residential|other": [10.0], "industrial|steel": [20.0], "ev|light_duty": 0.0,
+                      "solar|small_scale": [-4.0]}, index=outages.c.hours(2023)[:1])
+    share = pd.Series({"residential": 0.5, "commercial": 1, "industrial": 0.25, "transportation": 0, "solar": 0.75})
+    assert benchmark.metered(d, "NM", 2023, share).tolist() == [5 + 5 - 3]
+    assert benchmark.metered_total(pd.Series([60.0], d.index), d, "NM", 2023, share).tolist() == pytest.approx([20 - 3])
 
 
 def test_industry_season_moves_energy_between_months_only(monkeypatch):

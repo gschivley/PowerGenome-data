@@ -56,15 +56,15 @@ def year_of(index):
 def history(year=2023):
     index, rows = c.hours(year), []
     theirs = ((eer("IRAlow", 2021) + eer("IRAlow", 2025)) / 2).reindex(index)
-    solar = {s: build.solar(year, s, index) for s in STATES}
-    models = {"EER 2021/2025": {s: b.busbar(theirs[s] - solar[s] * b.SOLAR_SEEN.get(s, 1)) for s in STATES}}
-    for folder in ("load", "load_calibrated"):
-        models[folder] = {s: b.busbar(b.metered(d, s)) for s, d in b.load(year, folder).items()}
+    loads = {f: b.load(year, f) for f in ("load", "load_calibrated")}
     for name in eia930.REGIONS:
         obs, share = eia930.region(year, name)
-        mask = outages.mask(year)[list(share)].any(axis=1)
-        for label, data in models.items():
-            model = sum(data[s] * k for s, k in share.items() if s in data)
+        share = share[share.index.isin(STATES)]
+        mask = outages.mask(year)[list(share.index)].any(axis=1)
+        models = {f: sum(b.busbar(b.metered(d[s], s, year, k)) for s, k in share.iterrows()) for f, d in loads.items()}
+        models["EER 2021/2025"] = sum(b.busbar(b.metered_total(theirs[s], loads["load_calibrated"][s], s, year, k))
+                                      for s, k in share.iterrows())
+        for label, model in models.items():
             d = pd.DataFrame({"obs": obs, "model": model, "masked": mask}).dropna()
             sc = b.score(d)
             rows.append({"region": name, "model": label, "corr": sc["corr"], "shape_nrmse_%": sc["shape_nrmse_%"],

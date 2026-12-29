@@ -48,16 +48,16 @@ def by_day(hourly, weather, tz):
 
 def region(year, name, loads, theirs):
     obs, share = eia930.region(year, name)
-    size = pd.Series({s: k * loads["load"][s].sum(axis=1).mean() for s, k in share.items()})
+    size = pd.Series({s: k["total"] * loads["load"][s].sum(axis=1).mean() for s, k in share.iterrows()})
     size /= size.sum()
-    bad = outages.mask(year)[list(share)].mul(size).sum(axis=1) >= 0.05
+    bad = outages.mask(year)[list(size.index)].mul(size).sum(axis=1) >= 0.05
     weather = sum(c.weather(s).reindex(obs.index)[["t", "hr"]] * k for s, k in size.items())
     d = pd.DataFrame({"obs": obs.where(~bad)})
     for f, data in loads.items():
-        d[f] = sum(b.busbar(b.metered(data[s], s)) * k for s, k in share.items())
-        d[f"{f}_cooling"] = sum(data[s][COOLING].sum(axis=1) * k for s, k in share.items()) / (1 - b.LOSS)
-    d["eer"] = sum(b.busbar(theirs[s] - build.solar(year, s, obs.index) * b.SOLAR_SEEN.get(s, 1)) * k
-                   for s, k in share.items() if s in theirs)
+        d[f] = sum(b.busbar(b.metered(data[s], s, year, k)) for s, k in share.iterrows())
+        d[f"{f}_cooling"] = sum(data[s][u] * k[u.split("|")[0]] for s, k in share.iterrows() for u in COOLING) / (1 - b.LOSS)
+    d["eer"] = sum(b.busbar(b.metered_total(theirs[s], loads["load_calibrated"][s], s, year, k))
+                   for s, k in share.iterrows() if s in theirs)
     x, w = by_day(d, weather, c.TZ[size.idxmax()])
     x = {k: v.to_numpy() for k, v in x.items()}
     row = {"year": year, "region": name, "GW": obs.mean() / 1e3}
