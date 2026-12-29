@@ -30,6 +30,9 @@ FILES = {
     **{f"eia930/{short}_{y}_{h}.csv": f"{EIA}/gridmonitor/sixMonthFiles/EIA930_{long}_{y}_{h}.csv"
        for short, long in (("BAL", "BALANCE"), ("SUB", "SUBREGION"))
        for y in (2022, 2023) for h in ("Jan_Jun", "Jul_Dec")},
+    # FERC Form 714 hourly load by planning area, cleaned by Catalyst Cooperative's PUDL (CC BY 4.0, 160 MB)
+    "ferc714/hourly.parquet": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/stable/"
+        "out_ferc714__hourly_planning_area_demand.parquet",
     # Degree days by census division (Monthly Energy Review tables 1.11 and 1.12)
     **{f"eia_mer/t01{t}.csv": f"https://www.eia.gov/totalenergy/data/browser/csv.php?tbl=T01.{t}"
        for t in (11, 12)},

@@ -8,6 +8,7 @@ import benchmark
 import build
 import data_centers
 import eia930
+import ferc714
 import ev
 import outages
 import refrigeration
@@ -408,3 +409,10 @@ def test_only_outdoor_refrigeration_follows_temperature(made_up_weather, monkeyp
     rise = refrigeration.load("TX", made_up_weather.index) / before
     assert (rise >= 1).all() and 1.03 < rise[made_up_weather["t"] > 30].mean() < 1.08
     assert refrigeration.relative("indoor", 40.0) == refrigeration.relative("indoor", -10.0) == 1
+
+
+def test_ferc_hours_are_moved_by_season():
+    """PSCO files hours 1 h late in standard time and 2 h late in daylight time."""
+    s = pd.Series([1.0, 2.0], index=pd.DatetimeIndex(["2023-01-10 08:00", "2023-07-10 08:00"], tz="UTC"))
+    moved = ferc714.on_time(s, "America/Denver")
+    assert [str(t)[5:16] for t in moved.index] == ["01-10 07:00", "07-10 06:00"]

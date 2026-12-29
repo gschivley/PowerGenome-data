@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 import common as c
+import ferc714
 
 # region: (930 areas, EIA-861 balancing-area codes, states allowed; None = every state with sales there)
 REGIONS = {
@@ -76,6 +77,7 @@ def areas(year):
     # California ISO's EIA-930 demand is an hour late from mid-May 2022 to at least the end of 2023, and
     # counts batteries charging as demand (2 GW at midday in 2023). Its own load has neither problem.
     t["CISO"] = pd.read_csv(c.RAW / f"caiso/{year}.csv", index_col=0, parse_dates=True)["demand"].reindex(t.index)
+    t["PSCO"] = ferc714.psco(year)  # its EIA-930 demand has worse faults; see ferc714.py
     return t.apply(clean)
 
 
@@ -83,7 +85,7 @@ def region(year, name):
     """(observed MW, {state: share of that state's load inside the region})."""
     parts, codes, states = REGIONS[name]
     a = areas(year)
-    obs = a[[p for p in parts if p in a and a[p].notna().mean() > 0.5]]
+    obs = a[[p for p in parts if p in a and a[p].notna().mean() > 0.4]]
     share = sales_shares()[[k for k in codes if k in sales_shares()]].sum(axis=1)
     share = share[share > 0.002] if states is None else share[states]
     return obs.sum(axis=1, min_count=obs.shape[1]), share[np.isfinite(share)].to_dict()

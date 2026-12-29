@@ -13,14 +13,24 @@ temperature.**
 hours left out. Errors are medians across regions, except the top 100 hours: a mean
 absolute error after removing the annual energy difference.
 
-| 2023 against EIA-930 | Hourly correlation | Shape error | Top 100 hours |
+| 2023 against metered load | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
-| This model, uncalibrated | 0.894 | 8.3% | 14.2% |
-| This model, calibrated | 0.958 | 5.3% | 3.1% |
-| EER profiles from ReEDS | 0.957 | 5.4% | 2.2% |
+| This model, uncalibrated | 0.894 | 8.2% | 14.0% |
+| This model, calibrated | 0.959 | 5.0% | 2.9% |
+| EER profiles from ReEDS | 0.957 | 5.4% | 2.0% |
 
-Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Colorado
-(correlation 0.79), Vermont (0.85) and New Mexico (0.89).
+Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Vermont
+(correlation 0.85), New Mexico (0.89) and Maine (0.89).
+
+Metered load is EIA-930 demand, except in Colorado and California, where it has faults.
+
+**Colorado is scored against the hourly load its main utility files with FERC** (Form 714). The EIA-930 demand of Public
+Service Company of Colorado (PSCO) is only its net flow to neighbors from 27 February to 6 March 2023. From June 2023 it also
+gains 0.4 to 0.8 GW at midday, as its reported solar output more than doubles; the FERC load does not, nor does PSCO's own
+day-ahead forecast. The cause of that second fault is not known. The change of source took Colorado's 2023 correlation from 0.79
+to 0.96, and that of EER's profiles from 0.76 to 0.94, with no change to the model. The FERC hours are late by one hour in winter
+and two in summer, measured against EIA-930 (`ferc714.py`). January to July 2022 is left out: both sources then hold about 0.7 GW
+that is not in the sales EIA assigns to PSCO.
 
 **California is scored against California ISO's own load**, not its EIA-930 demand, which has two faults in these years.
 From mid-May 2022 to at least the end of 2023 it is stamped an hour late: record peaks and the October 2023 eclipse
@@ -134,6 +144,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `siting_case.py` | The reference's data centers from a workbook of 2030 capacity by state; AEO2025's from public data |
 | `build.py` | Puts the parts together, one file per state and year |
 | `outages.py` | Outage shares and the mask |
+| `ferc714.py` | Load that Colorado's main utility filed with FERC, which replaces its EIA-930 demand |
 | `caiso.py` | California ISO's own load and battery output, which replace its EIA-930 demand |
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
 | `calibrate.py` | Heating, cooling and base multipliers from monthly sales |
@@ -294,6 +305,7 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 - Hourly load: [EIA-930](https://www.eia.gov/electricity/gridmonitor/); [California ISO daily files](https://www.caiso.com/todays-outlook);
   [its peak load history](https://www.caiso.com/documents/californiaisopeakloadhistory.pdf) and
   [eclipse report](https://www.caiso.com/documents/performance-of-isos-system-during-october-14-2023-eclipse.pdf), used to check the clock
+- Colorado's hourly load: FERC Form 714, from Catalyst Cooperative's [PUDL](https://docs.catalyst.coop/pudl/) (CC BY 4.0)
 - Buildings: [ResStock and ComStock](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=nrel-pds-building-stock%2F)
 - Refrigeration: [Navigant for DOE, 2009](https://www1.eere.energy.gov/buildings/pdfs/commercial_refrigeration_equipment_research_opportunities.pdf), Table 3-1;
   [CBECS 2018, Table E5](https://www.eia.gov/consumption/commercial/data/2018/ce/pdf/e5.pdf), a check on the total;
