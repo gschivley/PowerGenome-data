@@ -4,6 +4,9 @@ Hourly demand for the 48 contiguous states and DC, built from end uses, with wea
 heating, cooling, ventilation, water heating and refrigeration, EV charging and data center cooling.
 Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerGenome data release yet.
 
+**[METHODS.md](METHODS.md) explains how the hourly profiles are built for each sector, and which end uses depend on
+temperature.**
+
 ## Results
 
 **2023 check.** The calibrated model was fitted on 2022 and scored on 2023 in 26 regions, with outage
@@ -108,6 +111,7 @@ uv run python calibrate.py --fit 2022 --apply 2022 2023   # data/load_calibrated
 uv run python benchmark.py 2023 --load load
 uv run python benchmark.py 2023 --load load_calibrated
 uv run --with matplotlib python plots.py
+uv run --with matplotlib python method_figures.py   # numbers and figures in METHODS.md; needs project.py output
 uv run python compare_reeds.py history   # EER profiles against 2023 load
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python compare_reeds.py future    # needs project.py output, below
@@ -133,6 +137,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
 | `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
 | `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
+| `method_figures.py` | Which end uses respond to temperature, measured; figures for METHODS.md |
 | `compare_reeds.py`, `plots.py` | EER profiles published for ReEDS, 2023 and 2025 to 2050; figures |
 
 ## Planning years and scenarios
@@ -247,7 +252,7 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
   response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050.
 - **EV temperature penalty.** Typical published values (+30% at 0 C, +10% at 32 C), not a fit.
 - **Industry by month** follows the last five years of EIA industrial sales in each state, which adds
-  irrigation (Idaho's July is 1.7 times its average month). It is not weather dependent.
+  irrigation (Idaho's July is 1.6 times its average month). It is not weather dependent.
 - **Industry by state.** dsgrid is 2012 and employment is a weak guide to electricity use.
 - **Street lighting** uses 60% of dsgrid's 2012 energy, for LED conversions.
 - **Crypto mining** is not a separate load.

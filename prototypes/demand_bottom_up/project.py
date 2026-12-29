@@ -13,7 +13,7 @@ Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibra
    Businesses can add heat pumps (ComStock's package) or resistance heat (none in the reference).
 5. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
    household counts by 2050. Trucks and buses charge by type (trucks.py).
-6. Data centers grow with AEO's commercial computing. States keep their 2023 shares.
+6. Data centers: IT capacity by state from scenario.py, with cooling from each hour's weather.
 
 scenario.py turns the stock and efficiency assumptions behind steps 4 to 6 into editable tables.
 

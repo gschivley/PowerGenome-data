@@ -32,7 +32,7 @@ LED_FACTOR = 0.6  # street lighting energy now against dsgrid's 2012, for LED co
 
 
 # How much of the simulated swing within each month to keep. dsgrid's industrial profiles follow assumed
-# work schedules (steel uses six times as much on weekdays as at weekends), and ComStock's equipment
+# work schedules (steel uses six times as much on weekdays as on weekends and holidays), and ComStock's equipment
 # stands in for loads that do not stop at night. Fitted to 2022 EIA-930 shapes outside outages; 2023
 # tests them.
 DAMPING = {"industrial": 0.2, "commercial|equipment": 0.2}

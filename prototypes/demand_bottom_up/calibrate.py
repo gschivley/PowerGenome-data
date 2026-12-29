@@ -6,7 +6,7 @@ For each state and sector, monthly EIA sales (rooftop solar and outage losses ad
 with three multipliers: heating, cooling and everything else. Industry gets one. The multipliers are
 pulled toward a common value so that a month-to-month wobble cannot turn into a large change in
 heating or cooling. Industry also takes the average seasonal pattern of EIA's industrial sales over
-SEASON_YEARS years, which carries irrigation pumping (July is 1.7 times the mean month in Idaho). Months in which outages cost more than MAX_LOST of a state's energy are left
+SEASON_YEARS years, which carries irrigation pumping (July is 1.6 times the mean month in Idaho). Months in which outages cost more than MAX_LOST of a state's energy are left
 out: billing data then depend on how the lost energy is estimated.
 
 EIA-930 hourly demand is not used here. (It set build.DAMPING and the shape settings in shapes.py, on 2022; 2023 is the test year.) Results go to
