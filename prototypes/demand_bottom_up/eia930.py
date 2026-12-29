@@ -72,7 +72,11 @@ def areas(year):
                       index=[time - pd.Timedelta(hours=1), name])
         t = t.groupby(level=[0, 1]).mean().unstack()
         out[kind] = t.reindex(c.hours(year))
-    return pd.concat(out.values(), axis=1).apply(clean)
+    t = pd.concat(out.values(), axis=1)
+    # California ISO's EIA-930 demand is an hour late from mid-May 2022 to at least the end of 2023, and
+    # counts batteries charging as demand (2 GW at midday in 2023). Its own load has neither problem.
+    t["CISO"] = pd.read_csv(c.RAW / f"caiso/{year}.csv", index_col=0, parse_dates=True)["demand"].reindex(t.index)
+    return t.apply(clean)
 
 
 def region(year, name):

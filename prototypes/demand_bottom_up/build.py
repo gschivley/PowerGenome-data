@@ -36,6 +36,9 @@ LED_FACTOR = 0.6  # street lighting energy now against dsgrid's 2012, for LED co
 # stands in for loads that do not stop at night. Fitted to 2022 EIA-930 shapes outside outages; 2023
 # tests them.
 DAMPING = {"industrial": 0.2, "commercial|equipment": 0.2}
+# California's businesses follow their simulated schedule in full. Chosen on 2022, tested on 2023, and also closer
+# for Los Angeles and Sacramento, which are metered apart from California ISO. It makes other states worse.
+STATE_DAMPING = {"CA": {"commercial|equipment": 1.0}}
 
 
 def damp(df, state):
@@ -43,7 +46,7 @@ def damp(df, state):
     local = df.index.tz_convert(c.TZ[state])
     month = [local.year, local.month]
     df = df.copy()
-    for prefix, keep in DAMPING.items():
+    for prefix, keep in (DAMPING | STATE_DAMPING.get(state, {})).items():
         cols = [x for x in df if x.startswith(prefix)]
         df[cols] = keep * df[cols] + (1 - keep) * df[cols].groupby(month).transform("mean")
     return df

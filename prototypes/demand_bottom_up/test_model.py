@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 import benchmark
+import build
 import data_centers
 import eia930
 import ev
@@ -325,3 +326,23 @@ def test_cooling_check_recovers_a_known_cooling_error():
     d = pd.DataFrame({"obs": 5000 + 1.5 * cooling + season + rng.normal(0, 50, len(index)), "cooling": cooling})
     x, z = cooling_check.by_day(d, w, c.TZ["TX"])
     assert abs(cooling_check.slope(x["obs"].to_numpy(), x["cooling"].to_numpy(), z) - 1.5) < 0.03
+
+
+def test_california_keeps_its_commercial_schedule():
+    index = pd.date_range("2023-03-01 08:00", periods=24 * 30, freq="h", tz="UTC")
+    d = pd.DataFrame({"commercial|equipment": 10.0 + index.hour, "industrial|food": 10.0 + index.hour}, index=index)
+    ca, ny = build.damp(d, "CA"), build.damp(d, "NY")
+    swing = np.ptp(d["commercial|equipment"])
+    assert np.isclose(np.ptp(ca["commercial|equipment"]), swing)
+    assert np.isclose(np.ptp(ca["industrial|food"]), 0.2 * swing) and np.isclose(np.ptp(ny["commercial|equipment"]), 0.2 * swing)
+    assert np.isclose(ca.to_numpy().sum(), d.to_numpy().sum())
+
+
+def test_california_iso_days_are_hour_beginning_utc(tmp_path, monkeypatch):
+    import caiso
+    monkeypatch.setattr(caiso, "FOLDER", tmp_path)
+    (tmp_path / "days").mkdir()
+    (tmp_path / "days/demand_20230816.csv").write_text("Time,Current demand\n00:00,100\n17:55,200\nbad,1\n")
+    v = caiso.day("20230816", "demand")
+    assert list(v) == [100, 200] and v.index[1] == pd.Timestamp("2023-08-17 00:55", tz="UTC")
+    assert caiso.day("20230817", "demand") is None
