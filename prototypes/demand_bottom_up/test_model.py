@@ -316,8 +316,10 @@ def test_cooling_check_recovers_a_known_cooling_error():
     import common as c
     import cooling_check
     index = c.hours(2023)
-    w = c.weather("TX").reindex(index)[["t", "hr"]]
     rng = np.random.default_rng(0)
+    day = np.arange(len(index)) // 24
+    t = 28 - 14 * np.cos(2 * np.pi * day / 365) - 4 + rng.normal(0, 4, 366)[day] + 5 * np.sin(2 * np.pi * index.hour / 24)
+    w = pd.DataFrame({"t": t, "hr": 5 + 0.3 * t + rng.normal(0, 2, 366)[day]}, index=index)
     cooling = 100 * (w["t"] - 18).clip(lower=0)
     season = 500 * index.month.isin([7, 8])  # summer load that is not cooling must not count
     d = pd.DataFrame({"obs": 5000 + 1.5 * cooling + season + rng.normal(0, 50, len(index)), "cooling": cooling})
