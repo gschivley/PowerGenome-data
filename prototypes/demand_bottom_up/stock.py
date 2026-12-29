@@ -126,6 +126,24 @@ def ev_kwh_per_vehicle(phev_share=0.4, year=2024):
     return twh * TWH_PER_QUAD / (bev + phev_share * phev)
 
 
+def _state(titles):
+    """State codes of QCEW's statewide area titles, such as "Texas -- Statewide"."""
+    return titles.str.replace(r" -- Statewide|, not unknown", "", regex=True).map({v: k for k, v in c.STATE_NAMES.items()})
+
+
+@lru_cache(maxsize=None)
+def food_employment(code):
+    """QCEW 2023 private employment by state: 445 food and beverage retailers, 722 restaurants and bars."""
+    with zipfile.ZipFile(c.RAW / "qcew/2023_annual_by_industry.zip") as z:
+        name = next(n for n in z.namelist() if f"2023.annual {code} " in n)
+        d = pd.read_csv(z.open(name), dtype=str)
+    d = d[(d["own_code"] == "5") & d["area_fips"].str.endswith("000")]
+    out = d["annual_avg_emplvl"].astype(float).groupby(_state(d["area_title"])).sum().reindex(c.STATES)
+    if not (out > 0).all():
+        raise ValueError(f"no employment for {code} in {out.index[~(out > 0)].tolist()}")
+    return out
+
+
 @lru_cache(maxsize=None)
 def employment():
     """QCEW 2023 employment by (NAICS 3- or 4-digit or sector, state). Where BLS suppresses a
@@ -144,8 +162,7 @@ def employment():
                          est=d["annual_avg_estabs_count"].astype(float))
             us = d[d["area_fips"] == "US000"]
             d = d[d["area_fips"].str[:2].str.isdigit()]
-            d["state"] = d["area_title"].str.replace(" -- Statewide", "").map(
-                {v: k for k, v in c.STATE_NAMES.items()})
+            d["state"] = _state(d["area_title"])
             hidden = d["disclosure_code"] == "N"
             per_est = ((us["emp"].iloc[0] - d.loc[~hidden, "emp"].sum())
                        / max(d.loc[hidden, "est"].sum(), 1)) if len(us) else 0

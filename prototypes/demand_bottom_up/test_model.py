@@ -10,6 +10,7 @@ import data_centers
 import eia930
 import ev
 import outages
+import refrigeration
 import shapes
 
 
@@ -346,3 +347,64 @@ def test_california_iso_days_are_hour_beginning_utc(tmp_path, monkeypatch):
     v = caiso.day("20230816", "demand")
     assert list(v) == [100, 200] and v.index[1] == pd.Timestamp("2023-08-17 00:55", tz="UTC")
     assert caiso.day("20230817", "demand") is None
+
+
+@pytest.fixture
+def made_up_weather(monkeypatch):
+    index = pd.date_range("2023-01-01", periods=24 * 365, freq="h", tz="UTC")
+    n, rng = np.arange(len(index)), np.random.default_rng(1)
+    t = 12 - 18 * np.cos(2 * np.pi * n / 8766) - 6 * np.cos(2 * np.pi * (n - 9) / 24) + rng.normal(0, 3, len(n))
+    w = pd.DataFrame({"t": t, "twb": t - 4, "hr": np.clip(t / 2, 1, None), "ws": rng.uniform(0, 9, len(n)),
+                      "ghi": np.clip(900 * np.sin(2 * np.pi * (n - 12) / 24), 0, None)}, index)
+    monkeypatch.setattr("common.weather", lambda state: w)
+    return w
+
+
+def test_equations_in_methods_match_the_code(made_up_weather):
+    """METHODS.md, "Equations by sector", written out again without the model's own functions."""
+    w = made_up_weather
+    t, tw, q, sun, wind = (w[k].to_numpy() for k in ("t", "twb", "hr", "ghi", "ws"))
+
+    def pos(x):
+        return np.maximum(x, 0)
+
+    def smooth(half_life):
+        out, keep = [t[0]], 0.5 ** (1 / half_life)
+        for x in t[1:]:
+            out.append(keep * out[-1] + (1 - keep) * x)
+        return np.array(out)
+    t6, t24 = smooth(6), smooth(24)
+    settled = slice(1500, None)  # the code starts the smoothing slightly differently
+    cold = [pos(k - t) for k in (18, 13, 8, 2, -5, -12)] + [pos(k - t6) for k in (15, 0)] + [pos(k - t24) for k in (16, 2)]
+    cold += [wind * pos(15 - t) / 10, pos(800 - sun) / 800 * pos(15 - t) / 10]
+    hot = [pos(t - k) for k in (12, 16, 20, 24, 28, 32)] + [pos(t6 - k) for k in (18, 26)] + [pos(t24 - k) for k in (16, 24)]
+    hot += [pos(q - 9) * (t > 16), sun / 100 * np.clip(t - 14, 0, 10) / 10]
+    terms = np.column_stack([np.ones(len(t)), *cold, *hot])
+    np.testing.assert_allclose(shapes.design(w, w.index, "both").to_numpy()[settled], terms[settled], atol=1e-8)
+
+    market = 1 + 0.0037 * pos(t6) + 0.0058 * pos(t6 - 10) + 0.0029 * pos(t6 - 15)
+    walk_in = 1 + 0.0010 * pos(t) + 0.0152 * pos(t - 15) + 0.0088 * pos(t - 20)
+    for kind, mine in (("supermarket", market), ("walk_in", walk_in), ("indoor", 1.0)):
+        code = refrigeration.relative(kind, refrigeration.temperature(kind, "TX", w.index)) * np.ones(len(t))
+        np.testing.assert_allclose(code[settled], (mine * np.ones(len(t)))[settled], rtol=1e-9)
+
+    for v, eta in ((0.4, 1.0), (0.0, 1.25)):
+        air = 1.24 + (0.08 + 1.224 * (0.5 + 0.5 * np.clip((t - 5) / 15, 0, 1)) / np.clip(7 - 0.12 * t, 2.2, 7)) / eta
+        evap = 1.14 + (0.05 + 0.16 * np.clip((tw - 8) / 14, 0, 1.2)) / eta
+        np.testing.assert_allclose(data_centers.pue(w, v, eta), (1 - v) * air + v * evap, rtol=1e-9)
+
+    knots = dict(zip((-25, -20, -10, 0, 10, 18, 24, 32, 38), (1.65, 1.60, 1.45, 1.30, 1.12, 1.0, 1.0, 1.10, 1.17)))
+    np.testing.assert_allclose(ev.efficiency_penalty(np.array(list(knots))), list(knots.values()))
+    np.testing.assert_allclose(ev.efficiency_penalty(np.array([-40, -5, 45])), [1.65, 1.375, 1.17])
+    assert (shapes.HEATING_POWER, shapes.COOLING_LAG) == (0.7, {"res": 1.5, "com": 0.5})
+    assert refrigeration.SHARE == {"supermarket": 0.56, "walk_in": 0.12, "indoor": 0.32}
+
+
+def test_only_outdoor_refrigeration_follows_temperature(made_up_weather, monkeypatch):
+    one = pd.DataFrame(1 / 49, refrigeration.c.STATES, list(refrigeration.SHARE))
+    monkeypatch.setattr(refrigeration, "split", lambda: one)
+    before = refrigeration.load("TX", made_up_weather.index)
+    made_up_weather["t"] += 5
+    rise = refrigeration.load("TX", made_up_weather.index) / before
+    assert (rise >= 1).all() and 1.03 < rise[made_up_weather["t"] > 30].mean() < 1.08
+    assert refrigeration.relative("indoor", 40.0) == refrigeration.relative("indoor", -10.0) == 1

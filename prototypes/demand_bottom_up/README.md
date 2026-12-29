@@ -15,8 +15,8 @@ absolute error after removing the annual energy difference.
 
 | 2023 against EIA-930 | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
-| This model, uncalibrated | 0.896 | 8.2% | 13.8% |
-| This model, calibrated | 0.958 | 5.3% | 2.9% |
+| This model, uncalibrated | 0.894 | 8.3% | 14.2% |
+| This model, calibrated | 0.958 | 5.3% | 3.1% |
 | EER profiles from ReEDS | 0.957 | 5.4% | 2.2% |
 
 Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Colorado
@@ -29,20 +29,23 @@ Changing the source took California's 2023 correlation from 0.84 to 0.90 with no
 the model's: daytime load was too low because commercial schedules were flattened as in other states
 (`build.STATE_DAMPING`). Keeping them, a choice made on 2022, gives 0.94 in 2023. California still runs 3% below metered energy.
 
-**Cooling level.** Calibration to EIA sales raises cooling to 1.45 times AEO's. `cooling_check.py` tests that
+**Cooling level.** Calibration to EIA sales raises cooling to 1.46 times AEO's. `cooling_check.py` tests that
 with data that did not set it: how metered load changes between hot and mild days of the same month. National
 averages over regions, outage days left out:
 
 | Response of load to heat, model / metered | 2022 | 2023 |
 |---|---|---|
-| Cooling at AEO's level | 0.69 | 0.67 |
+| Cooling at AEO's level | 0.68 | 0.67 |
 | Calibrated (used) | 1.01 | 1.00 |
 | EER profiles from ReEDS | 1.00 | 0.99 |
 
 So the calibrated level stands, and EER's profiles hold about the same cooling even though its annual tables list less.
 "Cooling" here includes anything else that rises with heat. Arizona is too sensitive (1.25 and 1.15) and
-Massachusetts and Utah, Idaho and Wyoming not enough (0.82 to 0.89). Making cooling level off in extreme heat, as heating does
+Massachusetts and Utah, Idaho and Wyoming not enough (0.81 to 0.89). Making cooling level off in extreme heat, as heating does
 in extreme cold, made both years worse.
+
+**Refrigeration in businesses** now responds to outdoor temperature only where heat is released outdoors (`refrigeration.py`). That leaves the
+scores about the same, because it is under 3% of load, but moves it between states: in 2023 California has 8.0 TWh instead of 2.6 and Indiana 1.4 instead of 2.9.
 
 **2025 to 2050 against the EER profiles published for ReEDS.** 48 states, at the meter, before rooftop
 solar, averages over 15 weather years. This model's rows use AEO2025's data center growth (`aeo_data_centers`),
@@ -50,8 +53,8 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,055 | 5,991 | 1,008 | 818 |
-| This model, EER Current Policy stock | 4,075 | 6,991 | 1,130 | 1,057 |
+| This model, AEO2025 throughout | 4,055 | 5,991 | 1,008 | 817 |
+| This model, EER Current Policy stock | 4,074 | 6,991 | 1,130 | 1,056 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -77,7 +80,7 @@ ResStock and ComStock; I found no public document with the current details.
 | Annual energy | EnergyPATHWAYS stock model, AEO and other inputs | AEO2025 Reference, 2024 values moved to the target year with EIA degree days and customer counts |
 | Home and commercial heating, cooling | Regressions on NREL building simulations in selected cities, run on county degree days | Regressions on every state's ResStock 2025 R1 and ComStock 2025 R3 results, run on hourly ERA5 weather |
 | Home appliances, water heating | NEEA metering study (RBSA) | ResStock |
-| Commercial lighting, ventilation, refrigeration, other | EPRI Load Shape Library 5.0 | ComStock |
+| Commercial lighting, ventilation, refrigeration, other | EPRI Load Shape Library 5.0 | ComStock; for refrigeration, only its response to temperature |
 | Industry, agriculture | California load research data, EPRI shapes | dsgrid 2012 profiles by industry; state split from dsgrid and 2023 employment (QCEW) |
 | Light-duty EVs | 2016/17 National Household Travel Survey | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
 | Medium and heavy vehicles | Flat | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, weekends and on-road charging from highway truck counts, with the EV temperature penalty |
@@ -125,6 +128,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `stock.py` | National energy by end use; industry mapping |
 | `shapes.py` | Weather response of building end uses; run it for the 2012 holdout test |
 | `dsgrid.py` | Industrial, water system, street lighting and rail profiles |
+| `refrigeration.py` | Commercial refrigeration: supermarkets and walk-ins follow outdoor temperature, equipment indoors does not |
 | `ev.py`, `trucks.py`, `data_centers.py` | Car charging; truck and bus charging by type; IT load and cooling |
 | `truck_counts.py` | Weekend and hourly truck traffic from New York's vehicle class counts (results are in `inputs/`) |
 | `siting_case.py` | The reference's data centers from a workbook of 2030 capacity by state; AEO2025's from public data |
@@ -201,7 +205,7 @@ the exported table has each state's.)
 
 Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 818 to 874 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 817 to 874 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
@@ -220,7 +224,7 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | The same, trucks flat | EER IRA low |
 |---|---|---|---|---|
 | Energy, TWh | 5,991 | 6,991 | 6,991 | 6,451 |
-| Winter peak, GW | 818 | 1,057 | 1,002 | 992 |
+| Winter peak, GW | 817 | 1,056 | 1,002 | 992 |
 | Summer peak, GW | 1,008 | 1,130 | 1,110 | 1,004 |
 | States that peak in winter | 6 | 16 | 14 | 29 |
 | Median state correlation with IRA low | 0.85 | 0.87 | 0.91 | |
@@ -291,6 +295,9 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
   [its peak load history](https://www.caiso.com/documents/californiaisopeakloadhistory.pdf) and
   [eclipse report](https://www.caiso.com/documents/performance-of-isos-system-during-october-14-2023-eclipse.pdf), used to check the clock
 - Buildings: [ResStock and ComStock](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=nrel-pds-building-stock%2F)
+- Refrigeration: [Navigant for DOE, 2009](https://www1.eere.energy.gov/buildings/pdfs/commercial_refrigeration_equipment_research_opportunities.pdf), Table 3-1;
+  [CBECS 2018, Table E5](https://www.eia.gov/consumption/commercial/data/2018/ce/pdf/e5.pdf), a check on the total;
+  [QCEW](https://www.bls.gov/cew/) employment
 - Industry profiles: [dsgrid EFS data](https://data.openei.org/s3_viewer?bucket=oedi-data-lake&prefix=dsgrid-2018-efs%2F)
 - Trucks and buses: [NREL depot operations and load curves](https://data.openei.org/submissions/8280) (CC BY 4.0);
   [New York State DOT continuous vehicle classification counts](https://dot.ny.gov/divisions/engineering/technical-services/data/traffic-data);

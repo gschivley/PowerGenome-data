@@ -21,6 +21,7 @@ import common as c
 import data_centers
 import dsgrid
 import ev
+import refrigeration
 import shapes
 import stock
 
@@ -68,16 +69,21 @@ def buildings(year, states):
     keys = [(sector, s, year) for sector in ("res", "com") for s in states]
     with ProcessPoolExecutor(6) as pool:
         out = dict(zip([k[:2] for k in keys], pool.map(_building, keys)))
-    for sector, name in (("res", "residential"), ("com", "commercial")):
-        growth = customers(name).loc[year] / customers(name).loc[2018]
-        for s in states:
-            out[sector, s] *= growth[s]
     return out
 
 
 def _building(key):
     sector, state, year = key
-    return shapes.Response(sector, state).predict(c.hours(year))
+    return building_load(shapes.Response(sector, state), c.hours(year), year)
+
+
+def building_load(model, index, year):
+    """MW by end use of one state's homes or businesses in `year` on the weather of `index`."""
+    count = customers({"res": "residential", "com": "commercial"}[model.sector])[model.state]
+    out = model.predict(index) * count[year] / count[2018]
+    if model.sector == "com":  # its state split is already of 2023
+        out["refrigeration"] = refrigeration.load(model.state, index)
+    return out
 
 
 @lru_cache(maxsize=None)

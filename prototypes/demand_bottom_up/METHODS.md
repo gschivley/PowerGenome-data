@@ -4,6 +4,7 @@ This document explains how each hour of demand is constructed, sector by sector,
 temperature. [README.md](README.md) has the results, how to run the model and how to change assumptions.
 
 **Contents:** [Summary](#summary) · [Which end uses depend on temperature](#which-end-uses-depend-on-temperature) ·
+[Equations by sector](#equations-by-sector) ·
 [Weather and calendar](#weather-and-calendar) · [The temperature response](#the-temperature-response-of-buildings) ·
 [Homes](#homes) · [Businesses](#businesses) · [Data centers](#data-centers) · [Industry](#industry) ·
 [Transport](#transport) · [Calibration](#calibration-to-eia-sales) · [2025 to 2050](#2025-to-2050) ·
@@ -47,10 +48,10 @@ same relative humidity. End uses not in this table did not change at all.
 | Home heating | Cold, wind, darkness | Fitted to ResStock | 239 | −11% | 0 / −7.2 |
 | Home fans and pumps | Both sides | Fitted to ResStock | 32 | +7% | +0.8 / −0.2 |
 | Home water heating | Both sides, mostly cold | Fitted to ResStock | 109 | −1% | 0 / −0.4 |
-| Business cooling | Heat, humidity, sun | Fitted to ComStock | 182 | +12% | +7.3 / +0.5 |
+| Business cooling | Heat, humidity, sun | Fitted to ComStock | 186 | +12% | +7.4 / +0.5 |
 | Business heating | Cold, wind, darkness | Fitted to ComStock | 57 | −10% | 0 / −1.7 |
-| Business ventilation | Both sides | Fitted to ComStock | 206 | +1% | +0.8 / −0.1 |
-| Business refrigeration | Both sides, mostly heat | Fitted to ComStock | 104 | +1% | +0.2 / 0 |
+| Business ventilation | Both sides | Fitted to ComStock | 205 | +1% | +0.8 / −0.1 |
+| Business refrigeration | Heat, for supermarkets and walk-ins only | One national function per equipment type, fitted to ComStock | 105 | +1% | +0.1 / 0 |
 | Data center cooling | Dry-bulb and wet-bulb temperature | Engineering formula | 52 | +2% | +0.2 / 0 |
 | Car charging | Mean temperature of the last 24 hours | Published values | 13 | −1% | 0 / 0 |
 
@@ -78,6 +79,138 @@ Two consequences to remember:
 *Daily load on 17 weather years, 2023 stock, as a share of each state's mean load without data centers and vehicles.
 Vertical scales differ. Virginia heats more with electricity than Minnesota, so its curve is steeper.*
 
+## Equations by sector
+
+These are the equations the code uses. `test_model.py` recomputes them independently and checks that they match.
+
+| Symbol | Meaning |
+|---|---|
+| $T,\ T_w$ | Dry-bulb and wet-bulb temperature in the hour, °C |
+| $T^{(n)}$ | Temperature smoothed over past hours with a half-life of $n$ hours |
+| $q,\ G,\ W$ | Humidity ratio (g/kg), solar radiation (W/m²), wind speed (m/s) |
+| $[x]_+$ | $x$ if positive, otherwise 0 |
+| $\mathrm{clip}(x,a,b)$ | $x$ held between $a$ and $b$ |
+| $k$ | One of 48 cells: clock hour × weekday or day off |
+
+```math
+T^{(n)}_t = 2^{-1/n}\,T^{(n)}_{t-1} + \left(1-2^{-1/n}\right) T_t
+```
+
+### Homes and businesses: heating, cooling, fans, ventilation, home water heating
+
+The cold side and hot side of the response, in MW, with coefficients $a, b \ge 0$ fitted separately for each state, end use and cell $k$:
+
+```math
+\begin{aligned}
+\text{cold}_k ={}& \sum_{K \in \{18,13,8,2,-5,-12\}} a_{k,K}\,[K-T]_+
+ + \sum_{K \in \{15,0\}} a^{(6)}_{k,K}\,[K-T^{(6)}]_+
+ + \sum_{K \in \{16,2\}} a^{(24)}_{k,K}\,[K-T^{(24)}]_+ \\
+ &+ \left(a^{W}_{k}\,W + a^{D}_{k}\,\frac{[800-G]_+}{800}\right)\frac{[15-T]_+}{10}
+\end{aligned}
+```
+
+```math
+\begin{aligned}
+\text{hot}_k ={}& \sum_{K \in \{12,16,20,24,28,32\}} b_{k,K}\,[T-K]_+
+ + \sum_{K \in \{18,26\}} b^{(6)}_{k,K}\,[T^{(6)}-K]_+
+ + \sum_{K \in \{16,24\}} b^{(24)}_{k,K}\,[T^{(24)}-K]_+ \\
+ &+ b^{q}_{k}\,[q-9]_+\,\mathbf{1}(T>16) + b^{G}_{k}\,\frac{G}{100}\cdot\frac{\mathrm{clip}(T-14,\,0,\,10)}{10}
+\end{aligned}
+```
+
+| End use | Load before scaling, $r$ |
+|---|---|
+| Heating | $\gamma\left(\dfrac{c_k+\text{cold}_k}{\bar h}\right)^{0.7}$, where $\bar h$ is mean simulated heating in 2018 and $\gamma$ keeps 2018 energy: $\gamma = \sum h \big/ \sum (h/\bar h)^{0.7}$ |
+| Cooling | $c_k+\text{hot}_k$, then smoothed with a half-life of 1.5 hours (homes) or 0.5 hours (businesses) |
+| Home fans and pumps, home water heating, business ventilation | $c_k+\text{cold}_k+\text{hot}_k$ |
+| All other uses | Mean for the month, day type and clock hour: no temperature term |
+
+$c_k \ge 0$ is the load that does not depend on weather. The load of state $s$ in year $y$ is then
+
+```math
+L_{s,t} = r_{s,t}\times \frac{N_{s,y}}{N_{s,2018}}\times A_u \times f_{s,u}
+```
+
+with $N$ customers, $A_u$ the national factor that matches AEO2025, and $f_{s,u}$ the calibration multiplier for heating, cooling or everything else.
+To see fitted coefficients, use `shapes.Response("res", "TX").coef["cooling"]`: one row per cell, columns in the order of `shapes.design`.
+
+### Businesses: refrigeration
+
+One national response for each kind of equipment, relative to load below 0 °C:
+
+```math
+\begin{aligned}
+R_{\text{supermarket}} &= 1 + 0.0037\,[T^{(6)}]_+ + 0.0058\,[T^{(6)}-10]_+ + 0.0029\,[T^{(6)}-15]_+ \\
+R_{\text{walk-in}} &= 1 + 0.0010\,[T]_+ + 0.0152\,[T-15]_+ + 0.0088\,[T-20]_+ \\
+R_{\text{indoor}} &= 1
+\end{aligned}
+```
+
+```math
+L_{s,t} \propto 0.56\,e_{s}\,\frac{R_{\text{supermarket}}}{R_{\text{supermarket}}(15)}
+ + 0.12\,d_{s}\,\frac{R_{\text{walk-in}}}{R_{\text{walk-in}}(15)} + 0.32\,n_{s}
+```
+
+where $e_s$, $d_s$ and $n_s$ are the state's shares of food store jobs, restaurant jobs and households.
+
+### Data centers
+
+For IT load $I$, evaporative share $v$ (0.4) and cooling efficiency $\eta$ (1 unless a scenario changes it):
+
+```math
+L = I\left[(1-v)\,\mathrm{PUE}_{\text{air}} + v\,\mathrm{PUE}_{\text{evap}}\right]
+```
+
+```math
+\mathrm{PUE}_{\text{air}} = 1.24 + \frac{1}{\eta}\left(0.08 + 1.224\,\frac{0.5+0.5\,\mathrm{clip}\!\left(\frac{T-5}{15},0,1\right)}{\mathrm{clip}(7-0.12\,T,\ 2.2,\ 7)}\right)
+```
+
+```math
+\mathrm{PUE}_{\text{evap}} = 1.14 + \frac{1}{\eta}\left(0.05 + 0.16\,\mathrm{clip}\!\left(\frac{T_w-8}{14},0,1.2\right)\right)
+```
+
+1.224 is the heat to remove per unit of IT load: IT itself, 60% of the power losses, and the fans.
+
+### Cars, trucks and buses
+
+```math
+L_{s,t} = \bar E_{s}\; p_{k}\; \frac{\varphi\!\left(\bar T^{24h}_{s,t}\right)}{\bar\varphi}
+```
+
+$\bar E_s$ is the vehicles' average load, $p_k$ the charging profile with mean 1, and $\bar T^{24h}$ the plain mean of the last 24 hours. $\varphi$ is energy
+per mile, in straight lines between these points and constant beyond them:
+
+| °C | −25 | −20 | −10 | 0 | 10 | 18 | 24 | 32 | 38 |
+|---|---|---|---|---|---|---|---|---|---|
+| $\varphi$ | 1.65 | 1.60 | 1.45 | 1.30 | 1.12 | 1.00 | 1.00 | 1.10 | 1.17 |
+
+$\bar\varphi$ is its average over the national car fleet, one number for all states.
+
+### Industry and rail
+
+No temperature term. With $D$ the dsgrid profile, $\bar D_m$ its mean in month $m$, and $S_{s,m}$ the state's average seasonal pattern in EIA sales:
+
+```math
+L_{s,t} \propto \left(0.2\,D_{s,t} + 0.8\,\bar D_{s,m}\right) S_{s,m}
+```
+
+(In the code $S$ replaces the month-to-month pattern left in $D$.) Rail is $D$ itself.
+
+### Planning years
+
+The temperature response stays the same except for home heating, which is split between today's equipment and added heat pumps:
+
+```math
+L^{\text{heat}}_{t} = K_y\,L_{t} + G_y\,\bar L\,\frac{H^{\text{hp}}_{t}}{\bar H^{\text{hp}}}
+```
+
+$H^{\text{hp}}$ is the same heating equation fitted to ResStock's homes with cold climate heat pumps. $K_y$ and $G_y$ are the energy of
+remaining and added equipment. Growth in heating and cooling removes AEO's warming with its own degree days $DD$:
+
+```math
+g_y = \frac{E^{\text{AEO}}_{y}}{E^{\text{AEO}}_{2024}}\cdot\frac{DD^{\text{AEO}}_{2024}}{DD^{\text{AEO}}_{y}}\cdot\frac{N_{2024}}{N_{2023}}
+```
+
 ## Weather and calendar
 
 **Weather** (`common.weather`) is hourly ERA5 from December 2006 to January 2024. Each state has a few points placed by
@@ -86,7 +219,7 @@ clustering its counties by population, and the state's weather is their populati
 | Variable | Used for |
 |---|---|
 | Dry-bulb temperature | All weather-driven end uses |
-| Humidity ratio, from dew point | Cooling, fans, ventilation, water heating, refrigeration |
+| Humidity ratio, from dew point | Cooling, fans, ventilation, home water heating |
 | Solar radiation, moved one hour earlier because ERA5 stamps the end of the hour | Sun and darkness terms |
 | Wind speed | Heating side of the response |
 | Wet-bulb temperature (Stull's formula) | Evaporative data center cooling |
@@ -94,11 +227,11 @@ clustering its counties by population, and the state's weather is their populati
 **Calendar** (`common.calendar`). People follow the clock, so shapes are looked up by local time, including daylight saving.
 Each state has one time zone, that of the larger part of its load. There are three day types: weekday, Saturday, and Sunday
 or holiday. Major federal holidays and the day after Thanksgiving count as Sundays; Presidents, Columbus and Veterans days
-count as weekdays. Weather-driven building end uses and cars have only two day types: weekday and day off.
+count as weekdays. Weather-driven building end uses and cars have only two day types: weekday and day off. Refrigeration has none.
 
 ## The temperature response of buildings
 
-This covers the eight building end uses in the table above (`shapes.py`).
+This covers heating, cooling, fans, ventilation and home water heating (`shapes.py`). Refrigeration is simpler and has [its own section](#refrigeration).
 
 **Training data.** NREL's ResStock 2025 R1 and ComStock 2025 R3 simulate each state's buildings on 2018 weather. The model
 takes their hourly electricity by end use, summed over building types. California's businesses use ComStock 2024 R2, because
@@ -122,7 +255,7 @@ degree above it, so several hinges make a curve out of straight pieces.
 | | Humidity ratio above 9 g/kg, when warmer than 16 °C |
 | | Sunshine, phased in from 14 to 24 °C |
 
-Heating gets the cold side only and cooling the hot side only. Fans, ventilation, water heating and refrigeration get both.
+Heating gets the cold side only and cooling the hot side only. Fans, ventilation and home water heating get both.
 
 **Rules that keep it sensible:**
 
@@ -153,10 +286,8 @@ without the two corrections:
 | Business heating | 0.99, 0.93, 0.99 | −11%, +9%, −5% |
 | Business cooling | 0.99, 1.00, 0.99 | −7%, +3%, +8% |
 | Business ventilation | 0.98, 0.99, 0.98 | +15%, +6%, +22% |
-| Business refrigeration | 0.57, 0.63, 0.54 | +54%, +82%, +139% |
 
-Refrigeration fails this test. Its 2012 runs come from an earlier ComStock release (2025 R2), so part of the gap is a changed building
-model rather than the response. Treat its weather response as weak evidence.
+The commercial 2012 runs come from an earlier ComStock release (2025 R2), so part of the ventilation gap may be a changed building model.
 
 ## Homes
 
@@ -189,7 +320,7 @@ ResStock's EV charging is removed, since cars are modeled separately.
 | Heating | AEO2025 | Response, cold side, levelled off | Yes |
 | Cooling, including heat rejection | AEO2025 | Response, hot side, lagged | Yes |
 | Ventilation: fans, pumps, heat recovery | AEO2025 | Response, both sides | Yes |
-| Refrigeration | AEO2025 | Response, both sides | Yes |
+| Refrigeration | AEO2025 | [National response](#refrigeration) for supermarkets and walk-ins; flat for equipment indoors | Partly |
 | Lighting | AEO2025 | ComStock mean by month × day type × clock hour | No |
 | Water heating | AEO2025 | ComStock mean by month × day type × clock hour | No |
 | Equipment | AEO2025 computing, office, cooking and other, minus the three rows below | ComStock mean, damped | No |
@@ -208,7 +339,28 @@ damped load = 0.2 × scheduled load + 0.8 × mean of the month
 
 California keeps its full schedule. Its metered daytime load needs it, in 2023 as well as in 2022, when the choice was made.
 
-**Refrigeration is scaled up 3.4 times** to match AEO, because ComStock simulates much less of it. That also scales its weather response.
+### Refrigeration
+
+`refrigeration.py`. Compressors work harder as it gets hotter where they release their heat, so what matters is whether that is outdoors:
+
+| Equipment | Share of energy | Heat goes | State split | Rise per °C on days above 15 °C |
+|---|---|---|---|---|
+| Supermarket systems | 56% | Outdoors | Jobs in food stores | 1.1% |
+| Walk-in coolers and freezers elsewhere | 12% | Outdoors | Jobs in restaurants | 1.9% |
+| Reach-ins, vending machines, beverage coolers, ice machines, prep tables | 32% | Into the building | Households | 0 |
+
+The shares are from Navigant's 2009 study for DOE. The two responses are fitted to ComStock's grocery stores and to its other buildings,
+each as one function for all states. They follow daily load in the simulations with median correlations of 0.98 and 0.99. The 2012 runs have
+walk-ins but no grocery stores. For those walk-ins the daily correlation is 0.99, and the rise is 1.9% per °C against 1.6% simulated.
+
+ComStock sets only the response. Its hourly pattern and state totals are not used, for three reasons:
+
+- Load falls sharply at midnight and noon in every state at once, as if all stores defrosted together. The 2012 runs do so at other hours.
+- It simulates 30 TWh of AEO's 104, and its state samples are small. Grocery store refrigeration per household differs more than sixfold
+  between the 10th and 90th percentile of states.
+- California's file, from an older release, has no grocery stores at all.
+
+Refrigeration therefore has no schedule by clock hour. Any drop at night, when doors stay shut, is missing.
 
 ## Data centers
 
@@ -359,6 +511,8 @@ This matches the stored output. `method_figures.py` prints it.
 | `build.DAMPING` | 0.2 industry, 0.2 commercial equipment | Fitted to 2022 hourly load |
 | `build.STATE_DAMPING` | 1.0 for California's commercial equipment | Chosen on 2022 hourly load |
 | Calibration multipliers | By state and sector | Fitted to monthly EIA sales |
+| `refrigeration.SHARE` | 56% supermarkets, 12% walk-ins, 32% indoors | Navigant 2009, Table 3-1 |
+| `refrigeration.RESPONSE`, `LAG` | See the equations | Fitted to ComStock; the lag was set by judgment |
 | Hinge positions, neighbor weight, ridge, 15-hour rule | See above | Set by judgment |
 | `ev.efficiency_penalty` | +30% at 0 °C, +10% at 32 °C | Typical published values |
 | Data center cooling | 40% evaporative, PUE formula | Engineering estimates near LBNL's average |
@@ -372,7 +526,8 @@ This matches the stored output. `method_figures.py` prints it.
 - **One weather series per state.** Large states with several climates, and states split by a time zone, are averaged.
 - **Weather-driven end uses have no separate season term,** so holidays from school, summer occupancy and cold inlet water show up only
   through temperature.
-- **Refrigeration's response is weakly supported,** and it is scaled up 3.4 times.
+- **Refrigeration's equipment shares are from 2009,** and ice machines with outdoor condensers are counted as indoor. California's strip malls have about twice the equipment load of other states' in
+  the older ComStock release, so a little refrigeration may be counted there too.
 - **"Cooling" after calibration includes anything else that rises with heat,** such as pool pumps or irrigation billed to homes or businesses.
 - **All existing electric heat in a state has one shape.** Heat pumps and resistance heat are separated only for homes that switch.
 - **Schedules are from 2012 (dsgrid) and 2018 (ResStock, ComStock).** Changes in work patterns since then are not in them.

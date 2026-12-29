@@ -37,8 +37,7 @@ GROUPS = {
         "equipment": "interior_equipment"}}
 # End uses fitted on weather, and which side of the response each may use.
 WEATHER_USES = {"res": {"heating": "cold", "cooling": "hot", "fans": "both", "water": "both"},
-                "com": {"heating": "cold", "cooling": "hot", "ventilation": "both",
-                        "refrigeration": "both"}}
+                "com": {"heating": "cold", "cooling": "hot", "ventilation": "both"}}
 MIN_HOURS = 15  # training hours past a knot, per clock hour and day type (with its neighbours)
 NEIGHBOUR = 0.4  # weight of the clock hours on either side
 RIDGE = 0.02
@@ -113,7 +112,8 @@ class Response:
     def __init__(self, sector, state, year=2018, folder=None, uses=None):
         self.sector, self.state = sector, state
         sim = simulated(sector, state, year, folder)
-        sim = sim[uses] if uses else sim
+        # Refrigeration has its own model (refrigeration.py).
+        sim = sim[uses] if uses else sim.drop(columns="refrigeration", errors="ignore")
         w = c.weather(state)
         cells = _cells(sim.index, state)
         self.coef, self.profile = {}, {}
@@ -166,7 +166,7 @@ def test_other_year(states, year=2012):
         for sector in ("res", "com"):
             if not (c.DATA / f"buildings{year}/{sector}_{state}.parquet").exists():
                 continue
-            sim = simulated(sector, state, year)
+            sim = simulated(sector, state, year).drop(columns="refrigeration", errors="ignore")
             pred = Response(sector, state).predict(sim.index, raw=True)
             for use in [*WEATHER_USES[sector], "total"]:
                 a, b = ((sim.sum(axis=1), pred.sum(axis=1)) if use == "total"

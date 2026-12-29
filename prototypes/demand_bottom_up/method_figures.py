@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+import build
 import common as c
 import data_centers
 import ev
@@ -61,14 +62,14 @@ def state_loads(state):
     now = pd.read_parquet(c.DATA / f"load_calibrated/{YEAR}_{state}.parquet").astype(float)
     index, warm = now.index, now.copy()
     models = {name: shapes.Response(sector, state) for sector, name in NAMES.items()}
-    before = {name: m.predict(index) for name, m in models.items()}
+    before = {name: build.building_load(m, index, YEAR) for name, m in models.items()}
     charge = ev.shape(state, index)[0]
     original = c.weather
     hot = warmer(original(state))
     c.weather = lambda s: hot  # this process only; put back below
     try:
         for name, m in models.items():
-            after = m.predict(index)
+            after = build.building_load(m, index, YEAR)
             for use in after:
                 a, b = before[name][use], after[use]
                 col = now[f"{name}|{use}"]
@@ -103,7 +104,6 @@ def response_table(loads):
 def example(state="TX", when="2023-08-17 22:00"):
     """Home cooling of one hour, step by step."""
     import json
-    import build
     when = pd.Timestamp(when, tz="UTC")
     index = c.hours(YEAR)
     m = shapes.Response("res", state)

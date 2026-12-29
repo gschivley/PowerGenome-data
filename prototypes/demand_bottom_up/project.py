@@ -78,9 +78,8 @@ def base_uses(state):
     scale = json.loads((c.DATA / f"load/scale_{BASE}.json").read_text())
     out = {}
     for sector, name in (("res", "residential"), ("com", "commercial")):
-        growth = build.customers(name).loc[BASE, state] / build.customers(name).loc[2018, state]
-        for use, v in shapes.Response(sector, state).predict(index).items():
-            out[f"{name}|{use}"] = v * growth * scale[f"{sector}|{use}"]
+        for use, v in build.building_load(shapes.Response(sector, state), index, BASE).items():
+            out[f"{name}|{use}"] = v * scale[f"{sector}|{use}"]
     frames, share, totals = build.nonbuilding_profiles()
     national = stock.national(BASE)
     flat = {("industrial", g): national["industrial", g] for g in national["industrial"].index}
