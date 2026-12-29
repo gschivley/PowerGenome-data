@@ -221,7 +221,7 @@ def first_pass(state):
 
 def data_center_load(state, sites, weather, now):
     """MW by county (IT, cooling and losses) for one state and planning year. Sites given for the state as a
-    whole are split among counties; `now` is the state's IT MW in 2023."""
+    whole are split among counties; `now` is the state's IT MW in 2025."""
     if list(sites.index) == [""]:
         r = sites.loc[""]
         mw = r["capacity_mw"] * r["utilization"]
@@ -237,7 +237,7 @@ def data_center_load(state, sites, weather, now):
 
 
 def second_pass(args):
-    state, growth, case, ref, penalty, it_now, folder = args
+    state, growth, case, ref, penalty, folder = args
     index = weather_index()
     base = pd.read_parquet(TMP / f"{state}.parquet")
     hp = heat_pump_heating(state)
@@ -247,6 +247,8 @@ def second_pass(args):
     truck_shapes = trucks.shapes(state, index)
     weather = c.weather(state).reindex(index)
     totals = {}
+    first = case["data_centers"].loc[PLANNING_YEARS[0]]
+    it_now = (first["capacity_mw"] * first["utilization"]).sum()
     groups = [group(x) for x in base.columns]
     for y in PLANNING_YEARS:
         df = base * (growth[y] * case["end_uses"].loc[y].reindex(growth[y].index).fillna(1)).astype("float32")
@@ -285,10 +287,8 @@ def run(name, workers, states=c.STATES):
         # One national norm from the reference fleet: cold states use more per vehicle.
         fleet = ref["evs"]["light_duty_vehicles"].groupby("state").sum().reindex(states)
         penalty = (penalties * fleet).sum() / fleet.sum()
-        it_now = data_centers.it_load(BASE)
         jobs = [(s, {y: growth[y].loc[s] for y in PLANNING_YEARS},
-                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty,
-                 it_now[s], folder)
+                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty, folder)
                 for s in states]
         totals = dict(pool.map(second_pass, jobs))
     wide = pd.concat({y: pd.DataFrame({s: totals[s][y] for s in states}) for y in PLANNING_YEARS},

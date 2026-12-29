@@ -117,7 +117,9 @@ grow as in AEO2025 Reference, and states follow AEO's growth for their Census di
 warming; its own degree days are divided out, so the only weather is the historical weather.
 
 **Data centers in the reference** follow a forecast of IT capacity by state in 2030, not AEO, which has far less
-growth. `siting_case.py` reads the forecast from a workbook and writes `inputs/local_data_centers.csv`. Git ignores
+growth. `siting_case.py` reads the forecast from a workbook and writes `inputs/local_data_centers.csv`. 2025 is the
+capacity DOE lists as operating in February 2026, at 50% average use. With that, 2025 demand is close to EIA's 2025 sales
+plus rooftop solar; at the forecast's 70% it would be about 100 TWh too high. Git ignores
 that file because the forecast is not public, so a fresh clone cannot run the reference. It can run any scenario
 with its own data centers: `aeo_data_centers` keeps AEO2025's, and names joined with `+` combine scenarios, such as
 `high_heat_pumps+aeo_data_centers`.

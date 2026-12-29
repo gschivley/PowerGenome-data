@@ -299,12 +299,14 @@ def test_missing_data_center_baseline_stops_unless_the_scenario_has_its_own(case
     assert (d["capacity_mw"] == 10).all() and (d["utilization"] == scenario.UTILIZATION).all()
 
 
-def test_forecast_grows_after_2030_and_keeps_todays_load():
+def test_forecast_starts_from_operating_capacity_and_grows_after_2030(pipeline):
     import siting_case
     years = pd.MultiIndex.from_product([[2025, 2030], ["TX", "OH"]], names=["planning_year", "state"])
-    aeo = pd.DataFrame({"capacity_mw": 140.0, "utilization": 0.5}, years)
-    t = siting_case.table(pd.Series({"TX": 2.0, "OH": 1.0}).rename_axis("state"), aeo)
+    aeo = pd.DataFrame({"capacity_mw": 60.0, "utilization": 0.5}, years)
+    today = siting_case.capacity_2025(aeo)  # 100 MW operating in Texas; Ohio's 50 MW is below its load today
+    assert np.isclose(today["TX"], 100 / 1.2) and today["OH"] == 60
+    t = siting_case.table(pd.Series({"TX": 2.0, "OH": 1.0}).rename_axis("state"), today)
     load = t["capacity_mw"] * t["utilization"]
-    assert np.isclose(load[2025, "OH"], 70) and np.isclose(t.loc[(2030, "TX"), "capacity_mw"], 2000)
+    assert np.isclose(load[2025, "OH"], 30) and np.isclose(load[2030, "TX"], 1400)
     assert np.isclose(load[2035, "TX"] / load[2030, "TX"], 1.0507 ** 5)
     assert np.isclose(load[2050, "TX"] / load[2035, "TX"], 1.023 ** 15)
