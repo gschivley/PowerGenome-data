@@ -39,16 +39,16 @@ Changing the source took California's 2023 correlation from 0.84 to 0.90 with no
 the model's: daytime load was too low because commercial schedules were flattened as in other states
 (`build.STATE_DAMPING`). Keeping them, a choice made on 2022, gives 0.94 in 2023. California still runs 3% below metered energy.
 
-**What is left, region by region.** These errors are about the same in 2022 and 2023. None has been tuned away:
+**What is left, region by region.** Except where a year is given, they appear in both 2022 and 2023. None has been tuned away:
 
 | Region | Correlation | What is left | Likely cause |
 |---|---|---|---|
-| Vermont | 0.87 | 6% to 11% low in winter, 12% high in May | Not known; perhaps small hydro that lowers metered load in spring |
+| Vermont | 0.87 | 5% to 11% low from December to February, 10% to 12% high in May | Not known; perhaps small hydro that lowers metered load in spring |
 | Michigan and Wisconsin | 0.92 | 6% to 9% low from midnight to 4 am | Perhaps pumping at the Ludington storage plant, but daily hydro output does not confirm it |
 | New Mexico | 0.93 | 11% below metered energy; high on summer evenings, low on winter nights | Perhaps differences within the state: one weather series and one cooling stock serve both PNM and the hotter south |
-| Maine, New Hampshire, Rhode Island, Massachusetts | 0.93 to 0.95 | 3% to 10% low in July 2023 and on winter middays | Not known |
+| Maine, New Hampshire, Rhode Island, Massachusetts | 0.93 to 0.95 | 2% to 12% low on summer mornings; 4% to 10% low in July 2023 | Not known |
 | California | 0.94 | About 10% high from 5 to 9 pm, 5% to 8% low in the morning | Not known; it does not follow time-of-use hours, and solar timing is right |
-| Montana | 0.94 | Up to 9% low in summer | Not known |
+| Montana | 0.94 | 2% to 8% low in July and August | Not known |
 | All others | 0.95 or more | | |
 
 Two other changes were tried and dropped. Smaller day-to-night swings for home appliances and commercial lighting help
