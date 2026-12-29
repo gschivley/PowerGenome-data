@@ -20,6 +20,21 @@ Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The wea
 (correlation 0.79), California (0.84) and Vermont (0.85). California runs low at midday and high in the
 evening in every season, as if its rooftop solar were too large; the cause is not established.
 
+**Cooling level.** Calibration to EIA sales raises cooling to 1.45 times AEO's. `cooling_check.py` tests that
+with data that did not set it: how metered load changes between hot and mild days of the same month. National
+averages over regions, outage days left out:
+
+| Response of load to heat, model / metered | 2022 | 2023 |
+|---|---|---|
+| Cooling at AEO's level | 0.69 | 0.67 |
+| Calibrated (used) | 1.01 | 1.00 |
+| EER profiles from ReEDS | 1.00 | 0.99 |
+
+So the calibrated level stands, and EER's profiles hold about the same cooling even though its annual tables list less.
+"Cooling" here includes anything else that rises with heat. Arizona is too sensitive (1.25 and 1.15) and
+Massachusetts and Utah, Idaho and Wyoming not enough (0.82 to 0.89). Making cooling level off in extreme heat, as heating does
+in extreme cold, made both years worse.
+
 **2025 to 2050 against the EER profiles published for ReEDS.** 48 states, at the meter, before rooftop
 solar, averages over 15 weather years. This model's rows use AEO2025's data center growth (`aeo_data_centers`),
 not the model's reference, which has a data center forecast that is not in this repository:
@@ -87,6 +102,7 @@ uv run python benchmark.py 2023 --load load
 uv run python benchmark.py 2023 --load load_calibrated
 uv run --with matplotlib python plots.py
 uv run python compare_reeds.py history   # EER profiles against 2023 load
+uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python compare_reeds.py future    # needs project.py output, below
 ```
 
@@ -105,6 +121,7 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `outages.py` | Outage shares and the mask |
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
 | `calibrate.py` | Heating, cooling and base multipliers from monthly sales |
+| `cooling_check.py` | Tests the cooling level against day-to-day changes in metered load |
 | `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
 | `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
 | `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
@@ -217,6 +234,9 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 - **Data center cooling mix.** 40% of IT load evaporative or water cooled, 60% air cooled, the same
   everywhere, unless `data_centers.csv` says otherwise. PUE parameters are engineering estimates set to give LBNL's
   national average of about 1.4.
+- **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the
+  2050 summer peak would be 55 GW lower. EER's load responds to heat less than this model's by 2050: this model's
+  response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050.
 - **EV temperature penalty.** Typical published values (+30% at 0 C, +10% at 32 C), not a fit.
 - **Industry by month** follows the last five years of EIA industrial sales in each state, which adds
   irrigation (Idaho's July is 1.7 times its average month). It is not weather dependent.

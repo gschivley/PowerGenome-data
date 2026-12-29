@@ -310,3 +310,16 @@ def test_forecast_starts_from_operating_capacity_and_grows_after_2030(pipeline):
     assert np.isclose(load[2025, "OH"], 30) and np.isclose(load[2030, "TX"], 1400)
     assert np.isclose(load[2035, "TX"] / load[2030, "TX"], 1.0507 ** 5)
     assert np.isclose(load[2050, "TX"] / load[2035, "TX"], 1.023 ** 15)
+
+
+def test_cooling_check_recovers_a_known_cooling_error():
+    import common as c
+    import cooling_check
+    index = c.hours(2023)
+    w = c.weather("TX").reindex(index)[["t", "hr"]]
+    rng = np.random.default_rng(0)
+    cooling = 100 * (w["t"] - 18).clip(lower=0)
+    season = 500 * index.month.isin([7, 8])  # summer load that is not cooling must not count
+    d = pd.DataFrame({"obs": 5000 + 1.5 * cooling + season + rng.normal(0, 50, len(index)), "cooling": cooling})
+    x, z = cooling_check.by_day(d, w, c.TZ["TX"])
+    assert abs(cooling_check.slope(x["obs"].to_numpy(), x["cooling"].to_numpy(), z) - 1.5) < 0.03
