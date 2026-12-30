@@ -9,8 +9,8 @@ heating or cooling. Industry also takes the average seasonal pattern of EIA's in
 SEASON_YEARS years, which carries irrigation pumping (July is 1.6 times the mean month in Idaho). Months in which outages cost more than MAX_LOST of a state's energy are left
 out: billing data then depend on how the lost energy is estimated.
 
-EIA-930 hourly demand is not used here. (It set build.DAMPING and the shape settings in shapes.py, on 2022; 2023 is the test year.) Results go to
-data/load_calibrated.
+EIA-930 hourly demand is not used here. (It set the shape settings in build.py and shapes.py, on 2022; 2023 and 2024 are the test years.) Results go to
+data/load_calibrated. docs/calibration.md describes the method.
 """
 
 import argparse

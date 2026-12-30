@@ -40,8 +40,8 @@ study [2].
 This model has three aims: to use public inputs, to let users change stock and efficiency assumptions in simple tables, and to represent demand as it
 would be without outages. This paper describes the method, tests it, and gives results to 2050 with a range.
 
-The companion file [METHODS.md](METHODS.md) has the full equations, every fitted setting and a worked example. The
-[README](README.md) covers operation and scenario tables.
+Each sector has its own document with full equations, settings and limits: [homes](docs/homes.md), [businesses](docs/businesses.md), [data centers](docs/data_centers.md), [industry](docs/industry.md) and [transport](docs/transport.md).
+[METHODS.md](METHODS.md) is the overview, and the [README](README.md) covers operation and scenario tables.
 
 ## 2 Scope and definitions
 
@@ -83,7 +83,7 @@ ERA5 at those points.
 
 **Test load needed repair in two states.** EIA-930 demand for California is stamped an hour late from mid-May 2022 and counts batteries
 charging as demand. For Colorado's largest utility it is only net interchange for a week of early 2023, and it gains unexplained midday load from
-June 2023. The test therefore uses California ISO's own load and the utility's FERC filing. The README has the evidence.
+June 2023. The test therefore uses California ISO's own load and the utility's FERC filing. [Calibration and testing](docs/calibration.md#metered-load-used-for-tests) has the evidence.
 
 ## 4 Method
 
@@ -119,7 +119,7 @@ regressions, one for each clock hour on weekdays and on days off. Each has the f
 r_t = c_k + \sum_{K} a_{k,K}\,[K-T_t]_+ + \sum_{K} b_{k,K}\,[T_t-K]_+ + \text{(6- and 24-hour smoothed temperature, wind, sun, humidity)}
 ```
 
-where $k$ is the clock hour and day type, $T$ is temperature, $K$ are fixed breakpoints and $[x]_+$ is $x$ when positive and otherwise zero. Coefficients cannot be negative,
+The [full equations](docs/weather_response.md#equations) list every term. Here $k$ is the clock hour and day type, $T$ is temperature, $K$ are fixed breakpoints and $[x]_+$ is $x$ when positive and otherwise zero. Coefficients cannot be negative,
 so colder weather never lowers heating. Heating uses only the cold side and cooling only the hot side. Beyond the training weather the last slope continues in a straight line.
 
 Fitted on 2018 and tested against simulations of the same building stocks on 2012 weather, the hourly correlations for heating and cooling are 0.93 to 1.00 in the
@@ -174,7 +174,7 @@ sales. Benchmarks use multipliers fitted on 2022. Projections use multipliers fi
 The corrections are large. In the 2022 fit the median state needs 1.6 times the initial home heating and 1.7 times the initial home cooling. Nationally, calibration
 raises cooling to 1.46 times AEO's level. Section 6.3 tests that level separately.
 
-**Some multipliers are at their limits.** In the 2023 fit, 23 of the 294 building multipliers sit at the minimum or maximum: 10 for heating, 12 for cooling and one for everything
+**Some multipliers are at their limits.** In the 2023 fit, 22 of the 294 building multipliers sit at the minimum or maximum: 9 for heating, 12 for cooling and one for everything
 else. Examples are home heating in Vermont and New Hampshire, and all three commercial multipliers in Iowa. A multiplier at a limit
 means that the inputs for that state cannot be reconciled with its sales within a plausible range.
 
@@ -298,12 +298,12 @@ anything else that rises with heat.
 
 | Region | What is left | Possible cause, not confirmed |
 |---|---|---|
-| Vermont | 5% to 11% low in December to February; 10% to 12% high in May | Small hydro that lowers metered load in spring |
+| Vermont | 5% to 9% low in December to February; 13% to 15% high in May | Small hydro that lowers metered load in spring |
 | Michigan and Wisconsin | 4% to 6% low from midnight to 4 am | Pumping at the Ludington storage plant |
 | New Mexico | 11% below metered energy; high on summer evenings | One weather series for differing climates |
-| Maine, New Hampshire, Rhode Island, Massachusetts | 1% to 12% low on summer mornings | Not known |
+| Maine, New Hampshire, Rhode Island, Massachusetts | 2% to 12% low on summer mornings | Not known |
 | California | 6% to 8% high from 5 to 9 pm | Not known |
-| Montana | 2% to 8% low in July and August | Not known |
+| Montana | 2% to 7% low in July and August | Not known |
 
 These were left in place. Adjusting each region's daily shape would shrink them, but only by fitting the model to its own test.
 
@@ -596,6 +596,7 @@ responses in home fans, refrigeration and vehicles.
 - Response to weather, such as irrigation in a dry year, is missing.
 
 **Vehicles and data centers**
+- Car charging is about 2% above AEO2025's energy because of a known error in how its profiles are averaged: 16 TWh too high in 2050, 0.3% of the total.
 - No case has managed charging, vehicle-to-grid supply or price response.
 - Trucks' weekend activity comes from counts in two states.
 - Data center cooling is an engineering formula that has not been checked against metered facilities. Growth is placed by today's project pipeline through 2050.

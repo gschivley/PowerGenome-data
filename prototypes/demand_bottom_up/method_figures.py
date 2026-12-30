@@ -1,4 +1,4 @@
-"""Numbers and figures for METHODS.md: which end uses respond to temperature, and what the profiles look like.
+"""Numbers and figures for METHODS.md and docs/: which end uses respond to temperature, and what the profiles look like.
 
     uv run --with matplotlib python method_figures.py    # needs build.py, calibrate.py and project.py output
 
@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 import build
+import calibrate
 import common as c
 import data_centers
 import ev
@@ -121,29 +122,33 @@ def example(state="TX", when="2023-08-17 22:00"):
 
 
 def daily_profiles(loads):
-    """Average weekday by local hour, January and July, summed over states; gray does not respond to temperature."""
+    """Average weekday by local hour, January and July, summed over states; gray does not respond to temperature.
+    One figure for all sectors, and one each for homes and businesses."""
     total = 0
     for s, (df, _) in loads.items():
         cal = c.calendar(df.index, s)
         keep = (cal["daytype"] == 0) & cal["month"].isin((1, 7))
         total = total + df[keep].groupby([cal["month"][keep], cal["hour"][keep]]).mean() / 1e3
-    fig, ax = plt.subplots(3, 2, figsize=(9.5, 8.6), sharex=True, sharey="row")
-    for row, (title, parts) in zip(ax, STACKS.items()):
-        for a, month, name in zip(row, (1, 7), ("January", "July")):
-            t = total.loc[month]
-            y = [t[[x for x in t if x in cols.split() or x.split("|")[0] in cols.split()]].sum(axis=1)
-                 for _, cols, _ in parts]
-            y = [np.append(v, v.iloc[0]) for v in y]
-            areas = a.stackplot(range(25), y, colors=[k for *_, k in parts], edgecolor="white", linewidth=0.8)
-            a.set_title(f"{title}, {name}")
-            a.set_xlim(0, 24)
-            a.set_xticks(range(0, 25, 6))
-        row[0].set_ylabel("GW")
-        row[1].legend(areas[::-1], [k for k, *_ in parts][::-1], loc="center left", bbox_to_anchor=(1.02, 0.5))
-    for a in ax[-1]:
-        a.set_xlabel("Local hour, weekdays")
-    fig.tight_layout()
-    fig.savefig(plots.OUT / "method_daily_profiles.png", dpi=140)
+    homes, businesses, _ = STACKS
+    for name, titles in (("method_daily_profiles", list(STACKS)), ("homes_daily", [homes]), ("businesses_daily", [businesses])):
+        fig, ax = plt.subplots(len(titles), 2, figsize=(9.5, 2.9 * len(titles)), sharex=True, sharey="row", squeeze=False)
+        for row, title in zip(ax, titles):
+            parts = STACKS[title]
+            for a, month, label in zip(row, (1, 7), ("January", "July")):
+                t = total.loc[month]
+                y = [t[[x for x in t if x in cols.split() or x.split("|")[0] in cols.split()]].sum(axis=1)
+                     for _, cols, _ in parts]
+                y = [np.append(v, v.iloc[0]) for v in y]
+                areas = a.stackplot(range(25), y, colors=[k for *_, k in parts], edgecolor="white", linewidth=0.8)
+                a.set_title(f"{title}, {label}")
+                a.set_xlim(0, 24)
+                a.set_xticks(range(0, 25, 6))
+            row[0].set_ylabel("GW")
+            row[1].legend(areas[::-1], [k for k, *_ in parts][::-1], loc="center left", bbox_to_anchor=(1.02, 0.5))
+        for a in ax[-1]:
+            a.set_xlabel("Local hour, weekdays")
+        fig.tight_layout()
+        fig.savefig(plots.OUT / f"{name}.png", dpi=140)
 
 
 def responses(states=("MN", "VA", "TX")):
@@ -152,45 +157,92 @@ def responses(states=("MN", "VA", "TX")):
               "residential|fans": "Home fans and pumps", "residential|water": "Home water heating",
               "commercial|heating": "Business heating", "commercial|cooling": "Business cooling",
               "commercial|ventilation": "Business ventilation", "commercial|refrigeration": "Business refrigeration"}
-    fig, ax = plt.subplots(2, 4, figsize=(9.5, 4.9), sharex=True)
-    for s, color in zip(states, (COOL, AIR, HEAT)):
+    curves = {}
+    for s in states:
         df = pd.read_parquet(c.DATA / f"projection_base/{s}.parquet")
         day = df.index.tz_convert(c.TZ[s]).tz_localize(None).normalize()
         t = c.weather(s)["t"].reindex(df.index).groupby(day).mean()
         load = 100 * df[list(panels)].groupby(day).mean() / df.sum(axis=1).mean()
-        bins = load.groupby((t / 2).round() * 2).agg(["mean", "size"])
-        for a, col in zip(ax.flat, panels):
-            b = bins[col][bins[col]["size"] >= 20]
-            a.plot(b.index, b["mean"], color=color, label=c.STATE_NAMES[s])
-    for a, title in zip(ax.flat, panels.values()):
-        a.set_title(title)
-        a.set_ylim(0)
-    for a in ax[:, 0]:
-        a.set_ylabel("% of the state's mean load")
-    for a in ax[1]:
-        a.set_xlabel("Daily mean, °C")
-    fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="upper right", ncol=3)
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(plots.OUT / "method_temperature_response.png", dpi=140)
+        curves[s] = load.groupby((t / 2).round() * 2).agg(["mean", "size"])
+    for name, prefix in (("method_temperature_response", ""), ("homes_temperature", "residential"),
+                         ("businesses_temperature", "commercial")):
+        cols = [x for x in panels if x.startswith(prefix)]
+        rows = len(cols) // 4
+        fig, ax = plt.subplots(rows, 4, figsize=(9.5, 0.6 + 2.15 * rows), sharex=True, squeeze=False)
+        for s, color in zip(states, (COOL, AIR, HEAT)):
+            for a, col in zip(ax.flat, cols):
+                b = curves[s][col]
+                b = b[b["size"] >= 20]
+                a.plot(b.index, b["mean"], color=color, label=c.STATE_NAMES[s])
+        for a, col in zip(ax.flat, cols):
+            a.set_title(panels[col])
+            a.set_ylim(0)
+        for a in ax[:, 0]:
+            a.set_ylabel("% of state mean load")
+        for a in ax[-1]:
+            a.set_xlabel("Daily mean, °C")
+        fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="upper right", ncol=3)
+        fig.tight_layout(rect=(0, 0, 1, 0.95 if rows > 1 else 0.9))
+        fig.savefig(plots.OUT / f"{name}.png", dpi=140)
 
 
-def formulas():
-    """The two responses set by formula: energy per mile, and data center power per unit of IT load."""
+def data_center_cooling(states=("AZ", "VA", "OR")):
+    """Power per unit of IT load, by temperature and on an average July day."""
     fig, (a, b) = plt.subplots(1, 2, figsize=(9.5, 3.1))
     t = np.arange(-25, 41.0)
-    a.plot(t, ev.efficiency_penalty(t), color=HEAT)
-    a.set_title("Vehicles: energy per mile, 1 = 18 to 24 °C")
-    a.set_xlabel("Mean temperature of the last 24 hours, °C")
-    a.set_ylim(0.9)
     w = pd.DataFrame({"t": t, "twb": t})
-    b.plot(t, data_centers.pue(w, 0), color=HEAT, label="Air cooled, by dry-bulb temperature")
-    b.plot(t, data_centers.pue(w, 1), color=COOL, label="Evaporative, by wet-bulb temperature")
-    b.set_title("Data centers: facility power / IT power (PUE)")
-    b.set_xlabel("Temperature in the hour, °C")
+    a.plot(t, data_centers.pue(w, 0), color=HEAT, label="Air cooled, by dry-bulb temperature")
+    a.plot(t, data_centers.pue(w, 1), color=COOL, label="Evaporative, by wet-bulb temperature")
+    a.set_title("Facility power / IT power (PUE) by temperature")
+    a.set_xlabel("Temperature in the hour, °C")
+    a.set_ylim(1)
+    a.legend(loc="upper left")
+    index = c.hours(YEAR)
+    for s, color in zip(states, (HEAT, AIR, COOL)):
+        cal = c.calendar(index, s)
+        july = (cal["month"] == 7).to_numpy()
+        day = data_centers.pue(c.weather(s).reindex(index))[july].groupby(cal["hour"][july]).mean()
+        b.plot(day.index, day, color=color, label=c.STATE_NAMES[s])
+    b.set_title("PUE on the average day of July 2023, 40% evaporative")
+    b.set_xlabel("Local hour")
+    b.set_xticks(range(0, 25, 6))
     b.set_ylim(1)
-    b.legend(loc="upper left")
+    b.legend(loc="lower left", ncol=3)
     fig.tight_layout()
-    fig.savefig(plots.OUT / "method_formulas.png", dpi=140)
+    fig.savefig(plots.OUT / "data_centers_pue.png", dpi=140)
+
+
+def industry(states=("ID", "CA", "TX", "OH")):
+    """Industry's average week before and after damping, and its season in EIA sales."""
+    index = c.hours(YEAR)
+    frames, share, _ = build.nonbuilding_profiles()
+    national = build.stock.national(YEAR)["industrial"]
+    raw = kept = 0
+    for s in c.STATES:
+        df = pd.DataFrame({f"industrial|{g}": build.profile(frames[g], s, index) * share[g][s] * twh * 1e3
+                           for g, twh in national.items()}, index=index)
+        local = index.tz_convert(c.TZ[s])
+        hour = local.dayofweek * 24 + local.hour
+        raw = raw + df.sum(axis=1).groupby(hour).mean()
+        kept = kept + build.damp(df, s).sum(axis=1).groupby(hour).mean()
+    fig, (a, b) = plt.subplots(1, 2, figsize=(9.5, 3.1))
+    a.plot(raw.index, raw / raw.mean(), color="#8c8c8c", label="dsgrid's schedules")
+    a.plot(kept.index, kept / kept.mean(), color=COOL, label="Used: 20% of the swing")
+    a.set_xticks(range(0, 168, 24), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], ha="left")
+    a.set_title("Average week, 1 = mean load")
+    a.set_ylim(0)
+    a.legend(loc="lower left", ncol=2)
+    for s, color in zip(states, plots.CAT):
+        season = calibrate.industry_season(s, YEAR)
+        b.plot(season.index, season, color=color, label=c.STATE_NAMES[s])
+    b.set_xticks(range(1, 13), list("JFMAMJJASOND"))
+    b.set_title("Season from EIA industrial sales, 1 = mean load")
+    b.set_ylim(0)
+    b.legend(loc="lower left", ncol=2)
+    fig.tight_layout()
+    fig.savefig(plots.OUT / "industry_shape.png", dpi=140)
+    print("industry week, highest and lowest hour:", *((x.max() / x.mean()).round(2) for x in (raw, kept)),
+          *((x.min() / x.mean()).round(2) for x in (raw, kept)))
 
 
 def charging():
@@ -234,5 +286,6 @@ if __name__ == "__main__":
     example()
     daily_profiles(loads)
     responses()
-    formulas()
+    data_center_cooling()
+    industry()
     charging()

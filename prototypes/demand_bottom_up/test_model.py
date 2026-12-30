@@ -1,5 +1,7 @@
 """uv run --with pytest pytest -q test_model.py  (no downloaded data needed)"""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -384,7 +386,7 @@ def made_up_weather(monkeypatch):
 
 
 def test_equations_in_methods_match_the_code(made_up_weather):
-    """METHODS.md, "Equations by sector", written out again without the model's own functions."""
+    """The equations in docs/, written out again without the model's own functions."""
     w = made_up_weather
     t, tw, q, sun, wind = (w[k].to_numpy() for k in ("t", "twb", "hr", "ghi", "ws"))
 
@@ -487,3 +489,24 @@ def test_shape_measures():
     assert f["summer_peak_hour"] == 17 and f["winter_peak_hour"] == 17
     assert np.isclose(f["load_factor"], load.mean() / load.max(), rtol=1e-3)  # the repeated autumn hour is dropped
     assert f["winter_over_summer"] < 1
+
+
+def test_document_links():
+    """Every relative link in the documents points to a file, and to a heading in it."""
+    import re
+    here = Path(__file__).parent
+    docs = [*here.glob("*.md"), *(here / "docs").glob("*.md")]
+
+    def anchors(path):
+        text = re.sub(r"```.*?```", "", path.read_text(), flags=re.S)
+        heads = re.findall(r"^#+ (.+)$", text, re.M)
+        return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in heads}
+    assert len(docs) >= 10
+    for doc in docs:
+        for link in re.findall(r"\]\(([^)\s]+)\)", doc.read_text()):
+            if link.startswith("http"):
+                continue
+            file, _, anchor = link.partition("#")
+            target = (doc.parent / file).resolve() if file else doc
+            assert target.exists(), f"{doc.name}: {link}"
+            assert not anchor or anchor in anchors(target), f"{doc.name}: {link}"
