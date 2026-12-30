@@ -233,7 +233,7 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#fitted-settings) has all of them in two tables. These matter most:
 
 - **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the 2050 summer peak would be 54 GW lower. EER's load responds to heat less than this model's by 2050: this model's
-  response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050.
+  response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050, before the hourly correction, which lowers both by about 3%.
 - **Vehicle charging is unmanaged,** and its [temperature effect](docs/transport.md#temperature) uses typical published values, not a fit.
 - **Data center siting** follows [today's projects](docs/data_centers.md#2025-to-2050) through 2050, and [cooling](docs/data_centers.md#equations) is an engineering formula.
 - **Industry by state** rests on 2012 data and employment, and its [season](docs/industry.md#how-a-profile-is-built) does not depend on weather.
