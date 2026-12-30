@@ -45,12 +45,12 @@ same relative humidity. End uses not in this table did not change at all.
 | End use | Responds to | How the response is set | 2023 TWh | Change in annual energy for +1 °C | Change in summer / winter peak hours, GW |
 |---|---|---|---|---|---|
 | Home cooling | Heat, humidity, sun | Fitted to ResStock | 416 | +15% | +19.7 / +0.8 |
-| Home heating | Cold, wind, darkness | Fitted to ResStock | 239 | −11% | 0 / −7.2 |
+| Home heating | Cold, wind, darkness | Fitted to ResStock | 239 | −11% | 0 / −7.0 |
 | Home fans and pumps | Both sides | Fitted to ResStock | 32 | +7% | +0.8 / −0.2 |
 | Home water heating | Both sides, mostly cold | Fitted to ResStock | 109 | −1% | 0 / −0.4 |
 | Business cooling | Heat, humidity, sun | Fitted to ComStock | 186 | +12% | +7.4 / +0.5 |
 | Business heating | Cold, wind, darkness | Fitted to ComStock | 57 | −10% | 0 / −1.7 |
-| Business ventilation | Both sides | Fitted to ComStock | 205 | +1% | +0.8 / −0.1 |
+| Business ventilation | Both sides | Fitted to ComStock | 205 | +1% | +0.7 / −0.1 |
 | Business refrigeration | Heat, for supermarkets and walk-ins only | One national function per equipment type, fitted to ComStock | 105 | +1% | +0.1 / 0 |
 | Data center cooling | Dry-bulb and wet-bulb temperature | Engineering formula | 52 | +2% | +0.2 / 0 |
 | Car charging | Mean temperature of the last 24 hours | Published values | 13 | −1% | 0 / 0 |
@@ -307,7 +307,8 @@ How the pieces combine (`build.py`):
 3. Multiply each end use by one national factor so that the total matches AEO2025. AEO starts in 2024, so its 2024 values
    are first moved to the target year with EIA customer counts and, for heating and cooling, degree days. State shares therefore
    come from ResStock and national totals from AEO.
-4. Calibrate to state sales ([below](#calibration-to-eia-sales)).
+4. Cut the [daily swing](#daily-swing) of every use except cooling and fans.
+5. Calibrate to state sales ([below](#calibration-to-eia-sales)).
 
 Water heating has no seasonal term of its own. Colder inlet water in winter is captured only through the 24-hour temperature.
 
@@ -338,6 +339,18 @@ damped load = 0.2 × scheduled load + 0.8 × mean of the month
 ```
 
 California keeps its full schedule. Its metered daytime load needs it, in 2023 as well as in 2022, when the choice was made.
+
+### Daily swing
+
+`build.damp_day`. The simulations swing more within the day than metered load does. After calibration to 2022, regional swings were about 10% too large on average. Home heating, water heating,
+appliances, lighting and plug loads, and business heating, ventilation, water heating and lighting, are therefore pulled toward their mean over the 24 hours around each hour:
+
+```text
+corrected load = 0.85 × load + 0.15 × mean of the 24 hours around it
+```
+
+Energy does not change. Nor does the response to temperature over a day or longer, but the response to a single hour's temperature is 15% smaller. Heat pumps added in planning years get the same
+correction. Cooling already has its lag, and business equipment has its damping. Regional load cannot separate these uses, so the single value says nothing about any one of them.
 
 ### Refrigeration
 
@@ -498,7 +511,7 @@ humidity ratio 11.1 g/kg.
 | After the 1.5-hour lag | 31,146 |
 | × 1.099, growth in residential customers since 2018 | |
 | × 0.651, national factor to match AEO2025 | |
-| × 1.456, calibration to 2022 Texas sales | **32,458** |
+| × 1.456, calibration to 2022 Texas sales | **32,456** |
 
 This matches the stored output. `method_figures.py` prints it.
 
@@ -509,6 +522,7 @@ This matches the stored output. `method_figures.py` prints it.
 | `shapes.HEATING_POWER` | 0.7 | Fitted to 2022 hourly load; 0.65 to 0.8 fit about equally well |
 | `shapes.COOLING_LAG` | 1.5 h homes, 0.5 h businesses | Fitted to 2022 hourly load |
 | `build.DAMPING` | 0.2 industry, 0.2 commercial equipment | Fitted to 2022 hourly load |
+| `build.DAY_SWING` | 0.85, all building loads except cooling, fans in homes, refrigeration in businesses and equipment | Fitted to 2022 hourly load without California |
 | `build.STATE_DAMPING` | 1.0 for California's commercial equipment | Chosen on 2022 hourly load |
 | Calibration multipliers | By state and sector | Fitted to monthly EIA sales |
 | `refrigeration.SHARE` | 56% supermarkets, 12% walk-ins, 32% indoors | Navigant 2009, Table 3-1 |

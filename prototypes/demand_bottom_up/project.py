@@ -98,7 +98,7 @@ def base_uses(state):
 def heat_pump_heating(state):
     """Home heating shape if every home had a cold climate heat pump, mean 1."""
     r = shapes.Response("res", state, folder="buildings_up4", uses=["heating"])
-    h = r.predict(weather_index())["heating"]
+    h = build.damp_day(r.predict(weather_index())["heating"])
     return (h / h.mean()).to_numpy(dtype="float32")
 
 
@@ -111,6 +111,7 @@ def commercial_heating(state):
     out = []
     for folder in (COMMERCIAL_HEAT_PUMPS, None):
         h = shapes.Response("com", state, folder=folder, uses=["heating"]).predict(weather_index())["heating"]
+        h = build.damp_day(h)
         out.append((h / h.mean()).to_numpy(dtype="float32"))
     return out
 

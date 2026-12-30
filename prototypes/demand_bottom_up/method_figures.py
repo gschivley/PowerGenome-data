@@ -62,14 +62,17 @@ def state_loads(state):
     now = pd.read_parquet(c.DATA / f"load_calibrated/{YEAR}_{state}.parquet").astype(float)
     index, warm = now.index, now.copy()
     models = {name: shapes.Response(sector, state) for sector, name in NAMES.items()}
-    before = {name: build.building_load(m, index, YEAR) for name, m in models.items()}
+    def loads(name):
+        d = build.building_load(models[name], index, YEAR).astype(float)
+        return d.apply(lambda v: build.damp_day(v) if f"{name}|{v.name}" in build.DAY_USES else v)
+    before = {name: loads(name) for name in models}
     charge = ev.shape(state, index)[0]
     original = c.weather
     hot = warmer(original(state))
     c.weather = lambda s: hot  # this process only; put back below
     try:
-        for name, m in models.items():
-            after = build.building_load(m, index, YEAR)
+        for name in models:
+            after = loads(name)
             for use in after:
                 a, b = before[name][use], after[use]
                 col = now[f"{name}|{use}"]

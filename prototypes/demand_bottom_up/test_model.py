@@ -350,6 +350,18 @@ def test_california_keeps_its_commercial_schedule():
     assert np.isclose(ca.to_numpy().sum(), d.to_numpy().sum())
 
 
+def test_day_swing_keeps_energy_and_leaves_cooling():
+    index = pd.date_range("2023-03-01", periods=24 * 31, freq="h", tz="UTC")
+    wave = 10 + 3 * np.sin(2 * np.pi * index.hour / 24)
+    cols = ["residential|heating", "residential|cooling", "commercial|ventilation", "commercial|data_center_it"]
+    d = pd.DataFrame({k: wave for k in cols}, index=index)
+    out, inner = build.damp(d, "NY"), slice(24, -24)  # the first and last half day have fewer hours to average
+    assert np.allclose(out[cols[1]], wave) and np.allclose(out[cols[3]], wave)
+    for k in (cols[0], cols[2]):
+        assert np.allclose(out[k][inner] - 10, build.DAY_SWING * (wave[inner] - 10))
+        assert np.isclose(out[k].sum(), d[k].sum(), rtol=1e-3)
+
+
 def test_california_iso_days_are_hour_beginning_utc(tmp_path, monkeypatch):
     import caiso
     monkeypatch.setattr(caiso, "FOLDER", tmp_path)

@@ -18,22 +18,23 @@ absolute error after removing the annual energy difference.
 
 | 2023 against metered load | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
-| This model, uncalibrated | 0.893 | 8.0% | 13.7% |
-| This model, calibrated | 0.961 | 5.1% | 3.0% |
+| This model, uncalibrated | 0.906 | 8.0% | 14.4% |
+| This model, calibrated | 0.960 | 4.9% | 3.2% |
 | EER profiles from ReEDS, clock corrected | 0.987 | 3.2% | 1.6% |
 | EER profiles from ReEDS, as published | 0.957 | 5.5% | 1.7% |
 
-**EER's profiles are closer to 2023 load than this model,** in 24 of 26 regions, but they appear to be fitted to 2023's own metered load, storm outages included. This model was fitted on 2022.
+**EER's profiles are closer to 2023 load than this model,** with the higher correlation in 24 of 26 regions, but they appear to be fitted to 2023's own metered load, storm outages included. This model was fitted on 2022.
 The time stamps of EER's weather years 2016 to 2023 run an hour later than the data record says, so comparisons here move them an hour earlier. Weather years 2007 to 2013 are off by
 different amounts in different states and are left as published (`compare_reeds.py clock`). This is inferred from the data; the publishers have not confirmed it.
 White paper section 6.1 has the evidence.
 
-**2024 check.** 2024 was scored once with the model frozen. The median correlation is 0.963, the shape error 5.6% and the top 100 hour miss 3.9%.
-The average day matches national EIA-930 load with a correlation of 0.99, but its swing is too large: 8% in 2023 and 14% in 2024. White paper sections 6.5
+**2024 check.** No setting was fitted to 2024. The median correlation is 0.961, the shape error 5.5% and the top 100 hour miss 3.9%.
+The average day matches national EIA-930 load with a correlation of 0.99. Its swing is right in 2023 and 6% too large in 2024; it was 8% and 14% too large before
+`build.DAY_SWING` cut the daily swing of building loads other than cooling to 85%, a value fitted on 2022. Swings in New England and Florida are now too small. White paper sections 6.5
 and 7.2 cover the shape today and how it changes to 2050.
 
 In 2023, against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Vermont
-(correlation 0.87), Michigan and Wisconsin (0.92) and New Mexico (0.93).
+(correlation 0.87), Michigan and Wisconsin (0.93) and New Mexico (0.93).
 
 Metered load is EIA-930 demand, except in Colorado and California, where it has faults.
 
@@ -56,16 +57,15 @@ the model's: daytime load was too low because commercial schedules were flattene
 
 | Region | Correlation | What is left | Likely cause |
 |---|---|---|---|
-| Vermont | 0.87 | 5% to 11% low from December to February, 10% to 12% high in May | Not known; perhaps small hydro that lowers metered load in spring |
-| Michigan and Wisconsin | 0.92 | 6% to 9% low from midnight to 4 am | Perhaps pumping at the Ludington storage plant, but daily hydro output does not confirm it |
+| Vermont | 0.87 | 5% to 9% low from December to February, 13% to 15% high in May | Not known; perhaps small hydro that lowers metered load in spring |
+| Michigan and Wisconsin | 0.93 | 4% to 6% low from midnight to 4 am | Perhaps pumping at the Ludington storage plant, but daily hydro output does not confirm it |
 | New Mexico | 0.93 | 11% below metered energy; high on summer evenings, low on winter nights | Perhaps differences within the state: one weather series and one cooling stock serve both PNM and the hotter south |
-| Maine, New Hampshire, Rhode Island, Massachusetts | 0.93 to 0.95 | 2% to 12% low on summer mornings; 4% to 10% low in July 2023 | Not known |
-| California | 0.94 | About 10% high from 5 to 9 pm, 5% to 8% low in the morning | Not known; it does not follow time-of-use hours, and solar timing is right |
-| Montana | 0.94 | 2% to 8% low in July and August | Not known |
+| Maine, New Hampshire, Rhode Island, Massachusetts | 0.93 to 0.95 | 1% to 12% low on summer mornings; 4% to 8% low in July 2023 | Not known |
+| California | 0.93 | 6% to 8% high from 5 to 9 pm, up to 11% low in the morning | Not known; it does not follow time-of-use hours, and solar timing is right |
+| Montana | 0.94 | 2% to 7% low in July and August | Not known |
 | All others | 0.95 or more | | |
 
-Two other changes were tried and dropped. Smaller day-to-night swings for home appliances and commercial lighting help
-about half the regions and hurt the rest. Rooftop solar shifted later would fit California and New England better, but the model's solar is
+One other change was tried and dropped. Rooftop solar shifted later would fit California and New England better, but the model's solar is
 already centered within 8 minutes of solar noon.
 
 **Cooling level.** Calibration to EIA sales raises cooling to 1.46 times AEO's. `cooling_check.py` tests that
@@ -92,8 +92,8 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,055 | 5,991 | 1,008 | 817 |
-| This model, EER Current Policy stock | 4,074 | 6,991 | 1,130 | 1,056 |
+| This model, AEO2025 throughout | 4,055 | 5,991 | 1,004 | 816 |
+| This model, EER Current Policy stock | 4,074 | 6,991 | 1,126 | 1,056 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -258,7 +258,7 @@ the exported table has each state's.)
 
 Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 817 to 874 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 816 to 872 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
@@ -277,10 +277,10 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | The same, trucks flat | EER IRA low |
 |---|---|---|---|---|
 | Energy, TWh | 5,991 | 6,991 | 6,991 | 6,451 |
-| Winter peak, GW | 817 | 1,056 | 1,002 | 992 |
-| Summer peak, GW | 1,008 | 1,130 | 1,110 | 1,004 |
+| Winter peak, GW | 816 | 1,056 | 995 | 992 |
+| Summer peak, GW | 1,004 | 1,126 | 1,106 | 1,004 |
 | States that peak in winter | 6 | 16 | 14 | 29 |
-| Median state correlation with IRA low | 0.85 | 0.86 | 0.91 | |
+| Median state correlation with IRA low | 0.84 | 0.85 | 0.90 | |
 
 EER keeps trucks flat, so its profiles match better without truck profiles. That does not make flat charging
 right: fleets park, and so charge, in the evening and overnight, when winter load is highest.
@@ -297,9 +297,9 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 
 ## Assumptions to replace
 
-- **Five national shape settings** were fitted to 2022 hourly load outside outages: `HEATING_POWER`
+- **Six national shape settings** were fitted to 2022 hourly load outside outages: `HEATING_POWER`
   (heating levels off in extreme cold), `COOLING_LAG` (metered
-  cooling trails the simulations, with a half-life of 1.5 hours for homes and 0.5 for businesses) and the two `DAMPING` values (industrial and commercial equipment
+  cooling trails the simulations, with a half-life of 1.5 hours for homes and 0.5 for businesses) `DAY_SWING` (building loads other than cooling keep 85% of their daily swing) and the two `DAMPING` values (industrial and commercial equipment
   schedules are pulled toward their monthly mean).
 - **Data center cooling mix.** 40% of IT load evaporative or water cooled, 60% air cooled, the same
   everywhere, unless `data_centers.csv` says otherwise. PUE parameters are engineering estimates set to give LBNL's

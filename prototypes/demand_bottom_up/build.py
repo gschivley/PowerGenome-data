@@ -40,16 +40,30 @@ DAMPING = {"industrial": 0.2, "commercial|equipment": 0.2}
 # California's businesses follow their simulated schedule in full. Chosen on 2022, tested on 2023, and also closer
 # for Los Angeles and Sacramento, which are metered apart from California ISO. It makes other states worse.
 STATE_DAMPING = {"CA": {"commercial|equipment": 1.0}}
+# How much of the swing within each day to keep for the other building loads, cooling aside. The simulations swing
+# more than metered load does nearly everywhere. Regional load cannot tell which of these uses is at fault, so they share
+# one value, fitted to 2022 EIA-930 load outside outages without California; 2023 and 2024 test it.
+DAY_SWING = 0.85
+DAY_USES = [f"residential|{u}" for u in ("heating", "water", "cooking", "dishwasher", "dryer", "washer", "refrigerator",
+                                         "freezer", "lighting", "television", "other")]
+DAY_USES += [f"commercial|{u}" for u in ("heating", "ventilation", "water", "lighting")]
+
+
+def damp_day(load):
+    """Pull hourly loads toward their mean over the 24 hours around them, keeping DAY_SWING of the difference."""
+    return DAY_SWING * load + (1 - DAY_SWING) * load.rolling(24, center=True, min_periods=12).mean()
 
 
 def damp(df, state):
-    """Pull schedule-driven loads toward their monthly mean, by weather year."""
+    """Pull schedule-driven loads toward their monthly mean, by weather year, and other building loads toward their daily mean."""
     local = df.index.tz_convert(c.TZ[state])
     month = [local.year, local.month]
     df = df.copy()
     for prefix, keep in (DAMPING | STATE_DAMPING.get(state, {})).items():
         cols = [x for x in df if x.startswith(prefix)]
         df[cols] = keep * df[cols] + (1 - keep) * df[cols].groupby(month).transform("mean")
+    cols = [x for x in DAY_USES if x in df]
+    df[cols] = damp_day(df[cols].astype(float))
     return df
 
 

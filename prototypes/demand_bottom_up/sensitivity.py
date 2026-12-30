@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+import build
 import common as c
 import compare_reeds
 import data_centers
@@ -109,16 +110,19 @@ def state_effects(state, keep):
                 and u in shapes.WEATHER_USES[sector]]
         m = shapes.Response(sector, state, uses=uses)
         sim = shapes.simulated(sector, state)["heating"].clip(lower=0)
-        raw, now = m.predict(index, raw=True), m.predict(index)
+        def predict():
+            p = m.predict(index)
+            return p.apply(lambda v: build.damp_day(v) if f"{name}|{v.name}" in build.DAY_USES else v)
+        raw, now = m.predict(index, raw=True), predict()
         for side, power in POWERS.items():
             add(f"heating_shape_{side}", f"{name}_heating",
-                ratio(level(raw["heating"].to_numpy(), sim, power), now["heating"].to_numpy(), base_year))
+                ratio(build.damp_day(level(raw["heating"], sim, power)).to_numpy(), now["heating"].to_numpy(), base_year))
         for side, times in LAGS.items():
             smooth = raw["cooling"].ewm(halflife=times * shapes.COOLING_LAG[sector]).mean().to_numpy()
             add(f"cooling_lag_{side}", f"{name}_cooling", ratio(smooth, now["cooling"].to_numpy(), base_year))
         c.weather = lambda s: hot  # this process only; put back below
         try:
-            after = m.predict(index)
+            after = predict()
         finally:
             c.weather = original
         for use in uses:
