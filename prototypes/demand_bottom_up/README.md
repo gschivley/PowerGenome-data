@@ -4,6 +4,9 @@ Hourly demand for the 48 contiguous states and DC, built from end uses, with wea
 heating, cooling, ventilation, water heating and refrigeration, EV charging and data center cooling.
 Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerGenome data release yet.
 
+**[WHITEPAPER.md](WHITEPAPER.md) is the full account for an outside reader:** method, tests, projections to 2050 with ranges, and limits. It uses public
+data only.
+
 **[METHODS.md](METHODS.md) explains how the hourly profiles are built for each sector, and which end uses depend on
 temperature.**
 
@@ -66,8 +69,8 @@ averages over regions, outage days left out:
 | EER profiles from ReEDS | 1.00 | 0.99 |
 
 So the calibrated level stands, and EER's profiles hold about the same cooling even though its annual tables list less.
-"Cooling" here includes anything else that rises with heat. Arizona is too sensitive (1.25 and 1.15) and
-Massachusetts and Utah, Idaho and Wyoming not enough (0.81 to 0.89). Making cooling level off in extreme heat, as heating does
+"Cooling" here includes anything else that rises with heat. Arizona is too sensitive (1.30 and 1.19) and
+Massachusetts and Utah, Idaho and Wyoming not enough (0.79 to 0.87). Making cooling level off in extreme heat, as heating does
 in extreme cold, made both years worse.
 
 **Refrigeration in businesses** now responds to outdoor temperature only where heat is released outdoors (`refrigeration.py`). That leaves the
@@ -135,6 +138,7 @@ reduce demand. ORNL's EAGLE-I county records give the share of each state's cust
 
 ```bash
 uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid, truck depots, data center counties (about 4 GB)
+uv run --with s3fs python fetch_weather.py   # ERA5 by state from the NSF NCAR mirror
 uv run python caiso.py 2022 2023    # California ISO's own load, 5-minute files (about 10 MB)
 uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
 uv run python outages.py
@@ -147,10 +151,12 @@ uv run --with matplotlib python method_figures.py   # numbers and figures in MET
 uv run python compare_reeds.py history   # EER profiles against 2023 load
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python compare_reeds.py future    # needs project.py output, below
+uv run --with matplotlib python paper_tables.py     # tables and figures in WHITEPAPER.md
+uv run --with matplotlib python sensitivity.py      # 2050 ranges; needs aeo_data_centers and high_heat_pumps+aeo_data_centers
 ```
 
-`data/weather/era5ncar_{state}.parquet` is not downloaded here. It comes from the load and weather
-prototype and covers December 2006 to January 2024, which is why 2023 is the benchmark year.
+The weather covers December 2006 to January 2024, which is why 2023 is the benchmark year. `fetch_weather.py` took about a
+minute for one month and matched the files used here; the full 206 months have not been timed. It resumes if interrupted.
 
 | File | Purpose |
 |---|---|
@@ -172,6 +178,8 @@ prototype and covers December 2006 to January 2024, which is why 2023 is the ben
 | `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
 | `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
 | `method_figures.py` | Which end uses respond to temperature, measured; figures for METHODS.md |
+| `fetch_weather.py` | Hourly ERA5 at population-weighted points (`inputs/weather_points.csv`) |
+| `paper_tables.py`, `sensitivity.py` | Tables and figures of WHITEPAPER.md; how 2050 totals move with the assumptions |
 | `compare_reeds.py`, `plots.py` | EER profiles published for ReEDS, 2023 and 2025 to 2050; figures |
 
 ## Planning years and scenarios

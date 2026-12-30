@@ -1,7 +1,7 @@
 """Download the public inputs other than building simulations (see fetch_buildings.py).
 
 Files already present are kept. `--only NAME` limits the run to paths containing NAME.
-ERA5 state weather comes from ../load_weather_model (see README).
+ERA5 state weather comes from fetch_weather.py.
 """
 
 import argparse

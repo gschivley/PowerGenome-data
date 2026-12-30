@@ -426,3 +426,15 @@ def test_ferc_hours_are_moved_by_season():
     s = pd.Series([1.0, 2.0], index=pd.DatetimeIndex(["2023-01-10 08:00", "2023-07-10 08:00"], tz="UTC"))
     moved = ferc714.on_time(s, "America/Denver")
     assert [str(t)[5:16] for t in moved.index] == ["01-10 07:00", "07-10 06:00"]
+
+
+def test_sensitivity_changes_shape_at_equal_energy():
+    pytest.importorskip("matplotlib")
+    import sensitivity
+    sim = pd.Series([1.0, 2.0, 5.0, 0.5])
+    h = sim.to_numpy()
+    for power in sensitivity.POWERS.values():
+        assert np.isclose(sensitivity.level(h, sim, power).sum(), sim.sum())
+    year = np.array([True, True, True, False])
+    r = sensitivity.ratio(np.array([2.0, 2.0, 2.0, 9.0]), h, year)
+    assert np.isclose((r * h)[year].sum(), h[year].sum())
