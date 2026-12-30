@@ -1,4 +1,4 @@
-"""Figures for the README: uv run --with matplotlib python plots.py [--load load_calibrated]"""
+"""Figures for the README: uv run --with matplotlib python plots.py [--load load_corrected]"""
 
 import argparse
 
@@ -105,7 +105,7 @@ def end_uses(loads):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--load", default="load_calibrated")
+    ap.add_argument("--load", default="load_corrected")
     folder = ap.parse_args().load
     OUT.mkdir(exist_ok=True)
     loads = b.load(2023, folder)

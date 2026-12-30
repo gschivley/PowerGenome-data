@@ -23,7 +23,7 @@ This page covers how the model is fitted to EIA sales, how outages are handled, 
 **Tests use multipliers fitted on 2022,** applied to 2023 and 2024. **Projections use multipliers fitted on 2023.** Median multipliers are in the [homes](homes.md#how-a-profile-is-built), [businesses](businesses.md#how-a-profile-is-built)
 and [industry](industry.md#how-a-profile-is-built) documents. White paper section 5.1 shows how stable they are.
 
-Hourly load is not used here. It set the six national shape settings and California's exception, on 2022 ([list](../METHODS.md#fitted-settings)).
+Hourly load is not used in this step. It set the six national shape settings and California's exception, on 2022 ([list](../METHODS.md#fitted-settings)).
 
 **The calibrated cooling level is high, and holds.** Calibration raises cooling to 1.46 times AEO's. `cooling_check.py` tests this with data that did not set it: how metered load changes between hot and mild days of the same month. The model's response is
 1.01 times the metered one in 2022 and 1.00 times in 2023; with cooling at AEO's level it would be 0.68 and 0.67. White paper section 6.3 has the details.
@@ -34,8 +34,38 @@ Metered load drops when storms cut customers off, so matching it would teach the
 
 - An hour is masked when more than 2% of a state's customers are out, plus 6 hours on each side. Load shedding in Winter Storm Elliott (December 2022, Southeast) is added by hand.
 - Masked hours are never used for fitting or scoring hourly load. A region is masked when states with 5% or more of its load are.
+- The hourly correction leaves out many more hours, as described next.
 - Before comparing with EIA sales, energy that customers without power would have used is added back.
 - The model's own output has no outages in it: it is what would have been used.
+
+## Hourly correction
+
+After calibration, `correct.py` corrects today's loads hour by hour. For each region it learns the ratio of metered to modeled load:
+
+```math
+\rho_{r,t} = \frac{M_{r,t}\,k_r + S_{r,t} + O_{r,t} - F_{r,t}}{B_{r,t}} \approx \hat\rho_r\,(T_t,\;q_t,\;\bar T_{6,t},\;\bar T_{24,t},\;\text{hour},\;\text{day type},\;\text{month})
+```
+
+$M$ is metered load less line losses, $k$ scales it to the model's energy, $S$ is rooftop solar, $O$ is load lost to small outages, $F$ is vehicles and data centers, and $B$ is all other modeled load. $T$ is temperature, $q$ humidity and $\bar T_h$ temperature smoothed with a half-life of $h$ hours. $\hat\rho$ is a set of 150 boosted regression trees, fitted by region. A state takes the ratios of the regions that serve it, and is then scaled so that its energy over the fitted years does not change.
+
+**It must not learn that storms reduce demand.** `outages.unfit` leaves out a region's hour when any state with 5% of its load:
+
+| Condition | Why |
+|---|---|
+| is masked for scoring (above) | Load is 2% to 14% short with more than 2% of customers out |
+| has more than 0.5% of customers out | Load is already about 1% short with 1% to 2% out |
+| is within 24 hours before or 72 hours after an hour with more than 2% out | Evacuation and closures come first; load is still 1% short 6 to 12 hours after |
+| had an operator emergency (`outages.APPEALS`) | Appeals and paid reductions lower load with few customers out: 23 to 25 December 2022 in 28 states and DC, California's Flex Alerts of 2022, and days on ERCOT's list |
+
+- That is 4% of state-hours, against 1% for scoring. The scores in ordinary hours are the same with and without it.
+- Without the screen, load in Winter Storm Elliott would be 2 to 3 points lower in Tennessee, Kentucky, North Carolina and Pennsylvania ([table](../WHITEPAPER.md#52-outages)).
+- Wind speed is not an input, because it would mark storms. It adds no accuracy.
+
+**It must not absorb rooftop solar errors.** Solar is added back to metered load, sunshine is not an input, and an hour counts for half when solar is 20% of load.
+
+**In planning years it applies only to what exists today.** For a load with energy $E_{2023}$ now and $E_y$ in the planning year, the multiplier is $1 + \min(1, E_{2023}/E_y)(\hat\rho - 1)$. Vehicles and data centers are never corrected.
+
+**Fitted years.** Tests use 2022 alone. Projections use 2022 to 2024. `project.py --uncorrected` leaves the correction out. White paper sections [6.1](../WHITEPAPER.md#61-hourly-load) and [6.6](../WHITEPAPER.md#66-extreme-weather) have the scores and the test on extreme weather.
 
 ## Metered load used for tests
 
@@ -56,6 +86,9 @@ both sources then hold about 0.7 GW that is not in the sales EIA assigns to PSCO
 
 The change of source took California's 2023 correlation from 0.84 to 0.90, with no change to the model. The rest of the gap was the model's: daytime load was too low because commercial schedules were [flattened](businesses.md#equipment) as in other states.
 
+**Frozen readings are dropped everywhere.** `eia930.stuck` removes runs of six hours or more that stay within 0.1% of one value. The longest are SPP's from 15 to 22 March 2024 and Public Service Electric and Gas's from 9 to 18 May 2023. Rockland Electric in New Jersey reads 148 MW in every hour
+it reports, so that value also fills its gaps.
+
 ## Matching regions to meters
 
 - A region's share of a state is taken by sector and for solar separately (`eia930.shares`), because an area's mix can be far from its state's. EER's totals get the same shares, using this model's sector mix.
@@ -74,9 +107,9 @@ The time stamps of EER's weather years 2016 to 2023 run an hour later than the d
 
 - **Cooling that levels off in extreme heat,** as heating does in extreme cold, made both 2022 and 2023 worse.
 - **Rooftop solar shifted later** would fit California and New England better, but the model's solar is already centered within 8 minutes of solar noon.
-- **Fitting each region's daily shape** would shrink the errors that remain, but only by fitting the model to its own test.
+- **Wind speed and 72-hour smoothed temperature in the hourly correction** added no accuracy.
 
 ## Limits
 
 - **Only regional totals are tested.** No end use has been checked against submetered data, so errors in two end uses could offset each other.
-- **2023 and 2024 are not untouched.** Errors in both years were examined during development. White paper section 5.3 explains what the tests do and do not show.
+- **2023 and 2024 are not untouched.** Errors in both years were examined during development, and the inputs of the hourly correction were chosen with both in view, though it was fitted on 2022. White paper section 5.3 explains what the tests do and do not show.

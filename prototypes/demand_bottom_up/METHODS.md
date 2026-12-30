@@ -24,6 +24,8 @@ load(state, end use, hour) = national energy × state share × hourly shape × c
                                                dsgrid, EVs    schedule       state sales   scenario table
 ```
 
+The sum is then [corrected hour by hour](docs/calibration.md#hourly-correction) toward metered load, except for vehicles and data centers. The correction never learns from storms, load shedding or conservation appeals.
+
 There are two kinds of shape:
 
 - **Weather-driven.** Load is a function of that hour's weather. A new weather year gives a new profile. Ten end uses work this way today, and trucks and buses do in planning years.
@@ -35,11 +37,11 @@ The output is MW at the customer's meter, by hour beginning in UTC. It is **dema
 
 ![Average weekday in January and July by sector and end use](figures/method_daily_profiles.png)
 
-*Average weekday in 2023, 48 states and DC, by local hour. Colored end uses respond to temperature; gray ones do not.*
+*Average weekday in 2023, 48 states and DC, by local hour, before the hourly correction. Colored end uses respond to temperature; gray ones do not.*
 
 ## Which end uses depend on temperature
 
-The last two columns are measured: `method_figures.py` reruns the calibrated 2023 model with every hour 1 °C warmer at the same relative humidity. End uses not in this table did not change at all.
+The last two columns are measured: `method_figures.py` reruns the calibrated 2023 model with every hour 1 °C warmer at the same relative humidity. End uses not in this table did not change at all. The hourly correction is not included: it multiplies all of a state's corrected loads alike, so with it even scheduled loads vary a little with the weather.
 
 | End use | Responds to | How the response is set | 2023 TWh | Change in annual energy for +1 °C | Change in summer / winter peak hours, GW |
 |---|---|---|---|---|---|
@@ -73,7 +75,7 @@ Two consequences to remember:
 
 ## 2025 to 2050
 
-`project.py` runs the calibrated 2023 model on weather years 2007 to 2023, then grows each end use to the planning year.
+`project.py` runs the calibrated 2023 model on weather years 2007 to 2023, then grows each end use to the planning year. The hourly correction is applied to as much of each load as exists today.
 
 | Load | Energy in planning years | Does the hourly shape change? |
 |---|---|---|
@@ -96,7 +98,7 @@ g_y = \frac{E^{\text{AEO}}_{y}}{E^{\text{AEO}}_{2024}}\cdot\frac{DD^{\text{AEO}}
 $g_y$ is growth from 2023 to year $y$, $E$ energy and $N$ customers.
 
 **The total shape changes a lot,** because end uses grow at different rates. The [white paper](WHITEPAPER.md#72-how-the-load-shape-changes) measures how, and which loads cause it. With AEO2025's data centers, weather-driven columns go from 33% of energy in 2025 to 39% in
-2050, mostly because vehicles are added. In the highest summer hours they are 51% and then 54%. (These shares leave out home fans and refrigeration, which are inside the "other" columns.)
+2050, mostly because vehicles are added. In the highest summer hours they are 53% and then 56%. (These shares leave out home fans and refrigeration, which are inside the "other" columns.)
 
 ## Fitted settings
 
@@ -110,7 +112,7 @@ These were fitted to 2022 hourly load outside outages:
 | `build.DAMPING` | 0.2 industry, 0.2 commercial equipment | [Industry](docs/industry.md#how-a-profile-is-built), [equipment](docs/businesses.md#equipment) |
 | `build.STATE_DAMPING` | 1.0 for California's commercial equipment | [Equipment](docs/businesses.md#equipment) |
 
-The first four rows are the six national settings. Two other groups were fitted to other data: the [calibration multipliers](docs/calibration.md), to monthly EIA sales, and the [refrigeration responses](docs/businesses.md#refrigeration), to ComStock.
+The first four rows are the six national settings. The [hourly correction](docs/calibration.md#hourly-correction) is fitted to 2022 hourly load for tests and to 2022 to 2024 for projections. Two other groups were fitted to other data: the [calibration multipliers](docs/calibration.md), to monthly EIA sales, and the [refrigeration responses](docs/businesses.md#refrigeration), to ComStock.
 
 ## Assumed settings
 

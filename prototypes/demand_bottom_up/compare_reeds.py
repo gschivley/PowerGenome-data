@@ -91,7 +91,7 @@ def history(year=2023):
     index, rows = c.hours(year), []
     theirs = {"EER 2021/2025": published_mean().reindex(index),
               "EER as published": published_mean(as_published=True).reindex(index)}
-    loads = {f: b.load(year, f) for f in ("load", "load_calibrated")}
+    loads = {f: b.load(year, f) for f in ("load", "load_calibrated", "load_corrected")}
     for name in eia930.REGIONS:
         obs, share = eia930.region(year, name)
         share = share[share.index.isin(STATES)]

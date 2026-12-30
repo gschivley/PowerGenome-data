@@ -79,7 +79,15 @@ def clean(s):
     med = s.rolling(24 * 7, center=True, min_periods=24).median()
     s = s.where((s < 2.6 * med) & (s > 0.3 * med))
     jump = (s / s.rolling(5, center=True, min_periods=2).median() - 1).abs()
-    return s.where(jump < 0.3)
+    return s.where((jump < 0.3) & ~stuck(s))
+
+
+def stuck(s, hours=6, spread=0.001):
+    """True in runs of at least `hours` hours that stay within `spread` of one value: a frozen meter, not load.
+    Southwest Power Pool's reading is 26,285 MW for most of 15 to 22 March 2024."""
+    r = s.rolling(hours)
+    flat = (r.max() - r.min()) < spread * r.mean()
+    return flat[::-1].rolling(hours, min_periods=1).max()[::-1] > 0
 
 
 @lru_cache(maxsize=None)
@@ -128,7 +136,10 @@ def areas(year):
     # counts batteries charging as demand (2 GW at midday in 2023). Its own load has neither problem.
     t["CISO"] = pd.read_csv(c.RAW / f"caiso/{year}.csv", index_col=0, parse_dates=True)["demand"].reindex(t.index)
     t["PSCO"] = ferc714.psco(year)  # its EIA-930 demand has worse faults; see ferc714.py
-    return t.apply(clean)
+    t = t.apply(clean)
+    # Rockland Electric (2% of New Jersey) reads 148 MW in every hour it reports, so its gaps lose nothing.
+    t["PJM:RECO"] = 148.0
+    return t
 
 
 def region(year, name):

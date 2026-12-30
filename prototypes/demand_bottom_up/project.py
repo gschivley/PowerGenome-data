@@ -2,7 +2,8 @@
 
     uv run python project.py [--scenario my_case]
 
-Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibrate.py --fit 2023 --apply 2023).
+Needs data/load/scale_2023.json (build.py), results/factors_2023.csv (calibrate.py --fit 2023 --apply 2023) and
+data/correction/2022_2023_2024.parquet (correct.py --fit 2022 2023 2024 --factors 2023).
 
 1. The calibrated 2023 model is run on every weather year. Only the weather and the calendar change.
 2. Each end use grows as in AEO2025. AEO assumes warming; dividing its heating and cooling by its own
@@ -14,6 +15,8 @@ Needs data/load/scale_2023.json (build.py) and results/factors_2023.csv (calibra
 5. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
    household counts by 2050. Trucks and buses charge by type (trucks.py).
 6. Data centers: IT capacity by state from scenario.py, with cooling from each hour's weather.
+7. The hourly correction learned from metered load (correct.py) is applied to as much of each load as exists
+   today. Growth, vehicles and data centers are not corrected. --uncorrected leaves it out.
 
 scenario.py turns the stock and efficiency assumptions behind steps 4 to 6 into editable tables.
 
@@ -42,6 +45,7 @@ import trucks
 WEATHER_YEARS = range(2007, 2024)
 PLANNING_YEARS = scenario.PLANNING_YEARS
 BASE = 2023
+CORRECTION = "2022_2023_2024"  # years of metered load it was learned from
 OUT, TMP = c.DATA / "projections", c.DATA / "projection_base"
 DIVISION_NAMES = {1: "New England", 2: "Middle Atlantic", 3: "East North Central",
                   4: "West North Central", 5: "South Atlantic", 6: "East South Central",
@@ -236,8 +240,18 @@ def data_center_load(state, sites, weather, now):
     return pd.Series(it), pd.DataFrame(cooling)
 
 
+def correct_today(out, today, factor):
+    """Apply the hourly correction to the part of each load that exists today, by energy: all of a load that shrinks, and
+    today's share of one that grows."""
+    for col in today.columns.intersection(out.columns):
+        now, then = today[col].sum(), out[col].sum()
+        if then > 0:
+            out[col] *= 1 + min(1, now / then) * (factor - 1)
+    return out
+
+
 def second_pass(args):
-    state, growth, case, ref, penalty, folder = args
+    state, growth, case, ref, penalty, folder, corrected = args
     index = weather_index()
     base = pd.read_parquet(TMP / f"{state}.parquet")
     hp = heat_pump_heating(state)
@@ -250,6 +264,11 @@ def second_pass(args):
     first = case["data_centers"].loc[PLANNING_YEARS[0]]
     it_now = (first["capacity_mw"] * first["utilization"]).sum()
     groups = [group(x) for x in base.columns]
+    today = base.T.groupby(groups).sum().T
+    if corrected:
+        factor = pd.read_parquet(c.DATA / f"correction/{CORRECTION}.parquet", columns=[state])[state].reindex(index)
+        if factor.isna().any():
+            raise ValueError(f"{state}: the correction does not cover every weather hour")
     for y in PLANNING_YEARS:
         df = base * (growth[y] * case["end_uses"].loc[y].reindex(growth[y].index).fillna(1)).astype("float32")
         # Heating energy is AEO's, changed by how far this case's heat pumps are from the reference.
@@ -260,6 +279,8 @@ def second_pass(args):
         df["commercial|heating"] += (added.loc[y, "heat_pump_twh"] * com_hp
                                      + added.loc[y, "resistance_twh"] * com_res) * 1e6 / 8766
         out = df.T.groupby(groups).sum().T
+        if corrected:
+            out = correct_today(out, today, factor)
         it, cooling = data_center_load(state, case["data_centers"].loc[y], weather, it_now)
         out["data_center_it"], out["data_center_cooling"] = it.sum(), cooling.sum(axis=1)
         if list(cooling) != [""]:
@@ -274,8 +295,8 @@ def second_pass(args):
     return state, pd.DataFrame(totals)
 
 
-def run(name, workers, states=c.STATES):
-    folder = OUT / (name or "reference")
+def run(name, workers, states=c.STATES, corrected=True):
+    folder = OUT / ((name or "reference") + ("" if corrected else "_uncorrected"))
     folder.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(exist_ok=True)
     case, ref = scenario.load(name), scenario.load(need_data_centers=False)
@@ -288,7 +309,7 @@ def run(name, workers, states=c.STATES):
         fleet = ref["evs"]["light_duty_vehicles"].groupby("state").sum().reindex(states)
         penalty = (penalties * fleet).sum() / fleet.sum()
         jobs = [(s, {y: growth[y].loc[s] for y in PLANNING_YEARS},
-                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty, folder)
+                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty, folder, corrected)
                 for s in states]
         totals = dict(pool.map(second_pass, jobs))
     wide = pd.concat({y: pd.DataFrame({s: totals[s][y] for s in states}) for y in PLANNING_YEARS},
@@ -300,5 +321,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--scenario", help="folders in scenarios/, joined with + (see scenario.py); default the reference")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--uncorrected", action="store_true", help="leave out the hourly correction; for comparison")
     a = ap.parse_args()
-    run(a.scenario, a.workers)
+    run(a.scenario, a.workers, corrected=not a.uncorrected)

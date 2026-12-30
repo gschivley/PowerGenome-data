@@ -15,36 +15,28 @@ Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerG
 
 ## Results
 
-**2023 check.** The calibrated model was fitted on 2022 and scored on 2023 in 26 regions, with outage
+**2023 check.** The model was fitted on 2022 and scored on 2023 in 26 regions, with outage
 hours left out. Errors are medians across regions, except the top 100 hours: a mean
 absolute error after removing the annual energy difference.
 
 | 2023 against metered load | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
 | This model, uncalibrated | 0.906 | 8.0% | 14.4% |
-| This model, calibrated | 0.960 | 4.9% | 3.2% |
+| This model, calibrated to state sales | 0.962 | 4.9% | 3.1% |
+| This model, with the hourly correction | 0.984 | 3.5% | 1.7% |
 | EER profiles from ReEDS, clock corrected | 0.987 | 3.2% | 1.6% |
 | EER profiles from ReEDS, as published | 0.957 | 5.5% | 1.7% |
 
-**EER's profiles are closer to 2023 load than this model,** with the higher correlation in 24 of 26 regions, but they appear to be fitted to 2023's own metered load, storm outages included. This model was fitted on 2022.
+**The two are now about equally close to 2023 load:** each has the lower shape error in about half of the regions (this model in 12 of 26). EER's profiles appear to be fitted to 2023's own metered load, storm outages included. This model was fitted on 2022.
+The [hourly correction](docs/calibration.md#hourly-correction) learns from metered load, but never from storms, load shedding or conservation appeals.
 EER's hours are stamped late, so comparisons move most of them an hour earlier ([details](docs/calibration.md#eers-clock)).
 
-**2024 check.** No setting was fitted to 2024. The median correlation is 0.961, the shape error 5.5% and the top 100 hour miss 3.9%. The average day matches national EIA-930 load with a correlation of 0.99.
-Its swing is right in 2023 and 6% too large in 2024.
+**2024 check.** No setting was fitted to 2024. The median correlation is 0.985, the shape error 3.7% and the top 100 hour miss 2.1%.
+The swing of the average national day is 1% too small in 2023 and 5% too large in 2024.
 
 **State sales.** In 2023 the mean error against EIA is 1.5% a year and 3.1% a month.
 
-**What is left, region by region.** Except where a year is given, these errors appear in both 2022 and 2023, after removing each region's annual energy difference. None has been tuned away:
-
-| Region | Correlation in 2023 | What is left | Likely cause |
-|---|---|---|---|
-| Vermont | 0.87 | 5% to 9% low from December to February, 13% to 15% high in May | Not known; perhaps small hydro that lowers metered load in spring |
-| Michigan and Wisconsin | 0.93 | 4% to 6% low from midnight to 4 am | Perhaps pumping at the Ludington storage plant, but daily hydro output does not confirm it |
-| New Mexico | 0.93 | 11% below metered energy; high on summer evenings, low on winter nights | Perhaps differences within the state: one weather series and one cooling stock serve both PNM and the hotter south |
-| Maine, New Hampshire, Rhode Island, Massachusetts | 0.93 to 0.95 | 2% to 12% low on summer mornings; 4% to 8% low in July 2023 | Not known |
-| California | 0.93 | 6% to 8% high from 5 to 9 pm, up to 11% low in the morning; 3% below metered energy | Not known; it does not follow time-of-use hours, and solar timing is right |
-| Montana | 0.94 | 2% to 7% low in July and August | Not known |
-| All others | 0.95 or more | | |
+**What is left.** Montana is the one region that the correction makes worse in 2023. New Mexico, Vermont and the rest of New England keep seasonal errors of 2% to 6%. The white paper [lists them](WHITEPAPER.md#64-errors-that-remain).
 
 Colorado and California are scored against other load data, because their EIA-930 demand has faults. [Calibration and testing](docs/calibration.md#metered-load-used-for-tests) has the evidence, the treatment of outages and the test of the cooling level.
 
@@ -54,8 +46,8 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,055 | 5,976 | 1,002 | 812 |
-| This model, EER Current Policy stock | 4,074 | 6,972 | 1,123 | 1,051 |
+| This model, AEO2025 throughout | 4,058 | 5,978 | 990 | 836 |
+| This model, EER Current Policy stock | 4,077 | 6,974 | 1,111 | 1,076 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -72,21 +64,22 @@ It is private until its owner shares it.
 ## How EER does it, and what this model uses instead
 
 Evolved Energy Research (EER) multiplies annual energy for each subsector by an 8,760-hour shape, sums
-the shapes, and reconciles the sum to observed system load. The table is from Annex A2 of Net-Zero
-America (Table 20 and the text around it), the fullest public description. EER's later slides mention
-ResStock and ComStock; I found no public document with the current details.
+the shapes, and reconciles the sum to observed system load. The table is from the
+[ADP 2024 documentation](https://media.evolved.energy/downloads/wix/294abc_32a1866a60e14ef7936e8ff514eb0333.pdf) (Table 17) and the
+[Sup3rLoad paper](https://www.nature.com/articles/s41597-026-08915-4), which has the most detail.
 
-| Load | EER (Annex A2) | This model |
+| Load | EER | This model |
 |---|---|---|
 | Annual energy | EnergyPATHWAYS stock model, AEO and other inputs | AEO2025 Reference, 2024 values moved to the target year with EIA degree days and customer counts |
-| Home and commercial heating, cooling | Regressions on NREL building simulations in selected cities, run on county degree days | Regressions on every state's ResStock 2025 R1 and ComStock 2025 R3 results, run on hourly ERA5 weather |
+| Home and commercial heating, cooling | Neural networks trained on ResStock and ComStock county simulations | Regressions on every state's ResStock 2025 R1 and ComStock 2025 R3 results, run on hourly ERA5 weather |
 | Home appliances, water heating | NEEA metering study (RBSA) | ResStock |
 | Commercial lighting, ventilation, refrigeration, other | EPRI Load Shape Library 5.0 | ComStock; for refrigeration, only its response to temperature |
 | Industry, agriculture | California load research data, EPRI shapes | dsgrid 2012 profiles by industry; state split from dsgrid and 2023 employment (QCEW) |
-| Light-duty EVs | 2016/17 National Household Travel Survey | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
-| Medium and heavy vehicles | Flat | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, weekends and on-road charging from highway truck counts, with the EV temperature penalty |
-| Data centers | Siting from a facility database; in EER's 2024 results cooling is the same share of IT load in every state | EPRI state loads scaled to LBNL's 176 TWh; growth placed by county with DOE's list of projects under construction and planned; hourly PUE from dry-bulb and wet-bulb temperature |
-| Reconciliation | To FERC 714 system load | Optional: monthly EIA state sales, fitted on 2022 and tested on 2023 and 2024, plus six national shape settings and one for California, fitted to 2022 hourly load |
+| Light-duty EVs | NREL EVI-Pro Lite charging at seven temperatures; 38% away from home (Sup3rLoad) | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
+| Medium and heavy vehicles | LBNL HEVI-LOAD, by day of week and hour | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, weekends and on-road charging from highway truck counts, with the EV temperature penalty |
+| Data centers | PUE falls to 1.15 by 2035 | EPRI state loads scaled to LBNL's 176 TWh; growth placed by county with DOE's list of projects under construction and planned; hourly PUE from dry-bulb and wet-bulb temperature |
+| Match to state sales | EIA State Energy Data System, annual | EIA-861M by month and sector |
+| Match to hourly load | Neural network of system load on weather by ReEDS zone, 2016 to 2023 without 2020 and 2021; corrects only the base-year part of each load. No treatment of outages is described | Boosted trees by region, 2022 to 2024, on the same principle; events that hold demand down are left out. Before it, six national shape settings and one for California, fitted to 2022 |
 
 ## Run it
 
@@ -95,25 +88,27 @@ uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid, t
 uv run --with s3fs python fetch_weather.py --end 2025-01   # ERA5 by state from the NSF NCAR mirror
 uv run python caiso.py 2022 2023 2024    # California ISO's own load, 5-minute files (about 10 MB)
 uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
-uv run python outages.py
-uv run python build.py 2022 2023    # data/load
-uv run python calibrate.py --fit 2022 --apply 2022 2023   # data/load_calibrated
+uv run python outages.py 2022 2023 2024
+uv run python build.py 2022 2023 2024    # data/load
+uv run python calibrate.py --fit 2022 --apply 2022 2023 2024   # data/load_calibrated
+uv run python correct.py --fit 2022 --factors 2022 --apply 2023 2024   # data/load_corrected, for the tests
+uv run python correct_check.py      # the correction in storms and in extreme weather
 uv run python benchmark.py 2023 --load load
 uv run python benchmark.py 2023 --load load_calibrated
+uv run python benchmark.py 2023 --load load_corrected    # and 2024
 uv run --with matplotlib python plots.py
 uv run --with matplotlib python method_figures.py   # numbers and figures in METHODS.md and docs/; needs project.py output
 uv run python compare_reeds.py history   # EER profiles against 2023 load
 uv run python compare_reeds.py clock     # how late EER's hours are; needs project.py output
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python compare_reeds.py future    # needs project.py output, below
-uv run python outages.py 2024 && uv run python build.py 2024 && uv run python calibrate.py --fit 2022 --apply 2024   # the 2024 test
 uv run --with matplotlib python shape_check.py 2023 2024   # shape against EIA-930
 uv run --with matplotlib python shape_future.py     # shape from 2025 to 2050; needs project.py output
 uv run --with matplotlib python paper_tables.py     # tables and figures in WHITEPAPER.md
 uv run --with matplotlib python sensitivity.py      # 2050 ranges; needs aeo_data_centers and high_heat_pumps+aeo_data_centers
 ```
 
-Projections use weather from 2007 to 2023; 2024 is only a test year. `fetch_weather.py` took 19 minutes for 13 months and matched
+Projections use weather from 2007 to 2023; 2024 is a test year, and one of the three years behind their hourly correction. `fetch_weather.py` took 19 minutes for 13 months and matched
 the existing files where they overlap. The full 218 months would take several hours. It resumes if interrupted.
 
 | File | Purpose |
@@ -126,11 +121,12 @@ the existing files where they overlap. The full 218 months would take several ho
 | `truck_counts.py` | Weekend and hourly truck traffic from New York's vehicle class counts (results are in `inputs/`) |
 | `siting_case.py` | The reference's data centers from a workbook of 2030 capacity by state; AEO2025's from public data |
 | `build.py` | Puts the parts together, one file per state and year |
-| `outages.py` | Outage shares and the mask |
+| `outages.py` | Outage shares, the mask for scoring, and the wider screen for the hourly correction |
 | `ferc714.py` | Load that Colorado's main utility filed with FERC, which replaces its EIA-930 demand |
 | `caiso.py` | California ISO's own load and battery output, which replace its EIA-930 demand |
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
 | `calibrate.py` | Heating, cooling and base multipliers from monthly sales |
+| `correct.py`, `correct_check.py` | Hourly correction learned from metered load outside events; its tests |
 | `cooling_check.py` | Tests the cooling level against day-to-day changes in metered load |
 | `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
 | `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
@@ -165,6 +161,7 @@ Every stock and efficiency assumption can be changed in a table:
 uv run python fetch_buildings.py --upgrade 4 --sectors res   # heat pump simulations, about 7 GB
 uv run python fetch_buildings.py --upgrade 55 --sectors com  # the same for businesses, 17 GB
 uv run python calibrate.py --fit 2023 --apply 2023           # multipliers used for projections
+uv run python correct.py --fit 2022 2023 2024 --factors 2023  # hourly correction used for projections
 uv run python project.py --scenario aeo_data_centers         # data/projections/aeo_data_centers
 uv run python project.py                                     # the reference; needs a data center forecast, see above
 uv run python scenario.py my_case      # writes scenarios/my_case/*.csv filled with reference values
@@ -194,8 +191,8 @@ the exported table has each state's.)
 
 Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 812 to 869 GW in 2050, about a
-third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
+today's share to 60% of homes in 2050: the national winter peak rises from 836 to 892 GW in 2050, about a
+third of the way to EER's IRA low case, and 14 states peak in winter instead of 7.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
 published none with the ReEDS profiles; this is its closest scenario to IRA low, not the same one.
@@ -210,16 +207,16 @@ uv run python compare_reeds.py future eer_current_policy+aeo_data_centers
 It takes home heat pumps, water heaters and cars from EER's stock, and energy per car, truck and bus energy and
 added commercial heating from EER's energy. Industry and cooling stay at AEO, and here data centers too. In 2050:
 
-| | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | The same, trucks flat | EER IRA low |
-|---|---|---|---|---|
-| Energy, TWh | 5,976 | 6,972 | 6,972 | 6,451 |
-| Winter peak, GW | 812 | 1,051 | 996 | 992 |
-| Summer peak, GW | 1,002 | 1,123 | 1,103 | 1,004 |
-| States that peak in winter | 6 | 16 | 14 | 29 |
-| Median state correlation with IRA low | 0.84 | 0.85 | 0.90 | |
+| | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | EER IRA low |
+|---|---|---|---|
+| Energy, TWh | 5,978 | 6,974 | 6,451 |
+| Winter peak, GW | 836 | 1,076 | 992 |
+| Summer peak, GW | 990 | 1,111 | 1,004 |
+| States that peak in winter | 7 | 25 | 29 |
+| Median state correlation with IRA low | 0.86 | 0.86 | |
 
-EER keeps trucks flat, so its profiles match better without truck profiles. That does not make flat charging
-right: fleets park, and so charge, in the evening and overnight, when winter load is highest.
+Vehicle charging explains part of the difference in shape. In EER's newer data car charging is spread more evenly over the day and trucks charge mostly in the afternoon;
+here both peak in the evening and overnight, when winter load is highest.
 
 To set the reference's data centers, give `siting_case.py` a workbook with IT capacity by state in 2030 (its docstring
 has the layout). Its lower case becomes the reference and its higher case `scenarios/local_data_centers_higher`, also
@@ -235,7 +232,7 @@ uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 
 Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#fitted-settings) has all of them in two tables. These matter most:
 
-- **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the 2050 summer peak would be 55 GW lower. EER's load responds to heat less than this model's by 2050: this model's
+- **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the 2050 summer peak would be 54 GW lower. EER's load responds to heat less than this model's by 2050: this model's
   response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050.
 - **Vehicle charging is unmanaged,** and its [temperature effect](docs/transport.md#temperature) uses typical published values, not a fit.
 - **Data center siting** follows [today's projects](docs/data_centers.md#2025-to-2050) through 2050, and [cooling](docs/data_centers.md#equations) is an engineering formula.
@@ -243,7 +240,8 @@ Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#
 
 ## Sources
 
-- EER method: [Net-Zero America Annex A2](https://netzeroamerica.princeton.edu/img/NZA%20Annex%20A2%20-%20Technical%20appendix%20to%20EER%20report.pdf);
+- EER method: [ADP 2024 technical documentation](https://media.evolved.energy/downloads/wix/294abc_32a1866a60e14ef7936e8ff514eb0333.pdf);
+  [Sup3rLoad paper](https://www.nature.com/articles/s41597-026-08915-4) and [data](https://data.openei.org/submissions/8750); [Net-Zero America Annex A2](https://netzeroamerica.princeton.edu/img/NZA%20Annex%20A2%20-%20Technical%20appendix%20to%20EER%20report.pdf);
   [EnergyPATHWAYS code](https://github.com/energyPATHWAYS/EnergyPATHWAYS);
   [EER load shapes shared by UCS](https://github.com/ucsusa/eer_load_shapes)
 - EER stock: Annual Decarbonization Perspective 2024, detailed output data workbook, Evolved Energy Research

@@ -8,6 +8,7 @@ import pytest
 
 import benchmark
 import build
+import correct
 import data_centers
 import eia930
 import ferc714
@@ -520,3 +521,66 @@ def test_document_links():
             target = (doc.parent / file).resolve() if file else doc
             assert target.exists(), f"{doc.name}: {link}"
             assert not anchor or anchor in anchors(target), f"{doc.name}: {link}"
+
+
+@pytest.fixture
+def one_outage(monkeypatch):
+    index = outages.c.hours(2023)
+    share = pd.DataFrame(0.0, index, outages.c.STATES)
+    share.loc[index[4000:4010], "ME"] = 0.3
+    share.loc[index[6000], "OH"] = 0.01
+    monkeypatch.setattr(outages, "share", lambda year: share)
+    return index
+
+
+def test_correction_skips_more_than_the_score(one_outage):
+    skip, mask = outages.unfit(2023), outages.mask(2023)
+    assert (skip | ~mask).all().all()
+    me = np.flatnonzero(skip["ME"])
+    assert me[0] == 4000 - outages.BEFORE and me[-1] == 4009 + outages.AFTER and len(me) == me[-1] - me[0] + 1
+    assert skip["OH"].sum() == 1 and not mask["OH"].any()  # 1% out is scored but not learned from
+    assert skip["TX"].any() and skip.loc[pd.Timestamp("2023-09-06 23:00", tz="UTC"), "TX"]  # ERCOT's emergency
+
+
+def test_correction_does_not_learn_an_outage(monkeypatch):
+    """Metered load 30% low in an event and 10% high in every other cold hour: the event must leave no trace."""
+    index = outages.c.hours(2023)
+    rng = np.random.default_rng(0)
+    w = pd.DataFrame({"t": 10 + 15 * np.sin(np.arange(len(index)) / 1400) + rng.normal(0, 2, len(index)), "hr": 5.0}, index)
+    event = slice(200, 300)
+    w.iloc[event, 0] = -20.0
+    monkeypatch.setattr(correct.c, "weather", lambda state: w)
+    monkeypatch.setattr(correct, "index", lambda: index)
+    ratio = pd.Series(np.where(w["t"] < 0, 1.1, 1.0), index)
+    ratio.iloc[event] = 0.7
+    d = pd.DataFrame({"base": 100.0, "solar": 0.0, "ratio": ratio, "skip": False})
+    size = pd.Series({"ME": 1.0})
+    seen = correct.fit_region(("ME", [d], size))[1].iloc[event].mean()
+    d.iloc[event, 3] = True
+    unseen = correct.fit_region(("ME", [d], size))[1].iloc[event].mean()
+    assert seen < 0.9 and abs(unseen - 1.1) < 0.01
+
+
+def test_correction_leaves_vehicles_and_data_centers_alone():
+    index = pd.date_range("2023-01-01", periods=2, freq="h", tz="UTC")
+    d = pd.DataFrame({"residential|heating": 1.0, "ev|light_duty": 1.0, "commercial|data_center_it": 1.0, correct.b.SOLAR: -1.0}, index)
+    out = correct.apply(d, pd.Series(1.2, index))
+    assert out.iloc[0].tolist() == [1.2, 1.0, 1.0, -1.0]
+
+
+def test_only_todays_share_of_a_load_is_corrected():
+    import project
+    factor = pd.Series([1.1, 0.9])
+    today = pd.DataFrame({"industrial": [10.0, 10.0], "commercial_heating": [10.0, 10.0]})
+    out = pd.DataFrame({"industrial": [40.0, 40.0], "commercial_heating": [5.0, 5.0], "ev_light_duty": [7.0, 7.0]})
+    got = project.correct_today(out, today, factor)
+    assert np.allclose(got["industrial"], [41, 39])  # today's 10 MW moves by 10%
+    assert np.allclose(got["commercial_heating"], [5.5, 4.5]) and np.allclose(got["ev_light_duty"], 7)
+
+
+def test_clean_drops_a_frozen_meter():
+    index = pd.date_range("2023-01-01", periods=500, freq="h", tz="UTC")
+    s = pd.Series(100 + 30 * np.sin(np.arange(500) * 2 * np.pi / 24), index)
+    s.iloc[100:120] = 104.0
+    gone = np.flatnonzero(eia930.clean(s).isna())
+    assert gone.min() == 100 and gone.max() == 119 and len(gone) == 20

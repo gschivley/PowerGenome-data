@@ -1,6 +1,6 @@
 """Shape of modeled load against metered load: hours of the day, months, weekends, peaks and ramps.
 
-    uv run --with matplotlib python shape_check.py 2023 2024    # needs load_calibrated for those years
+    uv run --with matplotlib python shape_check.py 2023 2024    # needs load_corrected for those years
 
 benchmark.py scores hour by hour. This asks which parts of the shape are right. Both series are divided by their own mean over the same
 hours, so differences in annual energy do not count. Hours masked for outages are left out. Local time is that of the region's largest state.
@@ -28,7 +28,7 @@ MIN_DAY = 24  # hours of a local day that must be present for its peak and range
 
 def hours(year, eer=False):
     """{region: obs, model, masked, local time}, MW, with the national sum first. `eer` puts EER's IRA low in place of this model."""
-    loads = b.load(year, "load_calibrated")
+    loads = b.load(year, "load_corrected")
     out = b.hourly(loads, year)
     if eer:
         theirs = compare_reeds.published_mean().reindex(c.hours(year))
