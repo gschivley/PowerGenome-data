@@ -31,6 +31,7 @@ import data_centers
 import method_figures
 import plots
 import project
+import scenario
 import shapes
 
 YEAR, CASE = 2050, "aeo_data_centers"
@@ -48,7 +49,7 @@ AEO_SERIES = {
     "light_medium": ("Freight : Truck Stock : Use : Light Medium : Electric", "trillion Btu"),
     "medium": ("Freight : Truck Stock : Use : Medium : Electric", "trillion Btu"),
     "heavy": ("Freight : Truck Stock : Use : Heavy : Electric", "trillion Btu")}
-EER_DATA_CENTERS = 326  # TWh in 2050 that the EER baseline has above this case (README)
+EER_DATA_CENTERS = 924  # TWh in 2050 in the EER baseline (README)
 
 
 def aeo_cases():
@@ -127,8 +128,12 @@ def state_effects(state, keep):
             c.weather = original
         for use in uses:
             add("warmer", f"{name}_{use}", ratio(after[use].to_numpy(), now[use].to_numpy()))
-    before, later = (data_centers.pue(x.reindex(index)).to_numpy() - 1 for x in (w, hot))
+    share = scenario.load(CASE)["data_centers"].loc[(state, YEAR), "efficient_share"].item()
+    before, later, old, new = (data_centers.pue(x.reindex(index), efficient=e).to_numpy() - 1
+                               for x, e in ((w, share), (hot, share), (w, 0), (w, 1)))
     add("warmer", "data_center_cooling", ratio(later, before))
+    add("pue_high", "data_center_cooling", ratio(old, before))
+    add("pue_low", "data_center_cooling", ratio(new, before))
     # Cars: the same energy each local day, spread evenly over it.
     cars = d["ev_light_duty"]
     day = index.tz_convert(c.TZ[state]).tz_localize(None).normalize()
@@ -160,8 +165,9 @@ def effects():
              - compare_reeds.ours(YEAR, CASE).sum(axis=1)).reindex(common).to_numpy(float)
     low, high = side.min(), side.max()
     drivers = {
-        "Data center energy": ((a.loc["AEO2023REF", "computing"] - 1) * centers, EER_DATA_CENTERS / centers_twh * centers,
-                               "AEO2023 Reference", "EER baseline's extra 326 TWh"),
+        "Data center energy": ((a.loc["AEO2023REF", "computing"] - 1) * centers, (EER_DATA_CENTERS / centers_twh - 1) * centers,
+                               "AEO2023 Reference", "EER baseline's 924 TWh"),
+        "Data center efficiency": (e["pue_low"], e["pue_high"], "every site efficient by 2050", "no better than today"),
         "Electric vehicles": ((low["cars"] - 1) * cars + (low["trucks"] - 1) * trucks,
                               (high["cars"] - 1) * cars + (high["trucks"] - 1) * trucks,
                               "AEO2025 Alternative Transportation", "highest AEO2025 side case"),

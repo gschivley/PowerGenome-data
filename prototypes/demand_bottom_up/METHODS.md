@@ -82,7 +82,7 @@ Two consequences to remember:
 | Buildings, except heating | AEO2025 growth by end use | No |
 | [Home heating](docs/homes.md#2025-to-2050) | AEO2025, then adjusted to the scenario's heat pump share and efficiency | Yes. Homes that switch use the response of cold climate heat pumps |
 | [Business heating](docs/businesses.md#2025-to-2050) | AEO2025, plus electric heating added by a scenario (none in the reference) | Only with added heating |
-| [Data centers](docs/data_centers.md#2025-to-2050) | IT capacity × utilization by state, from the reference's forecast or a scenario table | Cooling follows weather, and changes with cooling type and efficiency |
+| [Data centers](docs/data_centers.md#2025-to-2050) | IT capacity × utilization by state, from the reference's forecast or a scenario table | Cooling follows weather. It gets more efficient as new sites open and plant is replaced |
 | [Industry](docs/industry.md#2025-to-2050), rail | AEO2025 growth | No |
 | [Cars](docs/transport.md#2025-to-2050) | AEO2025 or a scenario table | No. State shares move from today's registrations toward household counts |
 | [Trucks and buses](docs/transport.md#2025-to-2050) | AEO2025 or a scenario table, by type | The total shifts as the mix of types changes |
@@ -97,8 +97,8 @@ g_y = \frac{E^{\text{AEO}}_{y}}{E^{\text{AEO}}_{2024}}\cdot\frac{DD^{\text{AEO}}
 
 $g_y$ is growth from 2023 to year $y$, $E$ energy and $N$ customers.
 
-**The total shape changes a lot,** because end uses grow at different rates. The [white paper](WHITEPAPER.md#72-how-the-load-shape-changes) measures how, and which loads cause it. With AEO2025's data centers, weather-driven columns go from 33% of energy in 2025 to 39% in
-2050, mostly because vehicles are added. In the highest summer hours they are 53% and then 56%. (These shares leave out home fans and refrigeration, which are inside the "other" columns.)
+**The total shape changes a lot,** because end uses grow at different rates. The [white paper](WHITEPAPER.md#72-how-the-load-shape-changes) measures how, and which loads cause it. With AEO2025's data centers, weather-driven columns go from 33% of energy in 2025 to 38% in
+2050, mostly because vehicles are added. In the highest summer hours they are 53% and then 55%. (These shares leave out home fans and refrigeration, which are inside the "other" columns.)
 
 ## Fitted settings
 
@@ -123,7 +123,9 @@ The first four rows are the six national settings. The [hourly correction](docs/
 | Hinge positions, neighbor weight, ridge, 15-hour rule | See [weather response](docs/weather_response.md#the-regressions) | Judgment |
 | `ev.efficiency_penalty` | +30% at 0 °C, +10% at 32 °C | Typical published values |
 | `ev.PHEV_SHARE` | 0.4 of a battery EV | Assumed |
-| Data center cooling | 40% evaporative, PUE formula | Engineering estimates near LBNL's average |
+| Data center cooling | 40% evaporative, PUE formulas | Engineering estimates near LBNL's averages: about 1.4 today, 1.14 for new efficient sites |
+| `data_centers.NEW_EFFICIENT` | 27% of new plant is efficient to 2030, 100% from 2040 | [Fitted to LBNL's 2030 average](docs/data_centers.md#how-equipment-improves), then assumed |
+| `data_centers.LIFE` | 25 years to replace today's plant | Assumed |
 | `data_centers.BUILT` | 90% of capacity under construction, 20% of planned | Assumed |
 | `build.LED_FACTOR` | 0.6 of 2012 street lighting energy | Assumed |
 | `trucks.EN_ROUTE_SHARE` | 0.5 | Published US studies |

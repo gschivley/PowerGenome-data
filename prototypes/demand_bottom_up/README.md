@@ -46,14 +46,14 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,058 | 5,978 | 990 | 836 |
-| This model, EER Current Policy stock | 4,077 | 6,974 | 1,111 | 1,076 |
+| This model, AEO2025 throughout | 4,058 | 5,886 | 976 | 827 |
+| This model, EER Current Policy stock | 4,077 | 6,882 | 1,097 | 1,068 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
 
 Similar totals hide different end uses. In 2050 this model has 453 TWh more transport, 336 TWh more
-industry and 326 TWh less data center load than the EER baseline. The
+industry and 419 TWh less data center load than the EER baseline. The
 [full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
 It is private until its owner shares it.
 
@@ -77,7 +77,7 @@ the shapes, and reconciles the sum to observed system load. The table is from th
 | Industry, agriculture | California load research data, EPRI shapes | dsgrid 2012 profiles by industry; state split from dsgrid and 2023 employment (QCEW) |
 | Light-duty EVs | NREL EVI-Pro Lite charging at seven temperatures; 38% away from home (Sup3rLoad) | NREL TEMPO charging profiles, 2023 registrations (AFDC), temperature penalty on energy per mile |
 | Medium and heavy vehicles | LBNL HEVI-LOAD, by day of week and hour | Planning years only: AEO energy by weight class; depot charging from NREL fleet telematics, weekends and on-road charging from highway truck counts, with the EV temperature penalty |
-| Data centers | PUE falls to 1.15 by 2035 | EPRI state loads scaled to LBNL's 176 TWh; growth placed by county with DOE's list of projects under construction and planned; hourly PUE from dry-bulb and wet-bulb temperature |
+| Data centers | PUE falls to 1.15 by 2035 | EPRI state loads scaled to LBNL's 176 TWh; growth placed by county with DOE's list of projects under construction and planned; hourly PUE from dry-bulb and wet-bulb temperature, falling as efficient sites are added |
 | Match to state sales | EIA State Energy Data System, annual | EIA-861M by month and sector |
 | Match to hourly load | Neural network of system load on weather by ReEDS zone, 2016 to 2023 without 2020 and 2021; corrects only the base-year part of each load. No treatment of outages is described | Boosted trees by region, 2022 to 2024, on the same principle; events that hold demand down are left out. Before it, six national shape settings and one for California, fitted to 2022 |
 
@@ -182,7 +182,7 @@ the exported table has each state's.)
 |---|---|---|
 | `heating.csv` | Share of homes heated by heat pumps, what they replace, efficiency. The share changes both energy and shape | [Homes](docs/homes.md#2025-to-2050) |
 | `commercial_heating.csv` | Electricity of heat pumps and of resistance heat added in businesses, TWh by state | [Businesses](docs/businesses.md#2025-to-2050) |
-| `data_centers.csv` | Capacity, utilization, evaporative share, cooling efficiency, by state or county | [Data centers](docs/data_centers.md#change-the-assumptions), with an example |
+| `data_centers.csv` | Capacity, utilization, evaporative share, cooling efficiency, share of efficient sites, by state or county | [Data centers](docs/data_centers.md#change-the-assumptions), with an example |
 | `end_uses.csv` | Stock and efficiency for any other end use, by state or nationally | |
 | `evs.csv` | Vehicles, kWh per vehicle | [Transport](docs/transport.md) |
 | `trucks.csv` | Energy of six truck and bus types, and the share of long-haul energy charged on the road | [Transport](docs/transport.md#trucks-and-buses) |
@@ -191,8 +191,8 @@ the exported table has each state's.)
 
 Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 836 to 892 GW in 2050, about a
-third of the way to EER's IRA low case, and 14 states peak in winter instead of 7.
+today's share to 60% of homes in 2050: the national winter peak rises from 827 to 884 GW in 2050, about a
+third of the way to EER's IRA low case, and 13 states peak in winter instead of 7.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
 published none with the ReEDS profiles; this is its closest scenario to IRA low, not the same one.
@@ -209,9 +209,9 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | EER IRA low |
 |---|---|---|---|
-| Energy, TWh | 5,978 | 6,974 | 6,451 |
-| Winter peak, GW | 836 | 1,076 | 992 |
-| Summer peak, GW | 990 | 1,111 | 1,004 |
+| Energy, TWh | 5,886 | 6,882 | 6,451 |
+| Winter peak, GW | 827 | 1,068 | 992 |
+| Summer peak, GW | 976 | 1,097 | 1,004 |
 | States that peak in winter | 7 | 25 | 29 |
 | Median state correlation with IRA low | 0.86 | 0.86 | |
 
@@ -235,7 +235,7 @@ Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#
 - **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the 2050 summer peak would be 54 GW lower. EER's load responds to heat less than this model's by 2050: this model's
   response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050, before the hourly correction, which lowers both by about 3%.
 - **Vehicle charging is unmanaged,** and its [temperature effect](docs/transport.md#temperature) uses typical published values, not a fit.
-- **Data center siting** follows [today's projects](docs/data_centers.md#2025-to-2050) through 2050, and [cooling](docs/data_centers.md#equations) is an engineering formula.
+- **Data center siting** follows [today's projects](docs/data_centers.md#2025-to-2050) through 2050. [Cooling](docs/data_centers.md#equations) is an engineering formula, and [how fast it improves](docs/data_centers.md#how-equipment-improves) after 2030 is assumed.
 - **Industry by state** rests on 2012 data and employment, and its [season](docs/industry.md#how-a-profile-is-built) does not depend on weather.
 
 ## Sources
@@ -267,6 +267,6 @@ Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#
 - EVs: [AFDC registrations](https://afdc.energy.gov/vehicle-registration);
   [TEMPO on dsgrid](https://data.openei.org/s3_viewer?bucket=nrel-pds-dsgrid&prefix=tempo%2F)
 - Data centers: [EPRI, Powering Intelligence](https://www.epri.com/research/products/3002028905);
-  [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report);
+  [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report); its [2025 update](https://www.energy.gov/documents/united-states-data-center-energy-usage-report-2025-update);
   counties from [DOE's Speed to Power viewer, archived by Christopher Dunlap](https://github.com/ctdunlap32/data-center-flexibility-resource-adequacy) (MIT)
 - Outages: [EAGLE-I](https://doi.org/10.6084/m9.figshare.24237376)

@@ -101,7 +101,7 @@ def case(tmp_path, monkeypatch):
     values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0),
               "trucks": (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5),
               "commercial_heating": (0.0, 0.0),
-              "data_centers": (100.0, 0.5, 0.4, 1.0)}
+              "data_centers": (100.0, 0.5, 0.4, 1.0, np.nan)}
     ref = {k: pd.DataFrame([v] * len(rows), rows, scenario.VALUES[k]).reset_index()
            for k, v in values.items()}
     ref["data_centers"]["county"] = ""
@@ -291,7 +291,8 @@ def test_counties_add_up_to_the_state(pipeline):
 def test_state_sites_are_split_without_changing_the_load(pipeline):
     import project
     w = pd.DataFrame({"t": [0.0, 35], "twb": [-1.0, 25]})
-    row = {"capacity_mw": 80.0, "utilization": 0.5, "evaporative_share": 0.4, "cooling_efficiency": 1.0}
+    row = {"capacity_mw": 80.0, "utilization": 0.5, "evaporative_share": 0.4, "cooling_efficiency": 1.0,
+           "efficient_share": 0.0}
     it, cooling = project.data_center_load("TX", pd.DataFrame([row], [""]), w, 10)
     assert it.to_dict() == {"48001": 10, "48003": 30}
     assert np.allclose(cooling.sum(axis=1), 40 * (data_centers.pue(w) - 1))
@@ -299,6 +300,29 @@ def test_state_sites_are_split_without_changing_the_load(pipeline):
     assert (none.sum(axis=1) == 0).all() and len(none) == len(w)
     mine, _ = project.data_center_load("TX", pd.DataFrame([row], ["48301"]), w, 10)
     assert mine.to_dict() == {"48301": 40}
+
+
+def test_efficient_sites_come_with_growth_and_replacement(case):
+    years = (2025, 2030, 2050)
+    share = data_centers.efficient_share
+    always = {2025: 1.0}
+    assert np.allclose(share([10, 10, 10], years, always), [0, 5 / 25, 1])  # replacement alone
+    assert np.allclose(share([10, 20, 20], years, always), [0, 12 / 20, 1])
+    assert np.allclose(share([10, 20, 20], years, {2025: 0.0}), 0)
+    assert np.allclose(share([0, 10, 10], years, always), [0, 1, 1])
+    assert np.allclose(share([0, 0, 0], years), 0)
+    half = share([20, 10, 10], years, always)
+    assert (np.diff(half) >= 0).all() and half[-1] <= 1
+    grows = share([10, 30, 60], years)
+    assert (np.diff(grows) > 0).all() and grows[-1] < 1
+    d = case(data_centers="planning_year,state,capacity_mw,efficient_share\n2025,US,10,\n2025,TX,10,0\n")["data_centers"]
+    assert (d.loc["TX", "efficient_share"] == 0).all() and d.loc[("OH", 2050, ""), "efficient_share"] > 0.5
+
+
+def test_efficient_sites_use_less_but_still_follow_the_weather():
+    w = pd.DataFrame({"t": np.arange(-10, 41.0), "twb": np.arange(-10, 41.0) - 5})
+    new = data_centers.pue(w, efficient=1.0)
+    assert (new < data_centers.pue(w)).all() and new.is_monotonic_increasing and new.iloc[-1] - new.iloc[0] > 0.05
 
 
 def test_scenarios_combine_and_the_last_table_counts(case, tmp_path):
@@ -428,6 +452,10 @@ def test_equations_in_methods_match_the_code(made_up_weather):
         air = 1.24 + (0.08 + 1.224 * (0.5 + 0.5 * np.clip((t - 5) / 15, 0, 1)) / np.clip(7 - 0.12 * t, 2.2, 7)) / eta
         evap = 1.14 + (0.05 + 0.16 * np.clip((tw - 8) / 14, 0, 1.2)) / eta
         np.testing.assert_allclose(data_centers.pue(w, v, eta), (1 - v) * air + v * evap, rtol=1e-9)
+        new = 1.07 + (0.03 + 0.35 * ((1 - v) * 1.072 * np.clip((t - 5) / 15, 0, 1) / np.clip(7 - 0.12 * t, 2.2, 7)
+                                     + v * 0.16 * np.clip((tw - 8) / 14, 0, 1.2))) / eta
+        np.testing.assert_allclose(data_centers.pue(w, v, eta, 0.3),
+                                   0.7 * ((1 - v) * air + v * evap) + 0.3 * new, rtol=1e-9)
 
     knots = dict(zip((-25, -20, -10, 0, 10, 18, 24, 32, 38), (1.65, 1.60, 1.45, 1.30, 1.12, 1.0, 1.0, 1.10, 1.17)))
     np.testing.assert_allclose(ev.efficiency_penalty(np.array(list(knots))), list(knots.values()))

@@ -236,7 +236,7 @@ def data_center_load(state, sites, weather, now):
     for county, r in sites.iterrows():
         it[county] = r["capacity_mw"] * r["utilization"]
         cooling[county] = it[county] * (data_centers.pue(
-            weather, r["evaporative_share"], r["cooling_efficiency"]) - 1)
+            weather, r["evaporative_share"], r["cooling_efficiency"], r["efficient_share"]) - 1)
     return pd.Series(it), pd.DataFrame(cooling)
 
 

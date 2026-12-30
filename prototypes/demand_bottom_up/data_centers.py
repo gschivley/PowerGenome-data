@@ -12,6 +12,10 @@ Two cooling systems, each a share of IT load that can vary by state and year:
 - evap: water-cooled plant or adiabatic economizer (large campuses). Driven by wet-bulb temperature.
 The parameters are engineering approximations set so that the 2023 national PUE is close to LBNL's
 1.4; they aren't fitted to load data. LBNL-2001637, section 4, gives the system types.
+
+Equipment improves as it is built (`efficient_share`). EFFICIENT stands for new liquid-cooled sites: warmer
+cooling water, so only part of the heat ever needs a compressor, and lower power losses. Its national PUE is 1.14,
+as LBNL's 2025 update (LBNL-2001758) has for facilities serving AI. Both kinds of plant respond to each hour's weather.
 """
 
 from functools import lru_cache
@@ -26,10 +30,59 @@ BUILT = {"construction_mw": 0.9, "planned_mw": 0.2}  # share of announced capaci
 EVAP_SHARE = 0.4
 AIR = {"fixed": 0.24, "fans": 0.08, "econ_share": 0.5}
 EVAP = {"fixed": 0.14, "fans": 0.05, "chiller": 0.16}
+EFFICIENT = {"fixed": 0.07, "fans": 0.03, "compressed": 0.35}  # compressed: share of heat that needs a compressor
+LIFE = 25  # years to replace the plant that runs in the first planning year
+# Share of the plant installed in a year that is efficient. 0.27 takes LBNL's fleet to its PUE of 1.36 in 2030
+# (`fit_new_share`); all of it from 2040 is an assumption.
+NEW_EFFICIENT = {2030: 0.27, 2040: 1.0}
+LBNL_UPDATE = {"twh": {2024: 192.0, 2030: 649.0}, "pue": {2024: 1.45, 2030: 1.36}}
 
 
-def pue(w, evap_share=EVAP_SHARE, efficiency=1.0):
-    """Hourly facility power / IT power. `efficiency` divides fans, compressors and chillers."""
+def pue(w, evap_share=EVAP_SHARE, efficiency=1.0, efficient=0.0):
+    """Hourly facility power / IT power. `efficiency` divides fans, compressors and chillers; `efficient` is
+    the share of IT load in efficient sites."""
+    old, new = todays_pue(w, evap_share, efficiency), efficient_pue(w, evap_share, efficiency)
+    return (1 - efficient) * old + efficient * new
+
+
+def efficient_pue(w, evap_share=EVAP_SHARE, efficiency=1.0):
+    e = EFFICIENT
+    cop = (7.0 - 0.12 * w["t"]).clip(2.2, 7.0)
+    heat = 1 + e["fixed"] * 0.6 + e["fans"]
+    air = heat * ((w["t"] - 5) / 15).clip(0, 1) / cop  # every site has an economizer
+    evap = EVAP["chiller"] * ((w["twb"] - 8) / 14).clip(0, 1.2)
+    return 1 + e["fixed"] + (
+        e["fans"] + e["compressed"] * (evap_share * evap + (1 - evap_share) * air)) / efficiency
+
+
+def efficient_share(it, years, new=None):
+    """Share of IT load in efficient sites in each of `years`, from IT load `it` in those years. It starts at 0.
+    Growth and the replacement of the first year's plant over LIFE years are efficient by NEW_EFFICIENT."""
+    new = NEW_EFFICIENT if new is None else new
+    every = np.arange(years[0], years[-1] + 1)
+    it = np.interp(every, years, np.asarray(it, float))
+    build = np.interp(every, list(new), list(new.values()))
+    efficient, out = 0.0, [0.0]
+    for i in range(1, len(every)):
+        if it[i] < it[i - 1]:
+            efficient *= it[i] / it[i - 1]
+        replaced = min(it[0] / LIFE, it[i] - efficient) if i <= LIFE else 0
+        efficient += build[i] * (max(it[i] - it[i - 1], 0) + replaced)
+        out.append(efficient / it[i] if it[i] else 0.0)
+    return np.array(out)[np.searchsorted(every, years)]
+
+
+def fit_new_share():
+    """Constant share of new plant that is efficient, for which LBNL's fleet reaches its 2030 PUE."""
+    years, u = list(LBNL_UPDATE["twh"]), LBNL_UPDATE
+    old, new = (sum(it_load().pipe(lambda x: x / x.sum())[s] * f(c.weather(s).reindex(c.hours(2023))).mean()
+                    for s in c.STATES) for f in (todays_pue, efficient_pue))
+    it = [u["twh"][y] / u["pue"][y] for y in years]
+    need = (old - u["pue"][years[-1]]) / (old - new)
+    return need / efficient_share(it, years, {years[0]: 1.0})[-1], old, new
+
+
+def todays_pue(w, evap_share=EVAP_SHARE, efficiency=1.0):
     cop = (7.0 - 0.12 * w["t"]).clip(2.2, 7.0)
     # Sites with economizers need no compressor below 5 C and full mechanical cooling above 20 C.
     compressor = (1 - AIR["econ_share"]) + AIR["econ_share"] * ((w["t"] - 5) / 15).clip(0, 1)
@@ -102,3 +155,4 @@ if __name__ == "__main__":
     print(pd.DataFrame(rows).T.round(3).to_string())
     it = it_load()
     print("IT TWh", it.sum() * 8.76e-3, "national PUE", LBNL_2023_TWH / (it.sum() * 8.76e-3))
+    print("efficient share of new plant, today's PUE, efficient PUE:", fit_new_share())

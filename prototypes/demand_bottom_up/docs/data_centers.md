@@ -2,11 +2,11 @@
 
 [Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · [Businesses](businesses.md) · **Data centers** · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md)
 
-Data centers used 176 TWh in 2023: 124 TWh for computing (IT) and 52 TWh for cooling and power losses. IT load is the same in every hour. Cooling follows each hour's temperature.
+Data centers used 176 TWh in 2023: 124 TWh for computing (IT) and 52 TWh for cooling and power losses. IT load is the same in every hour. Cooling follows each hour's temperature, in every planning year. Equipment gets more efficient as new sites open and old plant is replaced.
 
 ![Data center power per unit of IT load, by temperature and by hour in July](../figures/data_centers_pue.png)
 
-*Left: the two formulas. Right: the result for three states with the default mix of cooling.*
+*Left: the formulas for today's two kinds of plant, and for new efficient sites with the default mix of cooling. Right: today's plant in three states, with that mix.*
 
 ## How a profile is built
 
@@ -39,7 +39,15 @@ L = I\left[(1-v)\,\mathrm{PUE}_{\text{air}} + v\,\mathrm{PUE}_{\text{evap}}\righ
 \mathrm{PUE}_{\text{evap}} = 1.14 + \frac{1}{\eta}\left(0.05 + 0.16\,\mathrm{clip}\!\left(\frac{T_w-8}{14},0,1.2\right)\right)
 ```
 
-$\mathrm{clip}(x,a,b)$ holds $x$ between $a$ and $b$. 1.224 is the heat to remove per unit of IT load: IT itself, 60% of the power losses, and the fans. `test_model.py` checks these equations against the code.
+These describe today's equipment. New efficient sites use warmer cooling water, so only 35% of their heat ever needs a compressor, and lose less power:
+
+```math
+\mathrm{PUE}_{\text{new}} = 1.07 + \frac{1}{\eta}\left(0.03 + 0.35\left[(1-v)\,1.072\,\frac{\mathrm{clip}\!\left(\frac{T-5}{15},0,1\right)}{\mathrm{clip}(7-0.12\,T,\ 2.2,\ 7)} + v\,0.16\,\mathrm{clip}\!\left(\frac{T_w-8}{14},0,1.2\right)\right]\right)
+```
+
+With a share $e$ of IT load in efficient sites, the load is $I\left[(1-e)\,\mathrm{PUE}_{\text{today}} + e\,\mathrm{PUE}_{\text{new}}\right]$, where $\mathrm{PUE}_{\text{today}}$ is the bracket in the first equation. $e$ is 0 in 2025 and in all tests against metered load.
+
+$\mathrm{clip}(x,a,b)$ holds $x$ between $a$ and $b$. 1.224 and 1.072 are the heat to remove per unit of IT load: IT itself, 60% of the power losses, and the fans. `test_model.py` checks these equations against the code.
 
 ## How much temperature matters
 
@@ -65,10 +73,32 @@ With AEO2025's growth, average over 17 weather years:
 
 | TWh | 2025 | 2035 | 2050 |
 |---|---|---|---|
-| IT | 130 | 209 | 420 |
-| Cooling and losses | 54 | 88 | 178 |
+| IT | 130 | 208 | 420 |
+| Cooling and losses | 54 | 74 | 86 |
 
-**Siting matters.** Compared with fixed 2023 shares, placing growth by projects moves 67 TWh to Texas in 2050 and takes 38 TWh from Virginia. The project pattern of February 2026 is held to 2050.
+### How equipment improves
+
+| Setting | Value | Basis |
+|---|---|---|
+| PUE of new efficient sites, national average | 1.14 | LBNL's 2025 update: 1.145 in 2024 and 1.136 in 2030 for facilities serving AI |
+| Share of new plant that is efficient, to 2030 | 27% | Fitted: with LBNL's growth, it brings the national PUE to LBNL's 1.36 in 2030 |
+| The same, 2030 to 2040 | Rises in a straight line to 100% | Assumed |
+| Life of today's plant | 25 years | Assumed: 4% of 2025's plant is replaced each year |
+
+New plant is growth in IT load plus replacement. Each state or county has its own path, so places that grow fast improve fast. A site that opens after 2025 with today's kind of plant keeps it to 2050.
+
+With AEO2025's growth:
+
+| | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
+|---|---|---|---|---|---|---|
+| Share of IT load in efficient sites | 0% | 10% | 24% | 46% | 65% | 78% |
+| National PUE | 1.42 | 1.39 | 1.35 | 1.29 | 1.24 | 1.20 |
+
+National PUE stays above LBNL's 1.36 in 2030 here because AEO2025's data centers grow more slowly than LBNL's. Slower growth means fewer new sites.
+
+LBNL explains its falling average the same way: IT load is moving to sites with liquid cooling, and it does not expect the PUE of those sites to change much. EER assumes far more, 1.15 for the whole fleet by 2035.
+
+**Siting matters.** Compared with fixed 2023 shares, placing growth by projects moves 56 TWh to Texas in 2050 and takes 32 TWh from Virginia. The project pattern of February 2026 is held to 2050.
 It does not bring states closer to EER, whose profiles have more load in Virginia and California.
 
 **Counties.** A state's IT load is split among counties: today's load by operating capacity, and growth by projects. `{state}_{year}_data_centers_by_county.parquet` has each county's hourly load. Cooling uses the state's weather.
@@ -82,7 +112,8 @@ It does not bring states closer to EER, whose profiles have more load in Virgini
 | `capacity_mw` | IT capacity | From the reference |
 | `utilization` | Average IT load / IT capacity | From the reference; 0.5 with AEO2025's data centers |
 | `evaporative_share` | Share of IT load on evaporative cooling | 0.4 |
-| `cooling_efficiency` | Of fans, chillers and compressors, relative to today | 1 |
+| `cooling_efficiency` | Of fans, chillers and compressors, relative to the formulas above | 1 |
+| `efficient_share` | Share of IT load in new efficient sites. 0 keeps today's equipment, 1 gives PUE near 1.14 | Built up from growth and replacement |
 
 This puts Virginia's data centers in two counties, with Loudoun's fleet moving off evaporative cooling between 2030 and 2050. The capacities are illustrative:
 
@@ -97,7 +128,8 @@ Rows for a state replace its total, so list all of its counties. The [README](..
 
 ## Limits
 
-- **The cooling formula has not been checked against metered facilities.**
+- **The cooling formula has not been checked against metered facilities.** For new sites, only the annual average has a source. How their cooling splits between fans, compressors and losses is an engineering estimate.
+- **How fast equipment improves after 2030 is assumed.** The [white paper](../WHITEPAPER.md#81-one-assumption-at-a-time) tests the range from no improvement to every site efficient by 2050.
 - **One mix of cooling everywhere:** 40% evaporative in every state, unless a scenario changes it.
 - **IT load is flat.** Real load varies with use, and flexible computing is not modeled.
 - **Crypto mining is not separate.**
@@ -105,4 +137,4 @@ Rows for a state replace its total, so list all of its counties. The [README](..
 
 ## Code and sources
 
-`data_centers.py` (PUE, state and county split), `siting_case.py` (scenario tables), `project.py`. Data: EPRI, LBNL, DOE's Speed to Power list, AEO2025; links are in the [README](../README.md#sources).
+`data_centers.py` (PUE, state and county split), `siting_case.py` (scenario tables), `project.py`. Data: EPRI, LBNL's 2024 report and [2025 update](https://www.energy.gov/documents/united-states-data-center-energy-usage-report-2025-update) (LBNL-2001758, section 3.5), DOE's Speed to Power list, AEO2025; links are in the [README](../README.md#sources).

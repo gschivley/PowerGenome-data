@@ -28,6 +28,8 @@ data_centers.csv  county                 5-digit FIPS or any label; blank = whol
                   utilization            average IT load / IT capacity
                   evaporative_share      share of IT load on evaporative cooling; the rest is air cooled
                   cooling_efficiency     of fans, chillers and compressors (not power conversion)
+                  efficient_share        share of IT load in new, efficient sites; the reference builds it up with
+                                         growth and replacement (data_centers.efficient_share). 0 = as today
 end_uses.csv      sector, end_use        as in build.py; `all` for every end use of a sector
                   stock, efficiency      energy changes by stock / efficiency
 evs.csv           light_duty_vehicles    battery EVs; a plug-in hybrid counts as 0.4
@@ -59,7 +61,7 @@ BASELINE = c.HERE / "inputs/local_data_centers.csv"  # planning_year, state, cap
 VALUES = {
     "heating": ["heat_pump_share", "from_resistance", "heat_pump_efficiency"],
     "commercial_heating": ["heat_pump_twh", "resistance_twh"],
-    "data_centers": ["capacity_mw", "utilization", "evaporative_share", "cooling_efficiency"],
+    "data_centers": ["capacity_mw", "utilization", "evaporative_share", "cooling_efficiency", "efficient_share"],
     "end_uses": ["stock", "efficiency"],
     "evs": ["light_duty_vehicles", "kwh_per_vehicle"],
     "trucks": [*trucks.COLUMNS, "long_haul_en_route_share"]}
@@ -117,7 +119,8 @@ def _reference_data_centers():
         if t.index.has_duplicates or not index.isin(t.index).all():
             raise ValueError(f"{BASELINE}: needs one row for every state and planning year")
         t = t.loc[index]
-    return t.assign(county="", evaporative_share=data_centers.EVAP_SHARE, cooling_efficiency=1.0).reset_index()
+    return t.assign(county="", evaporative_share=data_centers.EVAP_SHARE, cooling_efficiency=1.0,
+                    efficient_share=np.nan).reset_index()
 
 
 @lru_cache(maxsize=None)
@@ -218,6 +221,9 @@ def _data_centers(ref, mine):
                 if path is None and v == "capacity_mw" and len(sites) > 1:
                     raise ValueError(f"data_centers: {s} {county} needs capacity_mw")
                 site[v] = path if path is not None else base[v].to_numpy(float)
+            if np.isnan(site["efficient_share"]).any():
+                site["efficient_share"] = data_centers.efficient_share(
+                    site["capacity_mw"] * site["utilization"], PLANNING_YEARS)
             parts.append(pd.DataFrame(site | {"state": s, "county": county,
                                               "planning_year": PLANNING_YEARS}))
     return pd.concat(parts).set_index(["state", "planning_year", "county"]).sort_index()
