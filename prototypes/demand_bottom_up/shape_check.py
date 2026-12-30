@@ -16,6 +16,7 @@ import pandas as pd
 
 import benchmark as b
 import common as c
+import compare_reeds
 import eia930
 import plots
 
@@ -25,9 +26,16 @@ SEASONS = {"Winter": (12, 1, 2), "Spring": (3, 4, 5), "Summer": (6, 7, 8), "Fall
 MIN_DAY = 24  # hours of a local day that must be present for its peak and range to count
 
 
-def hours(year):
-    """{region: obs, model, masked, local time}, MW, with the national sum first."""
-    out = b.hourly(b.load(year, "load_calibrated"), year)
+def hours(year, eer=False):
+    """{region: obs, model, masked, local time}, MW, with the national sum first. `eer` puts EER's IRA low in place of this model."""
+    loads = b.load(year, "load_calibrated")
+    out = b.hourly(loads, year)
+    if eer:
+        theirs = compare_reeds.published_mean().reindex(c.hours(year))
+        for n, d in out.items():
+            share = eia930.region(year, n)[1]
+            d["model"] = sum(b.busbar(b.metered_total(theirs[s], loads[s], s, year, k))
+                             for s, k in share[share.index.isin(theirs)].iterrows())
     zone = {n: c.TZ[eia930.region(year, n)[1]["total"].mul(c.annual_sales(year).sum(axis=1)).dropna().idxmax()] for n in out}
     parts = [d for n, d in out.items() if n not in INSIDE]
     weight = np.array([d["model"].mean() for d in parts])
@@ -102,6 +110,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("years", type=int, nargs="*", default=[2023])
     ap.add_argument("--raw", action="store_true", help="California and Colorado against EIA-930 as published")
+    ap.add_argument("--eer", action="store_true", help="EER's IRA low profiles instead of this model (weather years to 2023)")
     a = ap.parse_args()
     if a.raw:
         repaired = eia930.areas
@@ -113,11 +122,11 @@ if __name__ == "__main__":
             return t
         eia930.areas = published
     for y in a.years:
-        data = hours(y)
+        data = hours(y, a.eer)
         t = pd.DataFrame({n: measures(d) for n, d in data.items()}).T
-        t.to_csv(c.RESULTS / f"shape_{y}{'_raw' if a.raw else ''}.csv")
+        t.to_csv(c.RESULTS / f"shape_{y}{'_raw' if a.raw else ''}{'_eer' if a.eer else ''}.csv")
         print(y, "(against EIA-930 as published)" if a.raw else "")
         print(t.round(3).to_string())
         print("median of regions\n", t.drop(index=US).median().round(3).to_string())
-        if not a.raw:
+        if not (a.raw or a.eer):
             figure(data, y)

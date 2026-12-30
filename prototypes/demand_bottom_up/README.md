@@ -20,7 +20,13 @@ absolute error after removing the annual energy difference.
 |---|---|---|---|
 | This model, uncalibrated | 0.893 | 8.0% | 13.7% |
 | This model, calibrated | 0.961 | 5.1% | 3.0% |
-| EER profiles from ReEDS | 0.957 | 5.5% | 1.7% |
+| EER profiles from ReEDS, clock corrected | 0.987 | 3.2% | 1.6% |
+| EER profiles from ReEDS, as published | 0.957 | 5.5% | 1.7% |
+
+**EER's profiles are closer to 2023 load than this model,** in 24 of 26 regions, but they appear to be fitted to 2023's own metered load, storm outages included. This model was fitted on 2022.
+The time stamps of EER's weather years 2016 to 2023 run an hour later than the data record says, so comparisons here move them an hour earlier. Weather years 2007 to 2013 are off by
+different amounts in different states and are left as published (`compare_reeds.py clock`). This is inferred from the data; the publishers have not confirmed it.
+White paper section 6.1 has the evidence.
 
 **2024 check.** 2024 was scored once with the model frozen. The median correlation is 0.963, the shape error 5.6% and the top 100 hour miss 3.9%.
 The average day matches national EIA-930 load with a correlation of 0.99, but its swing is too large: 8% in 2023 and 14% in 2024. White paper sections 6.5
@@ -35,7 +41,7 @@ Metered load is EIA-930 demand, except in Colorado and California, where it has 
 Service Company of Colorado (PSCO) is only its net flow to neighbors from 27 February to 6 March 2023. From June 2023 it also
 gains 0.4 to 0.8 GW at midday, as its reported solar output more than doubles; the FERC load does not, nor does PSCO's own
 day-ahead forecast. The cause of that second fault is not known. The change of source took Colorado's 2023 correlation from 0.79
-to 0.96, and that of EER's profiles from 0.76 to 0.94, with no change to the model. The FERC hours are late by one hour in winter
+to 0.96, with no change to the model. The FERC hours are late by one hour in winter
 and two in summer, measured against EIA-930 (`ferc714.py`). January to July 2022 is left out: both sources then hold about 0.7 GW
 that is not in the sales EIA assigns to PSCO.
 
@@ -70,7 +76,7 @@ averages over regions, outage days left out:
 |---|---|---|
 | Cooling at AEO's level | 0.68 | 0.67 |
 | Calibrated (used) | 1.01 | 1.00 |
-| EER profiles from ReEDS | 1.00 | 0.99 |
+| EER profiles from ReEDS | 1.00 | 1.00 |
 
 So the calibrated level stands, and EER's profiles hold about the same cooling even though its annual tables list less.
 "Cooling" here includes anything else that rises with heat. Arizona is too sensitive (1.30 and 1.19) and
@@ -153,6 +159,7 @@ uv run python benchmark.py 2023 --load load_calibrated
 uv run --with matplotlib python plots.py
 uv run --with matplotlib python method_figures.py   # numbers and figures in METHODS.md; needs project.py output
 uv run python compare_reeds.py history   # EER profiles against 2023 load
+uv run python compare_reeds.py clock     # how late EER's hours are; needs project.py output
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python compare_reeds.py future    # needs project.py output, below
 uv run python outages.py 2024 && uv run python build.py 2024 && uv run python calibrate.py --fit 2022 --apply 2024   # the 2024 test
@@ -273,7 +280,7 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 | Winter peak, GW | 817 | 1,056 | 1,002 | 992 |
 | Summer peak, GW | 1,008 | 1,130 | 1,110 | 1,004 |
 | States that peak in winter | 6 | 16 | 14 | 29 |
-| Median state correlation with IRA low | 0.85 | 0.87 | 0.91 | |
+| Median state correlation with IRA low | 0.85 | 0.86 | 0.91 | |
 
 EER keeps trucks flat, so its profiles match better without truck profiles. That does not make flat charging
 right: fleets park, and so charge, in the evening and overnight, when winter load is highest.

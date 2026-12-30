@@ -440,6 +440,28 @@ def test_sensitivity_changes_shape_at_equal_energy():
     assert np.isclose((r * h)[year].sum(), h[year].sum())
 
 
+def test_eer_clock(tmp_path, monkeypatch):
+    """Weather years from 2016 move one hour more than the record says; every year keeps all its hours."""
+    h5py = pytest.importorskip("h5py")
+    import compare_reeds as r
+    stamps = [t for y in [*range(2007, 2014), *range(2016, 2024)]
+              for t in pd.date_range(f"{y}-01-01", f"{y}-12-31 23:00", freq="h", tz="Etc/GMT+6")]
+    (tmp_path / "reeds").mkdir()
+    with h5py.File(tmp_path / "reeds/demand_EER2025_test.h5", "w") as f:
+        g = f.create_group("2025")
+        g["datetime"] = [t.isoformat().encode() for t in stamps]
+        for s in r.STATES:
+            g[s] = np.arange(len(stamps), dtype="float32")
+    monkeypatch.setattr(r.c, "RAW", tmp_path)
+    r.eer.cache_clear()
+    new, old = r.eer("test", 2025).index, r.eer("test", 2025, as_published=True).index
+    r.eer.cache_clear()
+    late = np.array([t.year >= 2015 for t in stamps])
+    assert set((old - new)[late]) == {pd.Timedelta(hours=1)} and set((old - new)[~late]) == {pd.Timedelta(0)}
+    years = r.year_of(new)
+    assert list(years) == [t.year for t in stamps] and years[0] == 2007 and years[-1] == 2023
+
+
 def test_shape_measures():
     pytest.importorskip("matplotlib")
     import shape_check

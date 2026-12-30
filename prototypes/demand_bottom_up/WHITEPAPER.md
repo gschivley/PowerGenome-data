@@ -12,7 +12,8 @@ vehicle data, and heating, cooling, vehicle charging and data center cooling res
 electricity sales in 2022 and checked against 2023 and 2024 metered load in 26 regions, with hours of widespread outages left out.
 
 The median hourly correlation is 0.961 and the median shape error is 5.1% of mean load. The demand profiles that the ReEDS model uses,
-from Evolved Energy Research (EER), score 0.957 and 5.5% on the same test and do better in the 100 highest hours (a 1.7% miss against 3.0%).
+from Evolved Energy Research (EER), are closer: 0.987 and 3.2% once a one-hour error in their time stamps is corrected, and 0.957 and 5.5% as published. EER's profiles
+appear to be fitted to the test year's own load; this model was fitted to the year before.
 In 2024, a year not used in any way to build the model, the median correlation is 0.963. The average daily pattern matches national metered load with a correlation of 0.99, but its swing is 8% to 14% too large.
 With AEO2025's assumptions, demand grows from 4,055 TWh in 2025 to 5,991 TWh in 2050, and the summer peak from 717 to
 1,008 GW. Load becomes flatter, and vehicle charging moves the winter peak from morning to evening. When eight main assumptions vary together over ranges chosen partly from EIA's own cases, the middle 90% of 2050 results is 5,650 to
@@ -218,48 +219,55 @@ The 26 regions cover 98% of electricity sales in the 48 states and DC. Coverage 
 |---|---|---|---|
 | This model before calibration | 0.893 | 8.0% | 13.7% |
 | This model | 0.961 | 5.1% | 3.0% |
-| EER profiles from ReEDS | 0.957 | 5.5% | 1.7% |
+| EER profiles from ReEDS, clock corrected | 0.987 | 3.2% | 1.6% |
+| EER profiles from ReEDS, as published | 0.957 | 5.5% | 1.7% |
 
-This model has the higher correlation in 19 regions and the lower shape error in 19. EER is closer in the top 100 hours in 18. The medians are close, so
-the overall result is that the two are of similar quality, with different strengths. The largest differences are California, where this model is much closer, and Michigan and Wisconsin, where EER is.
+**EER's profiles are closer to 2023 load than this model.** With their clock corrected they have the higher correlation in 24 of 26 regions, the lower shape error in 24 and the smaller miss in the top 100 hours in 20.
+This model has the lower shape error only in California and Vermont. EER is furthest ahead in the correlation for Michigan and Wisconsin.
 
-This is not a contest on equal terms. EER's method reconciles its profiles to past metered load [2]. They are used here as the mean of their
-2021 and 2025 planning years. This model was calibrated on 2022, the year before the test.
+**The two are not tested on equal terms.** EER's method reconciles its profiles to past metered load [2], and its 2023 weather year appears to be fitted to 2023 itself: it falls with metered load during
+storm outages. In the Maine storm of Figure 3, metered load averaged 77% of its level a week earlier and EER's 79%, against 96% for this model. This model was calibrated on 2022, the year before the test. A fair test of EER
+would need a year outside its fit, and none is published. EER's profiles are used here as the mean of their 2021 and 2025 planning years.
+
+**EER's hours are stamped late.** The data record says that stamps mark the end of the hour in UTC−6. Read that way, weather years 2016 to 2023 run one hour behind metered load. Moving them one hour earlier
+raises the median 2023 correlation from 0.957 to 0.987; moving them one hour later lowers it to 0.898. This model's own best match to the meters is with no shift. The same offset appears in all three EER cases and in the 2021, 2025 and 2050 planning
+years. This paper therefore moves 2016 to 2023 one hour earlier in every comparison. Weather years 2007 to 2013 have no hourly meter data here to test them. Against this model they range by state from about two hours late to two hours early, and they are left
+as published. Both findings are the author's inference; the data's publishers have not confirmed them.
 
 ![Correlation and shape error by region for this model and EER](figures/accuracy_2023.png)
 
-*Figure 4. 2023 scores by region, largest load first.*
+*Figure 4. 2023 scores by region, largest load first. EER's clock is corrected.*
 
 | Region | Mean load, GW | Annual energy, model against metered | Correlation, model / EER | Shape error, model / EER | Top 100 hours, model / EER |
 |---|---|---|---|---|---|
-| PJM | 89.5 | −0.2% | 0.970 / 0.967 | 3.7% / 4.0% | −0.6% / +0.4% |
-| MISO | 72.5 | +3.9% | 0.975 / 0.973 | 3.3% / 3.4% | −1.3% / −0.2% |
-| Texas (ERCOT) | 51.0 | −1.7% | 0.984 / 0.978 | 4.1% / 5.0% | −0.6% / +1.3% |
-| SPP | 31.9 | −5.8% | 0.980 / 0.976 | 3.7% / 3.9% | +2.0% / −0.7% |
-| Florida | 30.0 | +0.9% | 0.983 / 0.957 | 5.1% / 7.7% | −3.7% / −1.7% |
-| California | 29.5 | −3.2% | 0.937 / 0.770 | 8.3% / 14.3% | +3.3% / −5.1% |
-| Southern Company | 26.1 | −0.4% | 0.976 / 0.976 | 4.5% / 4.4% | +1.0% / −1.5% |
-| Carolinas | 24.9 | +2.4% | 0.980 / 0.973 | 4.2% / 4.8% | +0.4% / −0.9% |
-| Oregon and Washington | 18.7 | +1.8% | 0.969 / 0.968 | 3.8% / 3.9% | −1.0% / −1.1% |
-| TVA | 18.0 | +2.9% | 0.973 / 0.977 | 4.5% / 4.1% | +0.2% / −2.3% |
-| Michigan and Wisconsin | 17.7 | +5.0% | 0.915 / 0.969 | 6.2% / 3.5% | −2.3% / −1.8% |
-| New York | 16.8 | +0.9% | 0.957 / 0.951 | 4.9% / 5.5% | −2.4% / +0.3% |
-| Arizona | 9.3 | −0.3% | 0.980 / 0.952 | 6.7% / 9.6% | +1.2% / −1.1% |
-| New Jersey | 8.6 | +3.5% | 0.956 / 0.961 | 7.0% / 7.1% | −2.0% / +0.9% |
-| Utah, Idaho and Wyoming | 7.9 | −4.6% | 0.955 / 0.949 | 4.6% / 4.7% | +1.9% / −4.2% |
-| Massachusetts | 5.9 | +4.7% | 0.946 / 0.918 | 6.5% / 8.5% | −9.8% / +0.2% |
-| Colorado | 4.9 | −3.0% | 0.961 / 0.949 | 5.1% / 5.4% | +2.8% / −1.2% |
-| Nevada | 4.4 | +4.7% | 0.982 / 0.957 | 4.7% / 7.3% | −2.5% / −1.0% |
-| Kentucky (LG&E and KU) | 4.1 | −8.2% | 0.966 / 0.976 | 4.8% / 4.1% | −1.0% / +0.2% |
-| Connecticut | 3.0 | +10.2% | 0.961 / 0.946 | 6.0% / 7.4% | −4.5% / +0.2% |
-| New Mexico | 1.7 | −10.6% | 0.926 / 0.940 | 8.1% / 6.9% | +6.2% / +2.3% |
-| Montana | 1.4 | −2.8% | 0.937 / 0.934 | 5.2% / 4.5% | +1.5% / −1.4% |
-| New Hampshire | 1.3 | +0.7% | 0.941 / 0.934 | 6.3% / 6.9% | −4.0% / −0.8% |
-| Maine | 1.3 | +5.0% | 0.933 / 0.911 | 5.7% / 7.2% | −3.3% / +1.3% |
-| Rhode Island | 0.9 | +10.2% | 0.941 / 0.966 | 7.7% / 5.9% | −8.9% / +1.4% |
-| Vermont | 0.5 | +10.1% | 0.873 / 0.902 | 11.2% / 20.6% | −8.6% / +11.7% |
+| PJM | 89.5 | −0.2% | 0.970 / 0.993 | 3.7% / 2.0% | −0.6% / +0.9% |
+| MISO | 72.5 | +3.9% | 0.975 / 0.996 | 3.3% / 1.4% | −1.3% / +0.5% |
+| Texas (ERCOT) | 51.0 | −1.7% | 0.984 / 0.995 | 4.1% / 2.3% | −0.6% / +2.0% |
+| SPP | 31.9 | −5.8% | 0.980 / 0.995 | 3.7% / 1.8% | +2.0% / −0.1% |
+| Florida | 30.0 | +0.9% | 0.983 / 0.989 | 5.1% / 4.1% | −3.7% / −1.0% |
+| California | 29.5 | −3.2% | 0.937 / 0.818 | 8.3% / 12.8% | +3.3% / −3.5% |
+| Southern Company | 26.1 | −0.4% | 0.976 / 0.997 | 4.5% / 1.5% | +1.0% / −0.8% |
+| Carolinas | 24.9 | +2.4% | 0.980 / 0.998 | 4.2% / 1.4% | +0.4% / −0.2% |
+| Oregon and Washington | 18.7 | +1.8% | 0.969 / 0.998 | 3.8% / 1.1% | −1.0% / +0.0% |
+| TVA | 18.0 | +2.9% | 0.973 / 0.997 | 4.5% / 1.5% | +0.2% / −1.7% |
+| Michigan and Wisconsin | 17.7 | +5.0% | 0.915 / 0.992 | 6.2% / 1.7% | −2.3% / −1.0% |
+| New York | 16.8 | +0.9% | 0.957 / 0.983 | 4.9% / 3.2% | −2.4% / +0.6% |
+| Arizona | 9.3 | −0.3% | 0.980 / 0.976 | 6.7% / 6.7% | +1.2% / −0.6% |
+| New Jersey | 8.6 | +3.5% | 0.956 / 0.988 | 7.0% / 3.9% | −2.0% / +1.3% |
+| Utah, Idaho and Wyoming | 7.9 | −4.6% | 0.955 / 0.985 | 4.6% / 2.8% | +1.9% / −3.6% |
+| Massachusetts | 5.9 | +4.7% | 0.946 / 0.958 | 6.5% / 6.1% | −9.8% / +0.6% |
+| Colorado | 4.9 | −3.0% | 0.961 / 0.969 | 5.1% / 4.2% | +2.8% / −1.3% |
+| Nevada | 4.4 | +4.7% | 0.982 / 0.983 | 4.7% / 4.6% | −2.5% / −0.6% |
+| Kentucky (LG&E and KU) | 4.1 | −8.2% | 0.966 / 0.992 | 4.8% / 2.5% | −1.0% / +0.9% |
+| Connecticut | 3.0 | +10.2% | 0.961 / 0.982 | 6.0% / 4.3% | −4.5% / +0.6% |
+| New Mexico | 1.7 | −10.6% | 0.926 / 0.959 | 8.1% / 5.7% | +6.2% / +2.5% |
+| Montana | 1.4 | −2.8% | 0.937 / 0.970 | 5.2% / 3.1% | +1.5% / −0.8% |
+| New Hampshire | 1.3 | +0.7% | 0.941 / 0.976 | 6.3% / 4.2% | −4.0% / −0.2% |
+| Maine | 1.3 | +5.0% | 0.933 / 0.956 | 5.7% / 5.2% | −3.3% / +2.0% |
+| Rhode Island | 0.9 | +10.2% | 0.941 / 0.993 | 7.7% / 2.7% | −8.9% / +1.7% |
+| Vermont | 0.5 | +10.1% | 0.873 / 0.929 | 11.2% / 19.5% | −8.6% / +13.3% |
 
-*Annual energy is before scaling. The other measures are defined in section 2.*
+*Annual energy is before scaling. EER's clock is corrected. The other measures are defined in section 2.*
 
 ![Modeled and metered load in the weeks of the 2023 winter and summer peaks](figures/peak_weeks.png)
 
@@ -279,7 +287,7 @@ same month. A ratio of 1 means that the model responds to heat as metered load d
 |---|---|---|
 | Cooling at AEO's level | 0.68 | 0.67 |
 | Calibrated | 1.01 | 1.00 |
-| EER profiles | 1.00 | 0.99 |
+| EER profiles | 1.00 | 1.00 |
 
 The calibrated level is supported nationally. Regions vary: Arizona is too sensitive (1.19 in 2023), while Massachusetts (0.79) and Utah, Idaho and Wyoming (0.87) are not sensitive enough. "Cooling" here includes
 anything else that rises with heat.
@@ -327,6 +335,7 @@ put on the meters' basis by subtracting rooftop solar and adding losses.
 **The shapes match well, and accuracy holds in the unseen year.** The median hourly correlation in 2024 is 0.963, against 0.961 in 2023. Median shape error rises from 5.1% to
 5.6% and the top 100 hour miss from 3.0% to 3.9%. State sales errors rise from 1.5% to 2.6% a year. Part of the energy miss is growth the model does not know about: it holds data centers at
 their 2023 level, and it is 6% low in Texas and 9% low in the Southwest Power Pool (SPP). EER's profiles have no 2024 weather year, so they cannot be compared.
+In 2023 EER's average day is closer: its national swing is 3% too small, against 8% too large here.
 
 **Two errors are consistent:**
 
@@ -406,7 +415,8 @@ against five in 2025.
 
 The two agree on 2025 within 1%. In 2050 this model's total lies between EER's baseline and IRA low, but for different reasons: it has 468 TWh more
 transport, 336 TWh more industry and 326 TWh less data center load than the EER baseline. Its winter peak is well below IRA low's, mainly
-because AEO2025 has much less electric heating. The median state's hourly correlation with IRA low falls from 0.93 in 2025 to 0.85 in 2050.
+because AEO2025 has much less electric heating. The median state's hourly correlation with IRA low falls from 0.94 in 2025 to 0.85 in 2050. EER's 2007 to 2013
+hours, which are uneven by state (section 6.1), lower these correlations.
 
 ### 7.2 How the load shape changes
 
@@ -583,8 +593,8 @@ responses in home fans, refrigeration and vehicles.
 
 ## 10 Conclusions and recommended use
 
-A model built from public end-use data matches recent hourly load about as well as the profiles ReEDS uses today. Unlike those profiles, it shows its end uses
-and lets users change them. After calibration, its largest uncertainties for 2050 are how many vehicles, data centers and heat pumps there will be and how fast cooling grows, not how the hourly shapes are fitted.
+A model built from public end-use data follows recent hourly load closely, with a median correlation of 0.96, but not as closely as the profiles ReEDS uses today once their clock is corrected (0.99).
+Its advantages are different: it shows its end uses, lets users change them, and represents demand without outages. After calibration, its largest uncertainties for 2050 are how many vehicles, data centers and heat pumps there will be and how fast cooling grows, not how the hourly shapes are fitted.
 
 **Suited to:**
 - capacity expansion and resource adequacy studies at state or larger scale that need consistent demand across many weather years
@@ -612,9 +622,10 @@ All results here can be rebuilt from public data with the scripts in this folder
 |---|---|
 | Weather | `fetch_weather.py` |
 | 2023 scores (section 6) | `benchmark.py`, `compare_reeds.py history`, `cooling_check.py` |
+| EER's clock (section 6.1) | `compare_reeds.py history` and `compare_reeds.py clock` |
 | Projections (section 7) | `project.py --scenario aeo_data_centers`, `compare_reeds.py future aeo_data_centers` |
 | Tables and Figures 4 and 7 | `paper_tables.py` |
-| Shape against EIA-930 (section 6.5) and Figure 6 | `shape_check.py 2023 2024` |
+| Shape against EIA-930 (section 6.5) and Figure 6 | `shape_check.py 2023 2024`, and `shape_check.py 2023 --eer` for EER |
 | Shape changes (section 7.2) and Figure 8 | `shape_future.py` |
 | Uncertainty (section 8) and Figure 9 | `sensitivity.py` |
 | Figures 1 and 2 | `method_figures.py` |

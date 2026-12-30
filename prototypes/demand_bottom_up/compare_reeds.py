@@ -1,11 +1,15 @@
 """Compare with the EER demand profiles published for ReEDS (doi.org/10.5281/zenodo.18435264).
 
     uv run python compare_reeds.py history    # EER and this model against EIA-930, 2023
+    uv run python compare_reeds.py clock      # how late EER's hours are; needs aeo_data_centers
     uv run python compare_reeds.py future [SCENARIO]    # 2025-2050, three EER cases
 
 EER's profiles are end-use load at the meter, before rooftop solar, stamped at the end of each hour in
-UTC-6; 48 states without DC. This model's projections are on the same basis and are put on the same
-clock, states and 15 weather years. EER's profiles were reconciled with metered load, so they contain
+UTC-6; 48 states without DC. That is what the record says, but weather years 2016 to 2023 are one hour later
+still: moved an hour earlier, the median 2023 correlation with metered load is 0.987 instead of 0.957. `eer` makes
+that move. Weather years 2007 to 2013 run from about 2 hours early to 2 hours late against this model, depending on
+the state, and are left as published; `clock` measures both. This model's projections are on the same basis and are
+put on the same clock, states and 15 weather years. EER's profiles were reconciled with metered load, so they contain
 past outages; hours masked for outages are left out of the 2023 comparison but not of the future one.
 """
 
@@ -29,13 +33,19 @@ OURS = "This model"
 STATES = [s for s in c.STATES if s != "DC"]
 
 
-@lru_cache(maxsize=4)
-def eer(case, planning_year):
-    """MW by state, UTC hour beginning."""
+LATE_FROM = pd.Timestamp("2015-07-01", tz="UTC")  # weather years after this are stamped an extra hour late
+
+
+@lru_cache(maxsize=8)
+def eer(case, planning_year, as_published=False):
+    """MW by state, UTC hour beginning. `as_published` keeps the clock that the record describes."""
     with h5py.File(c.RAW / f"reeds/demand_EER2025_{case}.h5") as f:
         g = f[str(planning_year)]
         time = pd.to_datetime([t.decode() for t in g["datetime"][:]], utc=True)
-        return pd.DataFrame({s: g[s][:] for s in STATES}, index=time - pd.Timedelta(hours=1), dtype="float32")
+        index = time - pd.Timedelta(hours=1)
+        if not as_published:
+            index = index.where(index < LATE_FROM, index - pd.Timedelta(hours=1))
+        return pd.DataFrame({s: g[s][:] for s in STATES}, index=index, dtype="float32")
 
 
 def ours(planning_year, folder="reference"):
@@ -45,25 +55,50 @@ def ours(planning_year, folder="reference"):
 
 
 def year_of(index):
-    """Weather year on EER's UTC-6 clock (its stamps end the hour)."""
-    year = (index + pd.Timedelta(hours=1)).tz_convert("Etc/GMT+6").year
+    """Weather year on EER's UTC-6 clock, with the shift that `eer` made undone."""
+    stamp = index + pd.Timedelta(hours=1)
+    year = stamp.where(index < LATE_FROM, stamp + pd.Timedelta(hours=1)).tz_convert("Etc/GMT+6").year
     hours = pd.Series(year).value_counts()
     if len(hours) != 15 or hours.min() < 8750:
         raise ValueError(f"expected 15 full weather years, got {hours.to_dict()}")
     return year
 
 
+def clock(folder="aeo_data_centers"):
+    """Hours to move EER's published profiles to best follow this model within the day, by state (negative: EER is late)."""
+    def daily(x):
+        return x - x.rolling(24, center=True, min_periods=12).mean()
+    mine, theirs = ours(2025, folder), eer("IRAlow", 2025, as_published=True)
+    index, mean = mine.index.intersection(theirs.index), mine.mean()
+    mine, moved = daily(mine), {k: daily(theirs.shift(k, freq="h")) for k in range(-3, 4)}
+    out = {}
+    for name, first, last in (("2007-2013", 2007, 2013), ("2016-2023", 2016, 2023)):
+        i = index[(index.year >= first) & (index.year <= last)]
+        out[name] = pd.DataFrame({k: mine.loc[i].corrwith(m.reindex(i)) for k, m in moved.items()}).idxmax(axis=1)
+    out = pd.DataFrame(out)
+    print(out.T.to_string())
+    share = pd.DataFrame({k: mean.groupby(v).sum() / mean.sum() for k, v in out.items()})
+    print("share of load by best shift\n", share.round(2).to_string())
+    out.rename_axis("state").to_csv(c.RESULTS / "reeds_clock.csv")
+
+
+def published_mean(as_published=False):
+    """EER's IRA low case for today: the mean of its 2021 and 2025 model years."""
+    return (eer("IRAlow", 2021, as_published) + eer("IRAlow", 2025, as_published)) / 2
+
+
 def history(year=2023):
     index, rows = c.hours(year), []
-    theirs = ((eer("IRAlow", 2021) + eer("IRAlow", 2025)) / 2).reindex(index)
+    theirs = {"EER 2021/2025": published_mean().reindex(index),
+              "EER as published": published_mean(as_published=True).reindex(index)}
     loads = {f: b.load(year, f) for f in ("load", "load_calibrated")}
     for name in eia930.REGIONS:
         obs, share = eia930.region(year, name)
         share = share[share.index.isin(STATES)]
         mask = outages.mask(year)[list(share.index)].any(axis=1)
         models = {f: sum(b.busbar(b.metered(d[s], s, year, k)) for s, k in share.iterrows()) for f, d in loads.items()}
-        models["EER 2021/2025"] = sum(b.busbar(b.metered_total(theirs[s], loads["load_calibrated"][s], s, year, k))
-                                      for s, k in share.iterrows())
+        models |= {label: sum(b.busbar(b.metered_total(d[s], loads["load_calibrated"][s], s, year, k))
+                              for s, k in share.iterrows()) for label, d in theirs.items()}
         for label, model in models.items():
             d = pd.DataFrame({"obs": obs, "model": model, "masked": mask}).dropna()
             sc = b.score(d)
@@ -126,4 +161,4 @@ def future(folder="reference"):
 
 if __name__ == "__main__":
     c.RESULTS.mkdir(exist_ok=True)
-    {"history": history, "future": future}[sys.argv[1]](*sys.argv[2:])
+    {"history": history, "future": future, "clock": clock}[sys.argv[1]](*sys.argv[2:])
