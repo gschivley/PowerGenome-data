@@ -64,7 +64,8 @@ _MIX = {}
 # state over the regional ratio of reduction to capacity. ISO-NE counts many projects as supply, so this is less
 # than EIA's small-scale capacity in most states. In Vermont it is more: 1-5 MW plants lower load there.
 BEHIND_METER = {2022: ({"CT": 194.2, "MA": 482.0, "ME": 44.5, "NH": 49.2, "RI": 26.2, "VT": 140.8}, 0.295),
-                2023: ({"CT": 222.3, "MA": 538.9, "ME": 65.7, "NH": 58.9, "RI": 35.7, "VT": 137.4}, 0.273)}
+                2023: ({"CT": 222.3, "MA": 538.9, "ME": 65.7, "NH": 58.9, "RI": 35.7, "VT": 137.4}, 0.273),
+                2024: ({"CT": 217.3, "MA": 554.3, "ME": 80.9, "NH": 65.9, "RI": 39.4, "VT": 138.8}, 0.255)}  # forecast
 
 
 @lru_cache(maxsize=None)

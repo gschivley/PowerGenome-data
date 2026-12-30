@@ -481,7 +481,7 @@ historical: AEO's assumed warming is divided out, and no other warming is added.
 | Cars | AEO2025 or a scenario table. State shares within a division move from today's registrations toward household counts by 2050 | No |
 | Trucks and buses | AEO2025 or a scenario table, by type | Total shape shifts as the mix of types changes |
 
-The total shape still changes a lot, because end uses grow at different rates. With AEO2025's data centers, weather-driven columns go
+The total shape still changes a lot, because end uses grow at different rates; the [white paper](WHITEPAPER.md#72-how-the-load-shape-changes) measures how, and which loads cause it. With AEO2025's data centers, weather-driven columns go
 from 33% of energy in 2025 to 39% in 2050, mostly because vehicles are added. In the highest summer hours they are 51% and then 54%. (These
 shares leave out home fans and refrigeration, which are inside the "other" columns.)
 

@@ -8,6 +8,8 @@ EAGLE-I samples every 15 minutes (UTC) and leaves out counties with no outage, s
 counts as zero. That makes the share a lower bound where a utility stopped reporting.
 """
 
+import sys
+
 import duckdb
 import pandas as pd
 
@@ -62,7 +64,7 @@ def mask(year):
 
 
 if __name__ == "__main__":
-    for y in (2022, 2023):
+    for y in map(int, sys.argv[1:] or ("2022", "2023")):
         build(y)
         s, m = share(y), mask(y)
         print(y, "masked share of state-hours: %.2f%%" % (100 * m.to_numpy().mean()))

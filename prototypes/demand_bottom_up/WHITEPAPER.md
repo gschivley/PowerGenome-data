@@ -9,16 +9,17 @@ new loads such as electric vehicles and data centers in it. This paper documents
 uses for the 48 contiguous states and the District of Columbia. Annual energy comes from the U.S. Energy Information
 Administration's Annual Energy Outlook 2025 (AEO2025). Hourly shapes come from building simulations, industrial profiles and
 vehicle data, and heating, cooling, vehicle charging and data center cooling respond to each hour's weather. The model is calibrated to monthly state
-electricity sales in 2022 and checked against 2023 metered load in 26 regions, with hours of widespread outages left out.
+electricity sales in 2022 and checked against 2023 and 2024 metered load in 26 regions, with hours of widespread outages left out.
 
 The median hourly correlation is 0.961 and the median shape error is 5.1% of mean load. The demand profiles that the ReEDS model uses,
 from Evolved Energy Research (EER), score 0.957 and 5.5% on the same test and do better in the 100 highest hours (a 1.7% miss against 3.0%).
+In 2024, a year not used in any way to build the model, the median correlation is 0.963. The average daily pattern matches national metered load with a correlation of 0.99, but its swing is 8% to 14% too large.
 With AEO2025's assumptions, demand grows from 4,055 TWh in 2025 to 5,991 TWh in 2050, and the summer peak from 717 to
-1,008 GW. When eight main assumptions vary together over ranges chosen partly from EIA's own cases, the middle 90% of 2050 results is 5,650 to
+1,008 GW. Load becomes flatter, and vehicle charging moves the winter peak from morning to evening. When eight main assumptions vary together over ranges chosen partly from EIA's own cases, the middle 90% of 2050 results is 5,650 to
 6,280 TWh, with a summer peak of 940 to 1,050 GW. Vehicle adoption, data centers and cooling growth matter more than the fitted shape settings.
 
 **Contents:** [1 Introduction](#1-introduction) · [2 Scope](#2-scope-and-definitions) · [3 Data](#3-data) · [4 Method](#4-method) ·
-[5 Calibration and testing](#5-calibration-and-testing) · [6 Accuracy](#6-accuracy-in-2023) · [7 Projections](#7-projections-to-2050) ·
+[5 Calibration and testing](#5-calibration-and-testing) · [6 Accuracy](#6-accuracy-in-2023-and-2024) · [7 Projections](#7-projections-to-2050) ·
 [8 Uncertainty](#8-uncertainty-in-2050) · [9 Limitations](#9-limitations) · [10 Conclusions](#10-conclusions-and-recommended-use) ·
 [Appendix A](#appendix-a-reproducing-the-results) · [References](#references)
 
@@ -51,7 +52,7 @@ The companion file [METHODS.md](METHODS.md) has the full equations, every fitted
 | Losses | Transmission and distribution losses are not included |
 | Outages | Not included. Demand is what customers would have used |
 | Planning years | 2025, 2030, 2035, 2040, 2045 and 2050 |
-| Weather years | 2007 to 2023. Comparisons with EER use the 15 years that both have |
+| Weather years | 2007 to 2023 (2024 is used only for testing). Comparisons with EER use the 15 years that both have |
 | Projection case | AEO2025 Reference for all energy, including data centers (scenario `aeo_data_centers`) |
 
 The code can also take a data center forecast supplied by the user. No result in this paper uses one.
@@ -203,13 +204,13 @@ The five national shape settings and California's exception were chosen on 2022 
 to 2023 hourly load. Three qualifications apply:
 
 - **2023 was not untouched.** Errors in both years were examined while developing the model, and that work led to corrections in how each region is matched to its meters: its mix of sectors, its solar and
-  the choice of load data. The corrections rest on outside evidence and apply equally to EER's profiles, but a year never examined would be a stricter test.
+  the choice of load data. The corrections rest on outside evidence and apply equally to EER's profiles, but a year never examined is a stricter test. Section 6.5 adds one, 2024.
 - **Some inputs describe 2023,** including employment, customer counts and vehicle registrations.
 - **Regions overlap.** New Jersey is inside PJM, and Michigan and Wisconsin are inside MISO. Without the two smaller regions the medians are 0.963 and 5.0%.
 
 The 26 regions cover 98% of electricity sales in the 48 states and DC. Coverage is weakest in Wyoming (56%), Colorado (70%) and South Dakota (76%).
 
-## 6 Accuracy in 2023
+## 6 Accuracy in 2023 and 2024
 
 ### 6.1 Hourly load
 
@@ -296,11 +297,88 @@ anything else that rises with heat.
 
 These were left in place. Adjusting each region's daily shape would shrink them, but only by fitting the model to its own test.
 
+### 6.5 Load shape against EIA-930
+
+Hourly correlation mixes several things together. This section asks which parts of the shape are right: hours of the day, months, weekends, peaks and ramps.
+It uses 2023 and 2024. **2024 is the stricter test:** no setting or multiplier was chosen with it, and it was scored for the first time with the model frozen as described above.
+
+Metered load is EIA-930 demand, except in California and Colorado (section 3). Both series are divided by their own mean, so only shape is compared. The model is
+put on the meters' basis by subtracting rooftop solar and adding losses.
+
+| Contiguous U.S. (24 regions that do not overlap) | 2023 metered | 2023 model | 2024 metered | 2024 model |
+|---|---|---|---|---|
+| Load factor (mean over peak) | 0.64 | 0.64 | 0.67 | 0.65 |
+| Average daily swing (highest minus lowest hour, share of mean) | 0.29 | 0.31 | 0.27 | 0.31 |
+| Large 3-hour ramps (95th percentile, share of mean) | 0.17 | 0.19 | 0.17 | 0.19 |
+| Weekend over weekday load | 0.94 | 0.94 | 0.96 | 0.96 |
+
+| How close the shapes are | U.S. 2023 | U.S. 2024 | Median region 2023 | Median region 2024 |
+|---|---|---|---|---|
+| Hour-of-day pattern: correlation, average of four seasons | 0.987 | 0.987 | 0.977 | 0.976 |
+| Hour-of-day pattern: mean error, share of mean load | 1.2% | 1.4% | 2.0% | 2.4% |
+| Monthly pattern: mean error | 0.8% | 1.0% | 1.6% | 1.9% |
+| Load duration curve: mean error | 0.4% | 0.6% | 1.0% | 1.3% |
+| Days when the peak hour is right within one hour | 81% | 86% | 80% | 82% |
+
+![Average winter and summer days in 2024, modeled and metered, for the U.S. and 11 regions](figures/shape_2024.png)
+
+*Figure 6. Average day by local hour, 2024. The same figure for 2023 is [here](figures/shape_2023.png).*
+
+**The shapes match well, and accuracy holds in the unseen year.** The median hourly correlation in 2024 is 0.963, against 0.961 in 2023. Median shape error rises from 5.1% to
+5.6% and the top 100 hour miss from 3.0% to 3.9%. State sales errors rise from 1.5% to 2.6% a year. Part of the energy miss is growth the model does not know about: it holds data centers at
+their 2023 level, and it is 6% low in Texas and 9% low in the Southwest Power Pool (SPP). EER's profiles have no 2024 weather year, so they cannot be compared.
+
+**Two errors are consistent:**
+
+- **The daily swing is too large,** by 8% nationally in 2023 and 14% in 2024. In winter the model is 15 to 24 GW low around midnight, and in summer it is up to 23 GW high in the
+  evening. National load averages about 460 GW. The modeled load falls too early at night. Results that depend on ramps or overnight load, such as storage value, will be somewhat overstated.
+- **California's daily shape is the weakest.** Its swing is 38% too large in 2023 and 47% in 2024: too low at midday and too high in the evening. A comparison of sunny and cloudy days
+  suggests that meters there see about 20% less rooftop solar than is subtracted here. The same method gives implausible answers in other states, so this is a lead, not a finding.
+
+**Corrections were tried and not adopted.** Later or smoother evening schedules, less heating, ventilation or cooling swing, and combinations of these were fitted on 2022. The best simple one, 10% less
+cooling swing, improves 20 to 23 of the 26 regions in each year but lowers load-weighted shape error only from 4.55% to 4.47% in 2023 and from 4.93% to 4.71% in 2024. It makes Florida, Nevada and Texas worse, and raises the 2023
+top 100 hour miss from 3.0% to 3.4%. The gain did not justify another fitted setting.
+
+| Region | Hourly correlation, 2023 / 2024 | Hour-of-day correlation, 2023 / 2024 | Daily swing 2023, metered / model | Daily swing 2024, metered / model | Load factor 2024, metered / model |
+|---|---|---|---|---|---|
+| PJM | 0.972 / 0.977 | 0.984 / 0.987 | 0.26 / 0.30 | 0.27 / 0.32 | 0.61 / 0.58 |
+| MISO | 0.975 / 0.971 | 0.988 / 0.987 | 0.26 / 0.30 | 0.25 / 0.31 | 0.64 / 0.64 |
+| Texas (ERCOT) | 0.984 / 0.982 | 0.978 / 0.979 | 0.35 / 0.36 | 0.33 / 0.36 | 0.62 / 0.60 |
+| SPP | 0.981 / 0.966 | 0.983 / 0.984 | 0.28 / 0.33 | 0.27 / 0.34 | 0.60 / 0.57 |
+| Florida | 0.983 / 0.982 | 0.987 / 0.983 | 0.58 / 0.53 | 0.54 / 0.52 | 0.58 / 0.59 |
+| California | 0.937 / 0.941 | 0.928 / 0.916 | 0.37 / 0.51 | 0.39 / 0.58 | 0.50 / 0.46 |
+| Southern Company | 0.976 / 0.976 | 0.982 / 0.985 | 0.36 / 0.41 | 0.36 / 0.44 | 0.58 / 0.55 |
+| Carolinas | 0.980 / 0.981 | 0.977 / 0.981 | 0.40 / 0.42 | 0.40 / 0.43 | 0.57 / 0.54 |
+| TVA | 0.974 / 0.974 | 0.959 / 0.954 | 0.37 / 0.40 | 0.37 / 0.43 | 0.55 / 0.51 |
+| Oregon and Washington | 0.969 / 0.962 | 0.980 / 0.979 | 0.32 / 0.32 | 0.31 / 0.32 | 0.61 / 0.63 |
+| Michigan and Wisconsin | 0.915 / 0.906 | 0.981 / 0.977 | 0.24 / 0.33 | 0.23 / 0.34 | 0.57 / 0.59 |
+| New York | 0.957 / 0.953 | 0.977 / 0.972 | 0.32 / 0.33 | 0.32 / 0.35 | 0.59 / 0.56 |
+| Arizona | 0.980 / 0.984 | 0.954 / 0.959 | 0.46 / 0.51 | 0.45 / 0.54 | 0.50 / 0.45 |
+| New Jersey | 0.956 / 0.971 | 0.957 / 0.966 | 0.40 / 0.40 | 0.40 / 0.40 | 0.45 / 0.43 |
+| Utah, Idaho and Wyoming | 0.955 / 0.964 | 0.958 / 0.965 | 0.27 / 0.28 | 0.28 / 0.31 | 0.60 / 0.56 |
+| Massachusetts | 0.946 / 0.954 | 0.974 / 0.975 | 0.38 / 0.38 | 0.37 / 0.39 | 0.52 / 0.56 |
+| Colorado | 0.961 / 0.950 | 0.990 / 0.992 | 0.34 / 0.38 | 0.36 / 0.42 | 0.57 / 0.52 |
+| Nevada | 0.982 / 0.973 | 0.971 / 0.913 | 0.36 / 0.35 | 0.39 / 0.40 | 0.48 / 0.47 |
+| Kentucky (LG&E and KU) | 0.966 / 0.968 | 0.979 / 0.980 | 0.35 / 0.37 | 0.36 / 0.39 | 0.56 / 0.55 |
+| Connecticut | 0.961 / 0.963 | 0.983 / 0.984 | 0.43 / 0.39 | 0.43 / 0.41 | 0.51 / 0.52 |
+| New Mexico | 0.926 / 0.908 | 0.934 / 0.931 | 0.31 / 0.37 | 0.33 / 0.39 | 0.61 / 0.57 |
+| Montana | 0.937 / 0.938 | 0.987 / 0.988 | 0.24 / 0.29 | 0.25 / 0.30 | 0.66 / 0.63 |
+| New Hampshire | 0.941 / 0.946 | 0.967 / 0.966 | 0.41 / 0.40 | 0.40 / 0.42 | 0.54 / 0.51 |
+| Maine | 0.933 / 0.940 | 0.972 / 0.974 | 0.36 / 0.34 | 0.37 / 0.36 | 0.64 / 0.64 |
+| Rhode Island | 0.941 / 0.931 | 0.964 / 0.963 | 0.40 / 0.39 | 0.40 / 0.40 | 0.36 / 0.53 |
+| Vermont | 0.873 / 0.883 | 0.951 / 0.956 | 0.51 / 0.56 | 0.54 / 0.58 | 0.60 / 0.63 |
+
+*Rhode Island's 2024 metered load factor is low because its meter reads 2.4 GW on 15 July. No other day passes 1.8 GW, so this is probably a data error.*
+
+Against EIA-930 as published, without the repairs, the hour-of-day correlation in 2024 is 0.64 for California instead of 0.92 and 0.96 for Colorado instead of 0.99. For the U.S. it is 0.985 instead of 0.987.
+
 ## 7 Projections to 2050
+
+### 7.1 Energy and peaks
 
 ![Annual energy by end use, 2025 to 2050](figures/end_use_growth.png)
 
-*Figure 6. Annual energy with AEO2025 assumptions, 48 states and DC, average of 17 weather years.*
+*Figure 7. Annual energy with AEO2025 assumptions, 48 states and DC, average of 17 weather years.*
 
 | TWh, 48 states and DC | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
 |---|---|---|---|---|---|---|
@@ -330,6 +408,101 @@ The two agree on 2025 within 1%. In 2050 this model's total lies between EER's b
 transport, 336 TWh more industry and 326 TWh less data center load than the EER baseline. Its winter peak is well below IRA low's, mainly
 because AEO2025 has much less electric heating. The median state's hourly correlation with IRA low falls from 0.93 in 2025 to 0.85 in 2050.
 
+### 7.2 How the load shape changes
+
+**Demand gets flatter, and the winter peak moves from morning to evening.** The table shows the national shape with AEO2025 assumptions, before rooftop solar, averaged over 17
+weather years.
+
+| Contiguous U.S. | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
+|---|---|---|---|---|---|---|
+| Load factor | 0.65 | 0.65 | 0.67 | 0.68 | 0.68 | 0.68 |
+| Average daily swing, share of mean | 0.31 | 0.30 | 0.29 | 0.28 | 0.28 | 0.28 |
+| Steepest 3-hour rise of the year, share of mean | 0.24 | 0.24 | 0.24 | 0.24 | 0.24 | 0.24 |
+| Load from midnight to 5 am, share of mean | 0.85 | 0.86 | 0.87 | 0.88 | 0.88 | 0.89 |
+| Winter peak over summer peak | 0.83 | 0.82 | 0.82 | 0.82 | 0.82 | 0.82 |
+| Weekend over weekday load | 0.94 | 0.94 | 0.93 | 0.93 | 0.93 | 0.93 |
+| Usual hour of the summer peak | 4 pm | 4 pm | 4 pm | 4 pm | 4 pm | 4 pm |
+| Usual hour of the winter peak | 8 am | 8 am | 7 pm | 7 pm | 8 pm | 8 pm |
+
+*Hours are the start of the hour in Central time.*
+
+![National load shape by planning year, and growth by end use and hour from 2025 to 2050](figures/shape_future.png)
+
+*Figure 8. Top: average winter and summer days, relative to each year's mean. Bottom: which loads grow, hour by hour.*
+
+**Why the total changes.** Most end uses keep the same hourly shape in every planning year. The total changes mainly because they grow at different rates. Four shapes do change:
+
+| Load | What changes in its shape |
+|---|---|
+| Home heating | Homes that switch use the response of cold climate heat pumps |
+| Data centers | Computing stays flat. Cooling changes only if a scenario changes cooling type or efficiency, or as growth moves to other states |
+| Cars | Each state's shape is fixed. The national shape moves as adoption spreads to other states |
+| Trucks and buses | The mix shifts among vans, depot trucks, long haul and buses |
+
+**What each load does to the shape.** Each row holds one group at its 2025 level while the others grow to 2050. The difference from the first row is that group's effect.
+
+| 2050 | Load factor | Daily swing | Night load, share of mean | Winter peak over summer peak | Winter peak hour |
+|---|---|---|---|---|---|
+| All growth | 0.68 | 0.28 | 0.89 | 0.82 | 8 pm |
+| Without growth in vehicles | 0.66 | 0.28 | 0.87 | 0.78 | 8 am |
+| Without growth in data centers | 0.67 | 0.30 | 0.88 | 0.82 | 8 pm |
+| Without growth in industry | 0.67 | 0.30 | 0.88 | 0.82 | 8 pm |
+| Without growth in building cooling | 0.71 | 0.27 | 0.89 | 0.86 | 8 pm |
+
+- **Vehicles cause the largest change in timing.** Unmanaged charging is highest in the evening and overnight and lowest in the morning. It alone moves the winter peak from morning to evening.
+- **Data centers and industry flatten the shape,** because they run nearly around the clock.
+- **Cooling works the other way.** It adds to summer afternoons, lowers the load factor and keeps the national peak in summer.
+
+**What makes up the peak.** Average load in the 50 highest summer and winter hours:
+
+| GW | Summer 2025 | Summer 2050 | Winter 2025 | Winter 2050 |
+|---|---|---|---|---|
+| Industry and rail | 133 | 182 | 122 | 163 |
+| Other building uses | 246 | 281 | 252 | 291 |
+| Building heating | 3 | 3 | 212 | 157 |
+| Building cooling | 324 | 379 | 9 | 14 |
+| Data centers | 23 | 76 | 20 | 64 |
+| Vehicles | 4 | 105 | 2 | 154 |
+| **Total** | **733** | **1,026** | **617** | **843** |
+
+Heating at the winter peak falls partly because the peak moves to the evening, when it is warmer than in the early morning.
+
+**By Census division:**
+
+| 2025 / 2050 | Load factor | Daily swing | Winter peak over summer peak | Winter peak hour, local |
+|---|---|---|---|---|
+| New England | 0.52 / 0.56 | 0.38 / 0.41 | 0.70 / 0.76 | 6 pm / 8 pm |
+| Middle Atlantic | 0.56 / 0.59 | 0.32 / 0.34 | 0.75 / 0.79 | 9 am / 9 pm |
+| East North Central | 0.61 / 0.64 | 0.29 / 0.27 | 0.81 / 0.82 | 9 am / 9 pm |
+| West North Central | 0.63 / 0.65 | 0.30 / 0.29 | 0.87 / 0.86 | 8 am / 9 pm |
+| South Atlantic | 0.61 / 0.64 | 0.39 / 0.34 | 0.88 / 0.79 | 8 am / 9 pm |
+| East South Central | 0.59 / 0.63 | 0.37 / 0.30 | 0.94 / 0.83 | 7 am / 7 pm |
+| West South Central | 0.63 / 0.67 | 0.32 / 0.27 | 0.88 / 0.81 | 7 am / 9 pm |
+| Mountain | 0.59 / 0.64 | 0.35 / 0.32 | 0.68 / 0.72 | 8 am / 7 pm |
+| Pacific | 0.64 / 0.67 | 0.34 / 0.37 | 0.76 / 0.82 | 9 am / 9 pm |
+
+The load factor rises everywhere. The daily swing grows in New England, the Middle Atlantic and the Pacific, where evening vehicle charging adds to an evening peak.
+
+**Other cases:**
+
+| | Load factor, 2025 / 2050 | Daily swing, 2025 / 2050 | Winter peak over summer peak, 2025 / 2050 |
+|---|---|---|---|
+| This model, 60% of homes with heat pumps | 0.65 / 0.70 | 0.31 / 0.27 | 0.83 / 0.88 |
+| This model, stock from EER's Current Policy scenario | 0.65 / 0.71 | 0.31 / 0.28 | 0.83 / 0.94 |
+| This model, AEO2025, on EER's states and weather years | 0.65 / 0.68 | 0.31 / 0.29 | 0.82 / 0.81 |
+| EER baseline | 0.66 / 0.70 | 0.30 / 0.25 | 0.85 / 0.88 |
+| EER IRA low | 0.66 / 0.72 | 0.30 / 0.24 | 0.86 / 0.99 |
+| EER 100% by 2050 | 0.66 / 0.73 | 0.30 / 0.23 | 0.85 / 1.04 |
+
+EER's profiles flatten more than this model's. One known reason is that EER charges trucks evenly around the clock.
+
+**How to read these changes:**
+
+- **They depend on charging behavior.** Managed charging would change the vehicle results most (section 8.3).
+- **The starting shape already swings too much** (section 6.5), so the changes over time are probably more reliable than the level of the swing in any one year. That has not been tested.
+- **Metered load will look different.** These shapes are before rooftop solar. Net of solar, midday load will be lower and evening ramps steeper.
+- **Behavior inside each end use is fixed.** Changes in work patterns, price response or building design are not represented.
+
 ## 8 Uncertainty in 2050
 
 ### 8.1 One assumption at a time
@@ -339,7 +512,7 @@ own settings. National load is recomputed hour by hour, so peaks can move to oth
 
 ![Change in 2050 energy and peaks for each driver's low and high case](figures/sensitivity.png)
 
-*Figure 7. Change from the central case in 2050 (5,991 TWh, summer peak 1,008 GW, winter peak 817 GW).*
+*Figure 9. Change from the central case in 2050 (5,991 TWh, summer peak 1,008 GW, winter peak 817 GW).*
 
 | Driver | Low case | High case | Energy, TWh | Summer peak, GW | Winter peak, GW |
 |---|---|---|---|---|---|
@@ -404,13 +577,13 @@ responses in home fans, refrigeration and vehicles.
 - Crypto mining is not separate.
 
 **Testing**
-- Only 2022 and 2023 have been tested, and only for regional totals. **No end use has been checked against submetered data,** so errors in two end uses could offset each other.
+- Only 2022 to 2024 have been tested, and only for regional totals. **No end use has been checked against submetered data,** so errors in two end uses could offset each other.
 - Accuracy in 2023 says little about 2050, when vehicles and data centers are a much larger share of load.
 - For counties, only data center load is produced.
 
 ## 10 Conclusions and recommended use
 
-A model built from public end-use data matches 2023 hourly load about as well as the profiles ReEDS uses today. Unlike those profiles, it shows its end uses
+A model built from public end-use data matches recent hourly load about as well as the profiles ReEDS uses today. Unlike those profiles, it shows its end uses
 and lets users change them. After calibration, its largest uncertainties for 2050 are how many vehicles, data centers and heat pumps there will be and how fast cooling grows, not how the hourly shapes are fitted.
 
 **Suited to:**
@@ -419,14 +592,15 @@ and lets users change them. After calibration, its largest uncertainties for 205
 
 **Use with care:**
 - the highest hours in New England and New Mexico, where the top 100 hours miss by 3% to 10%
-- Vermont, Michigan and Wisconsin, whose daily or seasonal shapes have known errors
+- ramps and overnight load, because the daily swing is 8% to 14% too large nationally
+- California, Vermont, Michigan and Wisconsin, whose daily or seasonal shapes have known errors
 - commercial heating by state
 
 **Not suited to:**
 - distribution planning, or any use below state level apart from data center load
 - short-term load forecasting
 
-The most useful next steps are a test on a year not yet examined, a check of end uses against submetered data, and hourly data for the Ludington plant to test the
+The most useful next steps are a correction for the oversized daily swing, a check of end uses against submetered data, and hourly data for the Ludington plant to test the
 explanation for Michigan and Wisconsin.
 
 ## Appendix A: Reproducing the results
@@ -439,8 +613,10 @@ All results here can be rebuilt from public data with the scripts in this folder
 | Weather | `fetch_weather.py` |
 | 2023 scores (section 6) | `benchmark.py`, `compare_reeds.py history`, `cooling_check.py` |
 | Projections (section 7) | `project.py --scenario aeo_data_centers`, `compare_reeds.py future aeo_data_centers` |
-| Tables and Figures 4 and 6 | `paper_tables.py` |
-| Uncertainty (section 8) and Figure 7 | `sensitivity.py` |
+| Tables and Figures 4 and 7 | `paper_tables.py` |
+| Shape against EIA-930 (section 6.5) and Figure 6 | `shape_check.py 2023 2024` |
+| Shape changes (section 7.2) and Figure 8 | `shape_future.py` |
+| Uncertainty (section 8) and Figure 9 | `sensitivity.py` |
 | Figures 1 and 2 | `method_figures.py` |
 
 `test_model.py` checks the published equations against the code. It needs no downloaded data. The full sequence has not been run from an empty folder on another computer.

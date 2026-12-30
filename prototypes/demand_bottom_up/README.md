@@ -22,7 +22,11 @@ absolute error after removing the annual energy difference.
 | This model, calibrated | 0.961 | 5.1% | 3.0% |
 | EER profiles from ReEDS | 0.957 | 5.5% | 1.7% |
 
-Against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Vermont
+**2024 check.** 2024 was scored once with the model frozen. The median correlation is 0.963, the shape error 5.6% and the top 100 hour miss 3.9%.
+The average day matches national EIA-930 load with a correlation of 0.99, but its swing is too large: 8% in 2023 and 14% in 2024. White paper sections 6.5
+and 7.2 cover the shape today and how it changes to 2050.
+
+In 2023, against EIA state sales, the mean error is 1.5% a year and 3.1% a month. The weakest regions are Vermont
 (correlation 0.87), Michigan and Wisconsin (0.92) and New Mexico (0.93).
 
 Metered load is EIA-930 demand, except in Colorado and California, where it has faults.
@@ -138,8 +142,8 @@ reduce demand. ORNL's EAGLE-I county records give the share of each state's cust
 
 ```bash
 uv run python fetch_inputs.py       # EIA, EAGLE-I, AFDC, QCEW, TEMPO, dsgrid, truck depots, data center counties (about 4 GB)
-uv run --with s3fs python fetch_weather.py   # ERA5 by state from the NSF NCAR mirror
-uv run python caiso.py 2022 2023    # California ISO's own load, 5-minute files (about 10 MB)
+uv run --with s3fs python fetch_weather.py --end 2025-01   # ERA5 by state from the NSF NCAR mirror
+uv run python caiso.py 2022 2023 2024    # California ISO's own load, 5-minute files (about 10 MB)
 uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
 uv run python outages.py
 uv run python build.py 2022 2023    # data/load
@@ -151,12 +155,15 @@ uv run --with matplotlib python method_figures.py   # numbers and figures in MET
 uv run python compare_reeds.py history   # EER profiles against 2023 load
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python compare_reeds.py future    # needs project.py output, below
+uv run python outages.py 2024 && uv run python build.py 2024 && uv run python calibrate.py --fit 2022 --apply 2024   # the 2024 test
+uv run --with matplotlib python shape_check.py 2023 2024   # shape against EIA-930
+uv run --with matplotlib python shape_future.py     # shape from 2025 to 2050; needs project.py output
 uv run --with matplotlib python paper_tables.py     # tables and figures in WHITEPAPER.md
 uv run --with matplotlib python sensitivity.py      # 2050 ranges; needs aeo_data_centers and high_heat_pumps+aeo_data_centers
 ```
 
-The weather covers December 2006 to January 2024, which is why 2023 is the benchmark year. `fetch_weather.py` took about a
-minute for one month and matched the files used here; the full 206 months have not been timed. It resumes if interrupted.
+Projections use weather from 2007 to 2023; 2024 is only a test year. `fetch_weather.py` took 19 minutes for 13 months and matched
+the existing files where they overlap. The full 218 months would take several hours. It resumes if interrupted.
 
 | File | Purpose |
 |---|---|
@@ -179,6 +186,7 @@ minute for one month and matched the files used here; the full 206 months have n
 | `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
 | `method_figures.py` | Which end uses respond to temperature, measured; figures for METHODS.md |
 | `fetch_weather.py` | Hourly ERA5 at population-weighted points (`inputs/weather_points.csv`) |
+| `shape_check.py`, `shape_future.py` | Load shape against EIA-930; how and why the shape changes from 2025 to 2050 |
 | `paper_tables.py`, `sensitivity.py` | Tables and figures of WHITEPAPER.md; how 2050 totals move with the assumptions |
 | `compare_reeds.py`, `plots.py` | EER profiles published for ReEDS, 2023 and 2025 to 2050; figures |
 

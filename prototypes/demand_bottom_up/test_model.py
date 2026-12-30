@@ -438,3 +438,18 @@ def test_sensitivity_changes_shape_at_equal_energy():
     year = np.array([True, True, True, False])
     r = sensitivity.ratio(np.array([2.0, 2.0, 2.0, 9.0]), h, year)
     assert np.isclose((r * h)[year].sum(), h[year].sum())
+
+
+def test_shape_measures():
+    pytest.importorskip("matplotlib")
+    import shape_check
+    import shape_future
+    t = pd.date_range("2023-01-01 06:00", periods=8760, freq="h", tz="UTC").tz_convert("America/Chicago")
+    load = pd.Series(100 + 20 * np.cos(2 * np.pi * (t.hour - 17) / 24) + 10 * t.month.isin([7]), t)
+    d = pd.DataFrame({"obs": load, "model": 3 * load, "masked": False})  # energy must not count
+    m = shape_check.measures(d)
+    assert np.isclose(m["day_corr"], 1) and np.isclose(m["day_err_%"], 0) and m["peak_hour_within_1h_%"] == 100
+    f = shape_future.measures(load.tz_convert("UTC"))
+    assert f["summer_peak_hour"] == 17 and f["winter_peak_hour"] == 17
+    assert np.isclose(f["load_factor"], load.mean() / load.max(), rtol=1e-3)  # the repeated autumn hour is dropped
+    assert f["winter_over_summer"] < 1

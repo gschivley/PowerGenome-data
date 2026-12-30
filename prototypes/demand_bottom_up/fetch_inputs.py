@@ -29,7 +29,7 @@ FILES = {
     **{f"eia861/f861{y}.zip": f"{EIA}/data/eia861/archive/zip/f861{y}.zip" for y in (2022, 2023)},
     **{f"eia930/{short}_{y}_{h}.csv": f"{EIA}/gridmonitor/sixMonthFiles/EIA930_{long}_{y}_{h}.csv"
        for short, long in (("BAL", "BALANCE"), ("SUB", "SUBREGION"))
-       for y in (2022, 2023) for h in ("Jan_Jun", "Jul_Dec")},
+       for y in (2022, 2023, 2024) for h in ("Jan_Jun", "Jul_Dec")},
     # FERC Form 714 hourly load by planning area, cleaned by Catalyst Cooperative's PUDL (CC BY 4.0, 160 MB)
     "ferc714/hourly.parquet": "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/stable/"
         "out_ferc714__hourly_planning_area_demand.parquet",
@@ -46,9 +46,10 @@ FILES = {
     "eaglei/coverage_history.csv": f"{FIGSHARE}/42547714",
     "eaglei/outages_2022.csv": f"{FIGSHARE}/42547897",
     "eaglei/outages_2023.csv": f"{FIGSHARE}/44574907",
+    "eaglei/outages_2024.csv": f"{FIGSHARE}/53581661",
     # EV registrations (AFDC/NLR) and employment by industry (BLS QCEW)
     **{f"afdc/registrations_{y}.html": f"https://afdc.energy.gov/vehicle-registration?year={y}"
-       for y in (2022, 2023)},
+       for y in (2022, 2023, 2024)},
     "qcew/2023_annual_by_industry.zip":
         "https://data.bls.gov/cew/data/files/2023/csv/2023_annual_by_industry.zip",
     # NREL: when trucks and buses are parked at their depots (telematics summary)

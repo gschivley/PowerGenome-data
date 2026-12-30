@@ -4,6 +4,7 @@ A region is a set of balancing areas (or their subregions) and the share of each
 sales, by sector, served inside them (EIA-861), so the model's states can be added up to match the meter.
 """
 
+import re
 from functools import lru_cache
 
 import numpy as np
@@ -84,7 +85,23 @@ def clean(s):
 @lru_cache(maxsize=None)
 def solar_plants(year, area):
     """MW from the metered solar plants of a balancing area."""
-    use = ["Balancing Authority", "UTC Time at End of Hour", "Net Generation (MW) from Solar"]
+    keys = ["Balancing Authority", "UTC Time at End of Hour"]
+    # From mid-2024 EIA splits solar by whether the plant has a battery: "Solar with ..." and "Solar without ...".
+    parts = [pd.read_csv(c.RAW / f"eia930/BAL_{year}_{h}.csv", thousands=",", low_memory=False, usecols=lambda x: x in keys
+                         or re.fullmatch(r"Net Generation \(MW\) from Solar( with(out)? Integrated Battery Storage)?", x))
+             for h in ("Jan_Jun", "Jul_Dec")]
+    out = []
+    for d in parts:
+        d = d[d[keys[0]] == area]
+        time = pd.to_datetime(d[keys[1]], format="%m/%d/%Y %I:%M:%S %p", utc=True) - pd.Timedelta(hours=1)
+        mw = d.drop(columns=keys).astype(float).sum(axis=1, min_count=1)
+        out.append(pd.Series(mw.to_numpy(), index=time))
+    return pd.concat(out).groupby(level=0).mean().reindex(c.hours(year))
+
+
+def published(year, area):
+    """MW of a balancing area's EIA-930 demand as published."""
+    use = ["Balancing Authority", "UTC Time at End of Hour", "Demand (MW)"]
     d = pd.concat(pd.read_csv(c.RAW / f"eia930/BAL_{year}_{h}.csv", thousands=",", low_memory=False, usecols=use)
                   for h in ("Jan_Jun", "Jul_Dec"))
     d = d[d[use[0]] == area]
