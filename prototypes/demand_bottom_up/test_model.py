@@ -68,6 +68,16 @@ def test_cooling_and_ev_energy_rise_in_heat():
     assert p[0] > p[2] > p[1] == 1
 
 
+def test_car_charging_keeps_its_energy(monkeypatch):
+    """With no effect of temperature, a year's charging averages 1, although weekdays have more than days off."""
+    index = ev.c.hours(2023)
+    monkeypatch.setattr("common.weather", lambda state: pd.DataFrame({"t": 21.0}, index))
+    profile = pd.DataFrame({"TX": np.repeat([1.1, 0.9], 24) / 24}, pd.MultiIndex.from_product([[0, 1], range(24)]))
+    monkeypatch.setattr(ev, "tempo_profiles", lambda: profile)
+    charge, _ = ev.shape("TX", index)
+    assert np.isclose(charge.mean(), 1) and np.isclose(charge.max() / charge.min(), 1.1 / 0.9)
+
+
 def test_growth_table_keeps_national_growth(monkeypatch):
     import project
     annual = pd.DataFrame({"residential|cooling": [10.0, 30], "industrial|food": [5.0, 5]},

@@ -6,7 +6,7 @@ Transport is small today and the largest source of growth to 2050. Cars, trucks 
 
 | TWh with AEO2025's assumptions | 2025 | 2035 | 2050 | Depends on temperature |
 |---|---|---|---|---|
-| Cars and other light-duty vehicles | 25 | 317 | 700 | Yes |
+| Cars and other light-duty vehicles | 25 | 310 | 684 | Yes |
 | Trucks and buses | 3 | 60 | 104 | Yes |
 | Rail | 7 | 8 | 9 | No |
 
@@ -59,7 +59,7 @@ Energy per mile depends on the mean temperature of the last 24 hours. This cover
 L_{s,t} = \bar E_{s}\; p_{k}\; \frac{\varphi\!\left(\bar T^{24h}_{s,t}\right)}{\bar\varphi}
 ```
 
-$\bar E_s$ is the vehicles' average load, $p_k$ the charging profile for clock hour and day type $k$, with a mean near 1 ([see Limits](#limits)), and $\bar T^{24h}$ the plain mean of the last 24 hours. $\varphi$ is energy per mile, in straight lines between these points and
+$\bar E_s$ is the vehicles' average load, $p_k$ the charging profile for clock hour and day type $k$, with a mean of 1 over the year, and $\bar T^{24h}$ the plain mean of the last 24 hours. $\varphi$ is energy per mile, in straight lines between these points and
 constant beyond them:
 
 | °C | −25 | −20 | −10 | 0 | 10 | 18 | 24 | 32 | 38 |
@@ -100,9 +100,7 @@ The [README](../README.md#planning-years-and-scenarios) shows how.
 
 ## Limits
 
-- **Car charging is about 2% above its input energy,** a known error in the code. `ev.tempo_profiles` averages a weekday and a day off equally, although weekdays are more common and have more charging. It adds 0.3 TWh in 2023
-  and 16 TWh in 2050 (700 TWh instead of 684). Trucks and buses are not affected.
-- **No managed charging, vehicle-to-grid supply or price response.** Spreading car charging evenly over the day would lower the 2050 summer peak by 14 GW and the winter peak by 21 GW.
+- **No managed charging, vehicle-to-grid supply or price response.** Spreading car charging evenly over the day would lower the 2050 summer peak by 14 GW and the winter peak by 20 GW.
 - **Trucks have the cars' temperature effect,** and their weekends come from counts in two states.
 - **On-road charging has no hourly data.** It follows traffic. Half of long-haul energy is assumed to be charged on the road; anything from none to all of it moves the 2050 winter peak of `eer_current_policy` by about 10 GW.
 - **Weekend truck activity** 30% higher or lower moves the same peak by about 7 GW.

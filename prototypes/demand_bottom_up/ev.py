@@ -56,7 +56,9 @@ def shape(state, index):
     penalty = efficiency_penalty(c.weather(state)["t"].rolling(24, min_periods=1).mean().reindex(index))
     cal = c.calendar(index, state)
     key = pd.MultiIndex.from_arrays([cal["daytype"].clip(upper=1), cal["hour"]])
-    return prof.reindex(key).to_numpy() * penalty, penalty
+    hourly = prof.reindex(key).to_numpy()
+    # Mean 1 over the hours asked for: a plain average of the two day types would count weekends as often as weekdays.
+    return hourly / hourly.mean() * penalty, penalty
 
 
 def load(year, index):

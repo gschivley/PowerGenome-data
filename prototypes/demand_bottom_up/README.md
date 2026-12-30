@@ -54,13 +54,13 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,055 | 5,991 | 1,004 | 816 |
-| This model, EER Current Policy stock | 4,074 | 6,991 | 1,126 | 1,056 |
+| This model, AEO2025 throughout | 4,055 | 5,976 | 1,002 | 812 |
+| This model, EER Current Policy stock | 4,074 | 6,972 | 1,123 | 1,051 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
 
-Similar totals hide different end uses. In 2050 this model has 468 TWh more transport, 336 TWh more
+Similar totals hide different end uses. In 2050 this model has 453 TWh more transport, 336 TWh more
 industry and 326 TWh less data center load than the EER baseline. The
 [full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
 It is private until its owner shares it.
@@ -194,7 +194,7 @@ the exported table has each state's.)
 
 Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 816 to 872 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 812 to 869 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 6.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
@@ -212,9 +212,9 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | The same, trucks flat | EER IRA low |
 |---|---|---|---|---|
-| Energy, TWh | 5,991 | 6,991 | 6,991 | 6,451 |
-| Winter peak, GW | 816 | 1,056 | 995 | 992 |
-| Summer peak, GW | 1,004 | 1,126 | 1,106 | 1,004 |
+| Energy, TWh | 5,976 | 6,972 | 6,972 | 6,451 |
+| Winter peak, GW | 812 | 1,051 | 996 | 992 |
+| Summer peak, GW | 1,002 | 1,123 | 1,103 | 1,004 |
 | States that peak in winter | 6 | 16 | 14 | 29 |
 | Median state correlation with IRA low | 0.84 | 0.85 | 0.90 | |
 
