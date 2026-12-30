@@ -612,3 +612,25 @@ def test_clean_drops_a_frozen_meter():
     s.iloc[100:120] = 104.0
     gone = np.flatnonzero(eia930.clean(s).isna())
     assert gone.min() == 100 and gone.max() == 119 and len(gone) == 20
+
+
+def test_calibration_holds_heating_and_cooling_near_the_simulations(monkeypatch):
+    """Sales that the simulated heating and cooling explain leave them alone; a real shortfall in one month moves them part of the way."""
+    import calibrate
+    months = pd.Index(range(1, 13), name="month")
+    heating = pd.Series([5.0, 4, 2, 0, 0, 0, 0, 0, 0, 1, 3, 5], months)
+    cooling = pd.Series([0.0, 0, 0, 1, 2, 4, 6, 6, 3, 1, 0, 0], months)
+    parts = pd.DataFrame({"heating": heating, "cooling": cooling, "base": 10.0, "fixed": 0.0, "lost": 0.0})
+    monkeypatch.setattr(calibrate, "monthly_parts", lambda *a: parts)
+    monkeypatch.setattr(calibrate, "add_season", lambda d, *a: d)
+
+    def fit(sales):
+        rows = pd.concat([pd.DataFrame({"year": 2022, "state": "ID", "sector": k, "month": months, "mwh": sales.to_numpy() * 1e6})
+                          for k in ("residential", "commercial", "industrial")])
+        monkeypatch.setattr(calibrate.c, "eia_sales", lambda: rows)
+        return calibrate.fit({"ID": None}, 2022, 0)[0]["ID", "residential"]
+    same = fit(heating + cooling + 20)  # everything else is twice as large as modeled
+    assert same["heating"] == pytest.approx(1, abs=0.1) and same["cooling"] == pytest.approx(1, abs=0.1)
+    assert same["base"] == pytest.approx(2, abs=0.05)
+    more = fit(heating + 2 * cooling + 10)
+    assert 1.3 < more["cooling"] < 2 and more["heating"] == pytest.approx(1, abs=0.25)

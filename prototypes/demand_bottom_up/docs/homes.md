@@ -1,8 +1,8 @@
 # Homes
 
-[Overview](../METHODS.md) · [Weather response](weather_response.md) · **Homes** · [Businesses](businesses.md) · [Data centers](data_centers.md) · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md)
+[Overview](../METHODS.md) · [Weather response](weather_response.md) · **Homes** · [Businesses](businesses.md) · [Data centers](data_centers.md) · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md) · [Model or correction](corrections.md)
 
-Homes used 1,506 TWh in 2023 in the calibrated model, before rooftop solar. Heating, cooling, fans and water heating follow each hour's weather. Everything else follows a schedule. Cars charged at home are in
+Homes used 1,496 TWh in 2023 in the calibrated model, before rooftop solar. Heating, cooling, fans and water heating follow each hour's weather. Everything else follows a schedule. Cars charged at home are in
 [Transport](transport.md).
 
 ![Average weekday in January and July for homes, by end use](../figures/homes_daily.png)
@@ -13,15 +13,15 @@ Homes used 1,506 TWh in 2023 in the calibrated model, before rooftop solar. Heat
 
 | End use | 2023 TWh | Hourly shape | +1 °C changes annual energy by | +1 °C changes the summer / winter peak by, GW |
 |---|---|---|---|---|
-| Cooling | 416 | [Response](weather_response.md), hot side, lagged | +15% | +19.7 / +0.8 |
-| Heating, including heat pump backup | 239 | Response, cold side, levelled off | −11% | 0 / −7.0 |
-| Water heating | 109 | Response, both sides, mostly cold | −1% | 0 / −0.4 |
-| Fans and pumps for heating and cooling | 32 | Response, both sides | +7% | +0.8 / −0.2 |
-| Plug loads and other: computers, ceiling fans, mechanical ventilation, pools, spas, well pumps | 465 | Schedule | 0 | 0 |
-| Refrigerators and freezers | 98 | Schedule | 0 | 0 |
-| Dryers, washers, dishwashers, cooking | 77 | Schedule | 0 | 0 |
-| Lighting | 42 | Schedule | 0 | 0 |
-| Television | 29 | Schedule | 0 | 0 |
+| Cooling | 433 | [Response](weather_response.md), hot side, lagged | +15% | +20.5 / +0.9 |
+| Heating, including heat pump backup | 234 | Response, cold side, levelled off | −11% | 0 / −6.6 |
+| Water heating | 106 | Response, both sides, mostly cold | −1% | 0 / −0.4 |
+| Fans and pumps for heating and cooling | 31 | Response, both sides | +7% | +0.8 / −0.2 |
+| Plug loads and other: computers, ceiling fans, mechanical ventilation, pools, spas, well pumps | 453 | Schedule | 0 | 0 |
+| Refrigerators and freezers | 95 | Schedule | 0 | 0 |
+| Dryers, washers, dishwashers, cooking | 75 | Schedule | 0 | 0 |
+| Lighting | 41 | Schedule | 0 | 0 |
+| Television | 28 | Schedule | 0 | 0 |
 
 The last two columns are measured by running the calibrated 2023 model again with every hour 1 °C warmer (`method_figures.py`). Peaks are the 50 highest national hours.
 
@@ -34,8 +34,8 @@ The last two columns are measured by running the calibrated 2023 model again wit
 1. **Shape.** ResStock's 2018 simulations give each state either a [weather response](weather_response.md) or, for scheduled uses, a mean by month × day type × clock hour. Both are run on the target year's weather and
    calendar. ResStock's EV charging is removed, because cars are modeled separately.
 2. **Customers.** Each state is multiplied by its growth in residential customers since 2018 (EIA-861M).
-3. **National energy.** Each end use gets one national factor, so that its total matches AEO2025. AEO starts in 2024, so its 2024 values are first moved to the target year with EIA customer
-   counts and, for heating and cooling, degree days. State shares therefore come from ResStock and national totals from AEO.
+3. **National energy.** Heating and cooling keep ResStock's energy ([why](corrections.md#why-heating-and-cooling-start-from-the-simulations)). Every other end use gets one national factor, so that its total matches AEO2025. AEO starts in 2024,
+   so its 2024 values are first moved to the target year with EIA customer counts. State shares come from ResStock.
 4. **Daily swing.** Every use except cooling and fans keeps 85% of its [daily swing](weather_response.md#three-corrections).
 5. **Calibration.** Three multipliers per state (heating, cooling, everything else) match [monthly EIA sales](calibration.md).
 
@@ -45,16 +45,16 @@ As an equation, for state $s$, end use $u$ and year $y$:
 L_{s,u,t} = r'_{s,u,t}\times \frac{N_{s,y}}{N_{s,2018}}\times A_u \times f_{s,u}
 ```
 
-$r'$ is the shape after the daily swing correction, $N$ customers, $A_u$ the national factor for AEO2025 and $f_{s,u}$ the calibration multiplier.
+$r'$ is the shape after the daily swing correction, $N$ customers, $A_u$ the national factor for AEO2025 (1 for heating and cooling) and $f_{s,u}$ the calibration multiplier.
 
-**Calibration changes homes a lot.** The median state's multipliers:
+**Calibration** changes heating and cooling moderately, and lowers everything else. The median state's multipliers:
 
 | | Heating | Cooling | Everything else |
 |---|---|---|---|
-| Fitted on 2022, used for tests | 1.59 | 1.74 | 0.80 |
-| Fitted on 2023, used for projections | 1.30 | 1.79 | 0.80 |
+| Fitted on 2022, used for tests | 0.93 | 1.17 | 0.77 |
+| Fitted on 2023, used for projections | 0.92 | 1.19 | 0.76 |
 
-"Cooling" after calibration includes anything else that rises with heat, such as pool pumps.
+[Model or correction](corrections.md) has them by state. "Cooling" after calibration includes anything else that rises with heat, such as pool pumps.
 
 ## Worked example
 
@@ -65,8 +65,7 @@ Home cooling in Texas on August 17, 2023, 5 to 6 pm local time (22:00 UTC). The 
 | Response for 5 pm on a weekday, from ResStock's 2018 simulations | 33,954 |
 | After the 1.5-hour lag | 31,146 |
 | × 1.099, growth in residential customers since 2018 | |
-| × 0.651, national factor to match AEO2025 | |
-| × 1.456, calibration to 2022 Texas sales | **32,456** |
+| × 1.003, calibration to 2022 Texas sales | **34,336** |
 
 This matches the stored output. `method_figures.py` prints it.
 
@@ -76,10 +75,30 @@ Each end use grows as in AEO2025, with AEO's differences between Census division
 
 | TWh, average of 17 weather years | 2025 | 2050 | Hourly shape |
 |---|---|---|---|
-| Cooling | 407 | 478 | Unchanged |
-| Heating | 260 | 243 | Changes as homes switch to heat pumps |
-| Water heating | 109 | 53 | Unchanged |
-| Other, including fans | 743 | 961 | Each use unchanged; the mix shifts |
+| Cooling | 416 | 489 | Unchanged |
+| Heating | 288 | 269 | Changes as homes switch to heat pumps |
+| Water heating | 104 | 51 | Unchanged |
+| Other, including fans | 713 | 922 | Each use unchanged; the mix shifts |
+
+### Building stock and efficiency
+
+**Energy accounts for both. Hourly shape accounts for neither, except heat pumps.** Growth in heating and cooling is AEO2025's, which has a stock model of homes and equipment behind it:
+
+| In AEO2025 Reference | 2024 | 2050 |
+|---|---|---|
+| Homes, million | 129 | 161 |
+| Average home, square feet | 1,644 | 1,773 |
+| Heat loss of the average home's shell (2015 = 1) | 0.955 | 0.807 |
+| The same for cooling | 0.987 | 0.942 |
+| Central air conditioners in use, SEER | 13.5 | 15.3 |
+| Air-source heat pumps in use, HSPF | 8.3 | 9.5 |
+
+The result, on constant weather, is 17% more home cooling and 1% less home heating in 2050 than in 2023. A tighter home or a more efficient air conditioner therefore lowers energy in every hour by the same percentage. In reality:
+
+- better insulation would lower the temperature at which heating starts and smooth load over the day
+- variable speed equipment would save more in mild weather than at the peak
+
+Neither is modeled. To test stock or efficiency assumptions other than AEO's, use the [scenario tables](#change-the-assumptions).
 
 **Heat pumps change the shape of heating.** Homes that switch use a second response, fitted to ResStock's homes with cold climate heat pumps, with the same levelling-off and daily swing correction:
 
@@ -106,8 +125,7 @@ The [README](../README.md#planning-years-and-scenarios) shows how. `high_heat_pu
 - **All existing electric heat in a state has one shape.** Heat pumps and resistance heat are separated only for homes that switch.
 - **Hybrid heat pumps count as full heat pumps,** which overstates load in extreme cold. EER's 2050 stock has them in about 6% of homes.
 - **Water heating keeps today's shape,** although AEO2025 halves its energy by 2050. Colder inlet water in winter is captured only through temperature.
-- **Calibration hits its limits in some states.** In the 2023 fit, home heating is at the maximum in Vermont and New Hampshire, and home cooling in seven states: Connecticut, Idaho, Maine, Montana,
-  New Hampshire, Rhode Island and Wyoming.
+- **Better insulation and equipment change energy but not hourly shape** ([above](#building-stock-and-efficiency)).
 - **Schedules are from 2018 simulations.** More working from home since then is not in them.
 - **Not modeled:** home batteries, price response and managed loads. Rooftop solar is left out on purpose: PowerGenome has it as a separate resource.
 

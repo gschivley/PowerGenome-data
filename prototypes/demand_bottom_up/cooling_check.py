@@ -2,7 +2,7 @@
 
     uv run python cooling_check.py
 
-AEO's cooling is too small for the summer rise in EIA's monthly sales, so calibrate.py raises it. Monthly
+calibrate.py adjusts the cooling that ResStock and ComStock simulate to the summer rise in EIA's monthly sales. Monthly
 sales cannot tell cooling from other summer load. Hot and mild days of the same month can: they differ in
 cooling and little else. For each region this finds the multiple of modelled cooling that gives metered load
 its response to temperature and humidity. EIA-930 has no part in setting the level, so it is a separate test.
@@ -22,7 +22,7 @@ import outages
 
 COOLING = ["residential|cooling", "commercial|cooling"]
 INSIDE = ("NJ", "MI+WI")  # parts of PJM and MISO, left out of the national figure
-FOLDERS = {"load": "AEO level", "load_calibrated": "calibrated"}
+FOLDERS = {"load": "simulated", "load_calibrated": "calibrated"}
 
 
 def slope(y, x, weather):

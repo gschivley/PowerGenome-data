@@ -3,9 +3,9 @@
     uv run python calibrate.py --fit 2022 --apply 2022 2023
 
 For each state and sector, monthly EIA sales (rooftop solar and outage losses added back) are fitted
-with three multipliers: heating, cooling and everything else. Industry gets one. The multipliers are
-pulled toward a common value so that a month-to-month wobble cannot turn into a large change in
-heating or cooling. Industry also takes the average seasonal pattern of EIA's industrial sales over
+with three multipliers: heating, cooling and everything else. Industry gets one. Heating and cooling are pulled
+toward 1, the energy ResStock and ComStock simulate, and the rest toward the sector's overall factor, so that a
+month-to-month wobble cannot turn into a large change in heating or cooling. Industry also takes the average seasonal pattern of EIA's industrial sales over
 SEASON_YEARS years, which carries irrigation pumping (July is 1.6 times the mean month in Idaho). Months in which outages cost more than MAX_LOST of a state's energy are left
 out: billing data then depend on how the lost energy is estimated.
 
@@ -23,7 +23,8 @@ import benchmark as b
 import common as c
 
 MAX_LOST = 0.01
-RIDGE = 0.15  # penalty on multipliers that differ from the sector's overall factor
+# Penalty on multipliers that differ from 1 (heating, cooling) or from the sector's overall factor (base). 0.6 scored best on 2022.
+RIDGE = {"heating": 0.6, "cooling": 0.6, "base": 0.15}
 BOUNDS = (0.4, 2.5)
 SEASON_YEARS = 5
 INDUSTRY_BOUNDS = (0.05, 10)  # one factor per state, and the state split it corrects is weak
@@ -85,10 +86,10 @@ def fit(loads, year, lag):
             x, y = x[ok], y[ok]
             bounds = INDUSTRY_BOUNDS if sector == "industrial" else BOUNDS
             overall = float(np.clip(y.sum() / x.to_numpy().sum(), *bounds))
-            size = x.mean()
-            penalty = RIDGE * np.sqrt(len(x)) * np.diag(size)
+            penalty = np.sqrt(len(x)) * np.diag(x.mean() * [RIDGE[g] for g in x])
+            target = [overall if g == "base" else 1.0 for g in x]
             a = np.vstack([x.to_numpy(), penalty])
-            t = np.concatenate([y, penalty @ np.full(x.shape[1], overall)])
+            t = np.concatenate([y, penalty @ target])
             k = lsq_linear(a, t, bounds=bounds).x
             factors[s, sector] = dict(zip(x.columns, k))
             resid.append(((x.to_numpy() @ k - y) / eia[s, sector].mean()).rename((s, sector)))

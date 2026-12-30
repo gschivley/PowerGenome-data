@@ -54,7 +54,7 @@ def damp_day(load):
     return DAY_SWING * load + (1 - DAY_SWING) * load.rolling(24, center=True, min_periods=12).mean()
 
 
-def damp(df, state):
+def damp(df, state, raw=False):
     """Pull schedule-driven loads toward their monthly mean, by weather year, and other building loads toward their daily mean."""
     local = df.index.tz_convert(c.TZ[state])
     month = [local.year, local.month]
@@ -62,7 +62,7 @@ def damp(df, state):
     for prefix, keep in (DAMPING | STATE_DAMPING.get(state, {})).items():
         cols = [x for x in df if x.startswith(prefix)]
         df[cols] = keep * df[cols] + (1 - keep) * df[cols].groupby(month).transform("mean")
-    cols = [x for x in DAY_USES if x in df]
+    cols = [x for x in DAY_USES if x in df and not raw]
     df[cols] = damp_day(df[cols].astype(float))
     return df
 
@@ -78,23 +78,23 @@ def customers(sector):
     return s.pivot_table(index="year", columns="state", values="customers", aggfunc="mean")
 
 
-def buildings(year, states):
+def buildings(year, states, raw=False):
     """Uncalibrated simulated buildings run on `year` weather, scaled for customer growth since 2018."""
-    keys = [(sector, s, year) for sector in ("res", "com") for s in states]
+    keys = [(sector, s, year, raw) for sector in ("res", "com") for s in states]
     with ProcessPoolExecutor(6) as pool:
         out = dict(zip([k[:2] for k in keys], pool.map(_building, keys)))
     return out
 
 
 def _building(key):
-    sector, state, year = key
-    return building_load(shapes.Response(sector, state), c.hours(year), year)
+    sector, state, year, raw = key
+    return building_load(shapes.Response(sector, state), c.hours(year), year, raw)
 
 
-def building_load(model, index, year):
+def building_load(model, index, year, raw=False):
     """MW by end use of one state's homes or businesses in `year` on the weather of `index`."""
     count = customers({"res": "residential", "com": "commercial"}[model.sector])[model.state]
-    out = model.predict(index) * count[year] / count[2018]
+    out = model.predict(index, raw) * count[year] / count[2018]
     if model.sector == "com":  # its state split is already of 2023
         out["refrigeration"] = refrigeration.load(model.state, index)
     return out
@@ -156,13 +156,22 @@ def solar(year, state, index):
     return shape * month.map(rate).fillna(0)
 
 
-def build(year, states=None):
+# End uses that keep the energy of ResStock and ComStock. AEO's national totals for them are a third lower than the simulations'
+# and than what state sales support; AEO still sets their growth after 2023 (project.py).
+SIMULATED_LEVEL = ("heating", "cooling")
+
+
+def build(year, states=None, raw=False, aeo=True):
+    """Loads by state and the AEO scaling of building end uses. For corrections.py: `raw` leaves out the fitted shape settings of
+    buildings, and without `aeo` every building end use stays at the simulations' own level."""
     states = states or available_states()
     index = c.hours(year)
     national = stock.national(year)
-    bld = buildings(year, states)
-    if len(states) == len(c.STATES):
+    bld = buildings(year, states, raw)
+    if aeo and len(states) == len(c.STATES):
         def scale(sector, use, target):
+            if use in SIMULATED_LEVEL:
+                return 1.0
             return target / (sum(bld[sector, s][use].sum() for s in states) / 1e6)
     else:  # partial builds while data is missing keep the simulations' own totals
         def scale(sector, use, target):
@@ -195,7 +204,7 @@ def build(year, states=None):
         col["transportation|rail"] = (profile(frames["rail"], s, index) * share["rail"][s]
                                       * national["transportation", "rail"] * 1e6)
         col["ev|light_duty"] = evs[s]
-        out[s] = damp(pd.DataFrame(col, index=index), s).astype("float32")
+        out[s] = damp(pd.DataFrame(col, index=index), s, raw).astype("float32")
     return out, k
 
 

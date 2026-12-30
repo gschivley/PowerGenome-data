@@ -1,6 +1,6 @@
 # Data centers
 
-[Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · [Businesses](businesses.md) · **Data centers** · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md)
+[Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · [Businesses](businesses.md) · **Data centers** · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md) · [Model or correction](corrections.md)
 
 Data centers used 176 TWh in 2023: 124 TWh for computing (IT) and 52 TWh for cooling and power losses. IT load is the same in every hour. Cooling follows each hour's temperature, in every planning year. Equipment gets more efficient as new sites open and old plant is replaced.
 
@@ -58,6 +58,32 @@ $\mathrm{clip}(x,a,b)$ holds $x$ between $a$ and $b$. 1.224 and 1.072 are the he
 | Cooling and losses at the national peaks, 2023 | 8.1 GW in summer, 4.7 GW in winter, on 14.2 GW of IT load |
 
 The parameters are engineering estimates set to land near LBNL's national average of 1.4. They are not fitted to load data.
+
+## Check against measured sites
+
+`data_center_check.py` compares the formula for efficient sites with two public measurements. Neither set a parameter.
+
+**Google's campuses** publish PUE by quarter. Sixteen US campuses that behave as evaporative, and one that behaves as air cooled (Storey County, Nevada), against the formula on their state's weather, 2023 and 2024:
+
+| | Measured PUE | Formula | Summer minus winter quarter, measured | Formula |
+|---|---|---|---|---|
+| Evaporative, average of 16 | 1.096 | 1.123 | +0.038 | +0.041 |
+| Air cooled, 1 | 1.171 | 1.163 | +0.080 | +0.096 |
+
+- **The seasonal response is right on average.** It is only roughly right by campus: the correlation of the 16 swings is 0.5. Berkeley County, SC, Jackson County, AL and Midlothian, TX match within 0.002. Council Bluffs and Papillion vary less than the formula says.
+- **The level is a little high for Google,** which runs some of the most efficient sites. The model's 1.14 is LBNL's average for all operators.
+- Which campuses are evaporative is inferred from their numbers. Google does not say.
+
+**NREL's computing center** in Golden, Colorado, reports PUE every minute. It is cooled by warm water without chillers, which is about the best that can be done:
+
+| Wet-bulb temperature, °C | Below 0 | 0 to 8 | 8 to 12 | 12 to 16 | 16 to 20 | Above 20 |
+|---|---|---|---|---|---|---|
+| Measured PUE, 2019 to 2023 | 1.034 | 1.030 | 1.032 | 1.038 | 1.045 | 1.055 |
+| Formula, evaporative | 1.100 | 1.100 | 1.108 | 1.124 | 1.138 | 1.151 |
+
+Both are flat in the cold and start to rise at about 8 to 12 °C. The formula rises twice as much, as it should for sites that still need some chilling.
+
+**Weather at the sites themselves makes little difference.** With 2024 weather from points near each data center county instead of the state's average, national PUE changes by 0.002 for both kinds of plant. The largest change for today's plant among the 20 states with most capacity is +0.018, in Washington, whose data centers are in its hot, dry east. The state's weather is therefore kept.
 
 The output column `data_center_cooling` includes the fixed power losses, although those do not change with temperature.
 
@@ -128,7 +154,7 @@ Rows for a state replace its total, so list all of its counties. The [README](..
 
 ## Limits
 
-- **The cooling formula has not been checked against metered facilities.** For new sites, only the annual average has a source. How their cooling splits between fans, compressors and losses is an engineering estimate.
+- **The formula for today's plant has not been checked against metered facilities.** The one for efficient sites [has](#check-against-measured-sites), mostly against one operator. How cooling splits between fans, compressors and losses is an engineering estimate.
 - **How fast equipment improves after 2030 is assumed.** The [white paper](../WHITEPAPER.md#81-one-assumption-at-a-time) tests the range from no improvement to every site efficient by 2050.
 - **One mix of cooling everywhere:** 40% evaporative in every state, unless a scenario changes it.
 - **IT load is flat.** Real load varies with use, and flexible computing is not modeled.

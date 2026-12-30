@@ -107,18 +107,16 @@ def response_table(loads):
 
 def example(state="TX", when="2023-08-17 22:00"):
     """Home cooling of one hour, step by step."""
-    import json
     when = pd.Timestamp(when, tz="UTC")
     index = c.hours(YEAR)
     m = shapes.Response("res", state)
     raw, final = m.predict(index, raw=True)["cooling"], m.predict(index)["cooling"]
     growth = build.customers("residential").loc[YEAR, state] / build.customers("residential").loc[2018, state]
-    scale = json.loads((c.DATA / f"load/scale_{YEAR}.json").read_text())["res|cooling"]
     factor = pd.read_csv(c.RESULTS / "factors_2022.csv", index_col=["state", "sector"]).loc[(state, "residential"), "cooling"]
     result = pd.read_parquet(c.DATA / f"load_calibrated/{YEAR}_{state}.parquet").loc[when, "residential|cooling"]
     print(f"\n{state} {when}: {c.weather(state).loc[when, ['t', 'hr', 'ghi']].round(1).to_dict()}")
-    print(f"response {raw[when]:,.0f} MW; after lag {final[when]:,.0f}; customers x{growth:.3f}; AEO x{scale:.3f}; "
-          f"calibration x{factor:.3f}; product {final[when] * growth * scale * factor:,.0f}; file {result:,.0f}")
+    print(f"response {raw[when]:,.0f} MW; after lag {final[when]:,.0f}; customers x{growth:.3f}; "
+          f"calibration x{factor:.3f}; product {final[when] * growth * factor:,.0f}; file {result:,.0f}")
 
 
 def daily_profiles(loads):

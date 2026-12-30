@@ -1,6 +1,6 @@
 # Calibration and testing
 
-[Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · [Businesses](businesses.md) · [Data centers](data_centers.md) · [Industry](industry.md) · [Transport](transport.md) · **Calibration and testing**
+[Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · [Businesses](businesses.md) · [Data centers](data_centers.md) · [Industry](industry.md) · [Transport](transport.md) · **Calibration and testing** · [Model or correction](corrections.md)
 
 This page covers how the model is fitted to EIA sales, how outages are handled, and what metered load it is tested against. The scores are in the [white paper](../WHITEPAPER.md#6-accuracy-in-2023-and-2024).
 
@@ -18,15 +18,15 @@ This page covers how the model is fitted to EIA sales, how outages are handled, 
 - Fans, ventilation, water heating and refrigeration are in "everything else", although they respond to temperature.
 - Sales are first put on the model's basis: rooftop solar and energy lost to outages are added back. Months in which outages cost more than 1% of sales are left out.
 - Bills are read through the month, so a quarter of each month's sales is treated as the previous month's use. Of 0, a quarter and a half, a quarter fits best in both years.
-- Multipliers are pulled toward the sector's overall factor and held between 0.4 and 2.5 (0.05 and 10 for industry).
+- Heating and cooling multipliers are pulled toward 1, which is ResStock's and ComStock's own energy. The multiplier for everything else is pulled toward the sector's overall factor, less strongly. All are held between 0.4 and 2.5 (0.05 and 10 for industry). The strength of the pull was chosen on 2022.
 
 **Tests use multipliers fitted on 2022,** applied to 2023 and 2024. **Projections use multipliers fitted on 2023.** Median multipliers are in the [homes](homes.md#how-a-profile-is-built), [businesses](businesses.md#how-a-profile-is-built)
 and [industry](industry.md#how-a-profile-is-built) documents. White paper section 5.1 shows how stable they are.
 
 Hourly load is not used in this step. It set the six national shape settings and California's exception, on 2022 ([list](../METHODS.md#fitted-settings)).
 
-**The calibrated cooling level is high, and holds.** Calibration raises cooling to 1.46 times AEO's. `cooling_check.py` tests this with data that did not set it: how metered load changes between hot and mild days of the same month. The model's response is
-1.01 times the metered one in 2022 and 1.00 times in 2023; with cooling at AEO's level it would be 0.68 and 0.67. White paper section 6.3 has the details.
+**The simulated cooling level holds.** `cooling_check.py` tests it with data that did not set it: how metered load changes between hot and mild days of the same month. With cooling as simulated, the model's response is 0.97 times the metered one in 2022 and 0.99 times in 2023. After calibration to sales
+it is 1.04 and 1.06 times. With cooling at AEO's level it was about 0.67. White paper section 6.3 has the details.
 
 ## Outages
 
@@ -58,7 +58,7 @@ $M$ is metered load less line losses, $k$ scales it to the model's energy, $S$ i
 | had an operator emergency (`outages.APPEALS`) | Appeals and paid reductions lower load with few customers out: 23 to 25 December 2022 in 28 states and DC, California's Flex Alerts of 2022, and days on ERCOT's list |
 
 - That is 4% of state-hours, against 1% for scoring. The scores in ordinary hours are the same with and without it.
-- Without the screen, load in Winter Storm Elliott would be 2 to 3 points lower in Tennessee, Kentucky, North Carolina and Pennsylvania ([table](../WHITEPAPER.md#52-outages)).
+- Without the screen, load in Winter Storm Elliott would be 2 to 4 points lower in Tennessee, Kentucky, North Carolina and Pennsylvania ([table](../WHITEPAPER.md#52-outages)).
 - Wind speed is not an input, because it would mark storms. It adds no accuracy.
 
 **It must not absorb rooftop solar errors.** Solar is added back to metered load, sunshine is not an input, and an hour counts for half when solar is 20% of load.
@@ -105,6 +105,8 @@ The time stamps of EER's weather years 2016 to 2023 run an hour later than the d
 
 ## What was tried and dropped
 
+- **Starting heating and cooling from AEO2025's national totals.** Calibration mostly undid it ([details](corrections.md#why-heating-and-cooling-start-from-the-simulations)).
+- **Billing data centers as industrial in Iowa and Nebraska,** to explain Iowa's low commercial multipliers. It changed no regional score by a useful amount.
 - **Cooling that levels off in extreme heat,** as heating does in extreme cold, made both 2022 and 2023 worse.
 - **Rooftop solar shifted later** would fit California and New England better, but the model's solar is already centered within 8 minutes of solar noon.
 - **Wind speed and 72-hour smoothed temperature in the hourly correction** added no accuracy.

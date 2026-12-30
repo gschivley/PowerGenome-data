@@ -11,6 +11,7 @@ This is the overview. Each sector has its own document, which can be read alone.
 | [Transport](docs/transport.md) | Cars, trucks, buses and rail |
 | [Weather response](docs/weather_response.md) | The method homes and businesses share, plus the weather data and calendar behind every sector |
 | [Calibration and testing](docs/calibration.md) | EIA sales, outages, and the metered load used for tests |
+| [Model or correction](docs/corrections.md) | How much of heating, cooling and data center load is modeled, and how much is fitted |
 
 The [README](README.md) covers running the model and changing assumptions. The [white paper](WHITEPAPER.md) has accuracy, results to 2050 and uncertainty.
 
@@ -20,9 +21,11 @@ Every end use in every state is an annual energy times an hourly shape:
 
 ```text
 load(state, end use, hour) = national energy × state share × hourly shape × calibration × growth to the planning year
-                             AEO2025           simulations,   weather or     EIA monthly   AEO2025 or a
+                             AEO2025*          simulations,   weather or     EIA monthly   AEO2025 or a
                                                dsgrid, EVs    schedule       state sales   scenario table
 ```
+
+\* Building heating and cooling keep the simulations' energy; AEO2025 sets only their growth.
 
 The sum is then [corrected hour by hour](docs/calibration.md#hourly-correction) toward metered load, except for vehicles and data centers. The correction never learns from storms, load shedding or conservation appeals.
 
@@ -31,7 +34,7 @@ There are two kinds of shape:
 - **Weather-driven.** Load is a function of that hour's weather. A new weather year gives a new profile. Ten end uses work this way today, and trucks and buses do in planning years.
 - **Schedule-driven.** Load is an average by month, day type and clock hour. It repeats every year, apart from which dates are weekends and holidays.
 
-In 2023, weather-driven end uses are 36% of energy, 55% of load in the 50 highest summer hours and 40% in the 50 highest winter hours.
+In 2023, weather-driven end uses are 37% of energy, 56% of load in the 50 highest summer hours and 40% in the 50 highest winter hours.
 
 The output is MW at the customer's meter, by hour beginning in UTC. It is **demand, not metered load**: it is before rooftop solar, excludes transmission and distribution losses, and has no storm outages in it.
 
@@ -45,14 +48,14 @@ The last two columns are measured: `method_figures.py` reruns the calibrated 202
 
 | End use | Responds to | How the response is set | 2023 TWh | Change in annual energy for +1 °C | Change in summer / winter peak hours, GW |
 |---|---|---|---|---|---|
-| [Home cooling](docs/homes.md) | Heat, humidity, sun | Fitted to ResStock | 416 | +15% | +19.7 / +0.8 |
-| [Home heating](docs/homes.md) | Cold, wind, darkness | Fitted to ResStock | 239 | −11% | 0 / −7.0 |
-| [Home fans and pumps](docs/homes.md) | Both sides | Fitted to ResStock | 32 | +7% | +0.8 / −0.2 |
-| [Home water heating](docs/homes.md) | Both sides, mostly cold | Fitted to ResStock | 109 | −1% | 0 / −0.4 |
-| [Business cooling](docs/businesses.md) | Heat, humidity, sun | Fitted to ComStock | 186 | +12% | +7.4 / +0.5 |
-| [Business heating](docs/businesses.md) | Cold, wind, darkness | Fitted to ComStock | 57 | −10% | 0 / −1.7 |
-| [Business ventilation](docs/businesses.md) | Both sides | Fitted to ComStock | 205 | +1% | +0.7 / −0.1 |
-| [Business refrigeration](docs/businesses.md#refrigeration) | Heat, for supermarkets and walk-ins only | One national function per equipment type, fitted to ComStock | 105 | +1% | +0.1 / 0 |
+| [Home cooling](docs/homes.md) | Heat, humidity, sun | Fitted to ResStock | 433 | +15% | +20.5 / +0.9 |
+| [Home heating](docs/homes.md) | Cold, wind, darkness | Fitted to ResStock | 234 | −11% | 0 / −6.6 |
+| [Home fans and pumps](docs/homes.md) | Both sides | Fitted to ResStock | 31 | +7% | +0.8 / −0.2 |
+| [Home water heating](docs/homes.md) | Both sides, mostly cold | Fitted to ResStock | 106 | −1% | 0 / −0.4 |
+| [Business cooling](docs/businesses.md) | Heat, humidity, sun | Fitted to ComStock | 215 | +12% | +8.5 / +0.6 |
+| [Business heating](docs/businesses.md) | Cold, wind, darkness | Fitted to ComStock | 66 | −10% | 0 / −1.9 |
+| [Business ventilation](docs/businesses.md) | Both sides | Fitted to ComStock | 196 | +1% | +0.7 / −0.1 |
+| [Business refrigeration](docs/businesses.md#refrigeration) | Heat, for supermarkets and walk-ins only | One national function per equipment type, fitted to ComStock | 101 | +1% | +0.1 / 0 |
 | [Data center cooling](docs/data_centers.md) | Dry-bulb and wet-bulb temperature | Engineering formula | 52 | +2% | +0.2 / 0 |
 | [Car charging](docs/transport.md#temperature) | Mean temperature of the last 24 hours | Published values | 13 | −1% | 0 / 0 |
 
@@ -79,7 +82,7 @@ Two consequences to remember:
 
 | Load | Energy in planning years | Does the hourly shape change? |
 |---|---|---|
-| Buildings, except heating | AEO2025 growth by end use | No |
+| Buildings, except heating | AEO2025 growth by end use, which includes [new buildings, insulation and equipment efficiency](docs/homes.md#building-stock-and-efficiency) | No |
 | [Home heating](docs/homes.md#2025-to-2050) | AEO2025, then adjusted to the scenario's heat pump share and efficiency | Yes. Homes that switch use the response of cold climate heat pumps |
 | [Business heating](docs/businesses.md#2025-to-2050) | AEO2025, plus electric heating added by a scenario (none in the reference) | Only with added heating |
 | [Data centers](docs/data_centers.md#2025-to-2050) | IT capacity × utilization by state, from the reference's forecast or a scenario table | Cooling follows weather. It gets more efficient as new sites open and plant is replaced |
@@ -97,8 +100,8 @@ g_y = \frac{E^{\text{AEO}}_{y}}{E^{\text{AEO}}_{2024}}\cdot\frac{DD^{\text{AEO}}
 
 $g_y$ is growth from 2023 to year $y$, $E$ energy and $N$ customers.
 
-**The total shape changes a lot,** because end uses grow at different rates. The [white paper](WHITEPAPER.md#72-how-the-load-shape-changes) measures how, and which loads cause it. With AEO2025's data centers, weather-driven columns go from 33% of energy in 2025 to 38% in
-2050, mostly because vehicles are added. In the highest summer hours they are 53% and then 55%. (These shares leave out home fans and refrigeration, which are inside the "other" columns.)
+**The total shape changes a lot,** because end uses grow at different rates. The [white paper](WHITEPAPER.md#72-how-the-load-shape-changes) measures how, and which loads cause it. With AEO2025's data centers, weather-driven columns go from 34% of energy in 2025 to 39% in
+2050, mostly because vehicles are added. In the highest summer hours they are 55% and then 56%. (These shares leave out home fans and refrigeration, which are inside the "other" columns.)
 
 ## Fitted settings
 
@@ -123,7 +126,7 @@ The first four rows are the six national settings. The [hourly correction](docs/
 | Hinge positions, neighbor weight, ridge, 15-hour rule | See [weather response](docs/weather_response.md#the-regressions) | Judgment |
 | `ev.efficiency_penalty` | +30% at 0 °C, +10% at 32 °C | Typical published values |
 | `ev.PHEV_SHARE` | 0.4 of a battery EV | Assumed |
-| Data center cooling | 40% evaporative, PUE formulas | Engineering estimates near LBNL's averages: about 1.4 today, 1.14 for new efficient sites |
+| Data center cooling | 40% evaporative, PUE formulas | Engineering estimates near LBNL's averages: about 1.4 today, 1.14 for new efficient sites. The second is [checked against measured sites](docs/data_centers.md#check-against-measured-sites) |
 | `data_centers.NEW_EFFICIENT` | 27% of new plant is efficient to 2030, 100% from 2040 | [Fitted to LBNL's 2030 average](docs/data_centers.md#how-equipment-improves), then assumed |
 | `data_centers.LIFE` | 25 years to replace today's plant | Assumed |
 | `data_centers.BUILT` | 90% of capacity under construction, 20% of planned | Assumed |

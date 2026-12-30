@@ -57,14 +57,16 @@ def weather(state):
     # Magnus vapour pressure -> humidity ratio (g/kg at sea-level pressure).
     e = 6.112 * np.exp(17.67 * w["td"] / (w["td"] + 243.5))
     w["hr"] = 622 * e / (1013.25 - e)
-    # Stull (2011) wet-bulb temperature from dry bulb and relative humidity.
     es = 6.112 * np.exp(17.67 * w["t"] / (w["t"] + 243.5))
     rh = (100 * e / es).clip(5, 100)
-    t = w["t"]
-    w["twb"] = (t * np.arctan(0.151977 * np.sqrt(rh + 8.313659)) + np.arctan(t + rh)
-                - np.arctan(rh - 1.676331) + 0.00391838 * rh ** 1.5 * np.arctan(0.023101 * rh)
-                - 4.686035)
+    w["twb"] = wet_bulb(w["t"], rh)
     return w
+
+
+def wet_bulb(t, rh):
+    """Stull (2011) wet-bulb temperature from dry bulb (C) and relative humidity (%)."""
+    return (t * np.arctan(0.151977 * np.sqrt(rh + 8.313659)) + np.arctan(t + rh) - np.arctan(rh - 1.676331)
+            + 0.00391838 * rh ** 1.5 * np.arctan(0.023101 * rh) - 4.686035)
 
 
 def calendar(index, state):

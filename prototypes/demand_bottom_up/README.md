@@ -9,7 +9,7 @@ Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerG
 | [White paper](WHITEPAPER.md) | The full account for an outside reader: method, tests, projections to 2050 with ranges, and limits. Public data only |
 | [Methods overview](METHODS.md) | How hourly profiles are built, and which end uses depend on temperature |
 | Sector documents | [Homes](docs/homes.md) · [Businesses](docs/businesses.md) · [Data centers](docs/data_centers.md) · [Industry](docs/industry.md) · [Transport](docs/transport.md) |
-| Shared methods | [Weather response](docs/weather_response.md) · [Calibration and testing](docs/calibration.md) |
+| Shared methods | [Weather response](docs/weather_response.md) · [Calibration and testing](docs/calibration.md) · [Model or correction](docs/corrections.md) |
 
 **On this page:** [Results](#results) · [How EER does it](#how-eer-does-it-and-what-this-model-uses-instead) · [Run it](#run-it) · [Planning years and scenarios](#planning-years-and-scenarios) · [Sources](#sources)
 
@@ -21,22 +21,24 @@ absolute error after removing the annual energy difference.
 
 | 2023 against metered load | Hourly correlation | Shape error | Top 100 hours |
 |---|---|---|---|
-| This model, uncalibrated | 0.906 | 8.0% | 14.4% |
-| This model, calibrated to state sales | 0.962 | 4.9% | 3.1% |
-| This model, with the hourly correction | 0.984 | 3.5% | 1.7% |
-| EER profiles from ReEDS, clock corrected | 0.987 | 3.2% | 1.6% |
-| EER profiles from ReEDS, as published | 0.957 | 5.5% | 1.7% |
+| This model, uncalibrated | 0.940 | 6.9% | 8.8% |
+| This model, calibrated to state sales | 0.960 | 4.8% | 3.7% |
+| This model, with the hourly correction | 0.984 | 3.4% | 1.2% |
+| EER profiles from ReEDS, clock corrected | 0.987 | 3.2% | 1.7% |
+| EER profiles from ReEDS, as published | 0.957 | 5.5% | 1.8% |
 
 **The two are now about equally close to 2023 load:** each has the lower shape error in about half of the regions (this model in 12 of 26). EER's profiles appear to be fitted to 2023's own metered load, storm outages included. This model was fitted on 2022.
 The [hourly correction](docs/calibration.md#hourly-correction) learns from metered load, but never from storms, load shedding or conservation appeals.
 EER's hours are stamped late, so comparisons move most of them an hour earlier ([details](docs/calibration.md#eers-clock)).
 
-**2024 check.** No setting was fitted to 2024. The median correlation is 0.985, the shape error 3.7% and the top 100 hour miss 2.1%.
-The swing of the average national day is 1% too small in 2023 and 5% too large in 2024.
+**2024 check.** No setting was fitted to 2024. The median correlation is 0.985, the shape error 3.8% and the top 100 hour miss 2.0%.
+The swing of the average national day is 1% too large in 2023 and 3% too large in 2024.
 
-**State sales.** In 2023 the mean error against EIA is 1.5% a year and 3.1% a month.
+**Model or correction?** Heating and cooling keep the energy that ResStock and ComStock simulate, changed nationally by −4% to +15% to match sales. The fitted parts matter more for hourly shape. [This page](docs/corrections.md) measures each step.
 
-**What is left.** Montana is the one region that the correction makes worse in 2023. New Mexico, Vermont and the rest of New England keep seasonal errors of 2% to 6%. The white paper [lists them](WHITEPAPER.md#64-errors-that-remain).
+**State sales.** In 2023 the mean error against EIA is 1.4% a year and 3.0% a month.
+
+**What is left.** Montana is the one region that the correction makes worse in 2023. New Mexico, Vermont and the rest of New England keep seasonal errors of 2% to 7%. The white paper [lists them](WHITEPAPER.md#64-errors-that-remain).
 
 Colorado and California are scored against other load data, because their EIA-930 demand has faults. [Calibration and testing](docs/calibration.md#metered-load-used-for-tests) has the evidence, the treatment of outages and the test of the cooling level.
 
@@ -46,8 +48,8 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,058 | 5,886 | 976 | 827 |
-| This model, EER Current Policy stock | 4,077 | 6,882 | 1,097 | 1,068 |
+| This model, AEO2025 throughout | 4,057 | 5,878 | 987 | 818 |
+| This model, EER Current Policy stock | 4,077 | 6,878 | 1,108 | 1,061 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -101,6 +103,8 @@ uv run --with matplotlib python method_figures.py   # numbers and figures in MET
 uv run python compare_reeds.py history   # EER profiles against 2023 load
 uv run python compare_reeds.py clock     # how late EER's hours are; needs project.py output
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
+uv run python corrections.py 2023        # model against correction, layer by layer; also 2024
+uv run python data_center_check.py       # data center cooling against measured sites
 uv run python compare_reeds.py future    # needs project.py output, below
 uv run --with matplotlib python shape_check.py 2023 2024   # shape against EIA-930
 uv run --with matplotlib python shape_future.py     # shape from 2025 to 2050; needs project.py output
@@ -127,6 +131,8 @@ the existing files where they overlap. The full 218 months would take several ho
 | `eia930.py`, `benchmark.py` | Observed load for regions that match whole states; scores |
 | `calibrate.py` | Heating, cooling and base multipliers from monthly sales |
 | `correct.py`, `correct_check.py` | Hourly correction learned from metered load outside events; its tests |
+| `corrections.py` | How much of heating, cooling and accuracy comes from simulations and how much from each correction |
+| `data_center_check.py` | Data center cooling formula against Google's campuses and NREL's facility |
 | `cooling_check.py` | Tests the cooling level against day-to-day changes in metered load |
 | `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
 | `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
@@ -191,7 +197,7 @@ the exported table has each state's.)
 
 Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 827 to 884 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 818 to 880 GW in 2050, about a
 third of the way to EER's IRA low case, and 13 states peak in winter instead of 7.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
@@ -209,9 +215,9 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | EER IRA low |
 |---|---|---|---|
-| Energy, TWh | 5,886 | 6,882 | 6,451 |
-| Winter peak, GW | 827 | 1,068 | 992 |
-| Summer peak, GW | 976 | 1,097 | 1,004 |
+| Energy, TWh | 5,878 | 6,878 | 6,451 |
+| Winter peak, GW | 818 | 1,061 | 992 |
+| Summer peak, GW | 987 | 1,108 | 1,004 |
 | States that peak in winter | 7 | 25 | 29 |
 | Median state correlation with IRA low | 0.86 | 0.86 | |
 
@@ -269,4 +275,5 @@ Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#
 - Data centers: [EPRI, Powering Intelligence](https://www.epri.com/research/products/3002028905);
   [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report); its [2025 update](https://www.energy.gov/documents/united-states-data-center-energy-usage-report-2025-update);
   counties from [DOE's Speed to Power viewer, archived by Christopher Dunlap](https://github.com/ctdunlap32/data-center-flexibility-resource-adequacy) (MIT)
+- Data center checks: [Google's PUE by campus](https://www.datacenters.google/efficiency); [ESIF data center PUE](https://data.nlr.gov/submissions/300), National Laboratory of the Rockies (CC BY)
 - Outages: [EAGLE-I](https://doi.org/10.6084/m9.figshare.24237376)

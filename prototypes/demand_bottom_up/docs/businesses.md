@@ -1,8 +1,8 @@
 # Businesses
 
-[Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · **Businesses** · [Data centers](data_centers.md) · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md)
+[Overview](../METHODS.md) · [Weather response](weather_response.md) · [Homes](homes.md) · **Businesses** · [Data centers](data_centers.md) · [Industry](industry.md) · [Transport](transport.md) · [Calibration and testing](calibration.md) · [Model or correction](corrections.md)
 
-The commercial sector used 1,220 TWh in 2023 in the calibrated model, without data centers, which have [their own page](data_centers.md). Heating, cooling and ventilation follow each hour's weather, and
+The commercial sector used 1,219 TWh in 2023 in the calibrated model, without data centers, which have [their own page](data_centers.md). Heating, cooling and ventilation follow each hour's weather, and
 refrigeration partly does. Everything else follows a schedule.
 
 ![Average weekday in January and July for businesses, by end use](../figures/businesses_daily.png)
@@ -13,15 +13,15 @@ refrigeration partly does. Everything else follows a schedule.
 
 | End use | 2023 TWh | Annual energy from | Hourly shape | +1 °C changes annual energy by | +1 °C changes the summer / winter peak by, GW |
 |---|---|---|---|---|---|
-| Ventilation: fans, pumps, heat recovery | 205 | AEO2025 | [Response](weather_response.md), both sides | +1% | +0.7 / −0.1 |
-| Cooling, including heat rejection | 186 | AEO2025 | Response, hot side, lagged | +12% | +7.4 / +0.5 |
-| Refrigeration | 105 | AEO2025 | [Own response](#refrigeration) for supermarkets and walk-ins; flat for equipment indoors | +1% | +0.1 / 0 |
-| Heating | 57 | AEO2025 | Response, cold side, levelled off | −10% | 0 / −1.7 |
-| Equipment | 376 | AEO2025 computing, office, cooking and other, minus data centers, water systems and street lighting | Schedule, [damped](#equipment) | 0 | 0 |
-| Lighting | 161 | AEO2025 | Schedule | 0 | 0 |
-| Municipal water systems | 73 | dsgrid 2012 | Schedule, from dsgrid | 0 | 0 |
-| Street lighting | 37 | 60% of dsgrid 2012, for LED conversions | Schedule, from dsgrid | 0 | 0 |
-| Water heating | 21 | AEO2025 | Schedule | 0 | 0 |
+| Ventilation: fans, pumps, heat recovery | 196 | AEO2025 | [Response](weather_response.md), both sides | +1% | +0.7 / −0.1 |
+| Cooling, including heat rejection | 215 | ComStock | Response, hot side, lagged | +12% | +8.5 / +0.6 |
+| Refrigeration | 101 | AEO2025 | [Own response](#refrigeration) for supermarkets and walk-ins; flat for equipment indoors | +1% | +0.1 / 0 |
+| Heating | 66 | ComStock | Response, cold side, levelled off | −10% | 0 / −1.9 |
+| Equipment | 360 | AEO2025 computing, office, cooking and other, minus data centers, water systems and street lighting | Schedule, [damped](#equipment) | 0 | 0 |
+| Lighting | 154 | AEO2025 | Schedule | 0 | 0 |
+| Municipal water systems | 70 | dsgrid 2012 | Schedule, from dsgrid | 0 | 0 |
+| Street lighting | 36 | 60% of dsgrid 2012, for LED conversions | Schedule, from dsgrid | 0 | 0 |
+| Water heating | 20 | AEO2025 | Schedule | 0 | 0 |
 
 The last two columns are measured by running the calibrated 2023 model again with every hour 1 °C warmer (`method_figures.py`). Peaks are the 50 highest national hours.
 
@@ -35,7 +35,7 @@ The steps are those for [homes](homes.md#how-a-profile-is-built), with ComStock'
 
 1. **Shape** from the weather response or, for scheduled uses, ComStock's or dsgrid's mean by month × day type × clock hour.
 2. **Customers:** × growth in commercial customers since 2018. This applies to ComStock's end uses. Water systems and street lighting use dsgrid's 2012 state shares.
-3. **National energy:** × one national factor per end use.
+3. **National energy:** × one national factor per end use to match AEO2025, except heating and cooling, which [keep ComStock's energy](corrections.md#why-heating-and-cooling-start-from-the-simulations).
 4. **Swing:** heating, ventilation, water heating and lighting keep 85% of their [daily swing](weather_response.md#three-corrections). Equipment is [damped](#equipment) instead. Cooling, refrigeration,
    water systems and street lighting are left alone.
 5. **Calibration:** × three multipliers per state (heating, cooling, everything else).
@@ -44,8 +44,8 @@ The median state's multipliers:
 
 | | Heating | Cooling | Everything else |
 |---|---|---|---|
-| Fitted on 2022, used for tests | 0.95 | 1.39 | 1.05 |
-| Fitted on 2023, used for projections | 0.92 | 1.51 | 1.10 |
+| Fitted on 2022, used for tests | 0.96 | 1.00 | 1.00 |
+| Fitted on 2023, used for projections | 1.04 | 1.02 | 1.08 |
 
 ## Equipment
 
@@ -100,14 +100,14 @@ Refrigeration therefore has no schedule by clock hour. Any drop at night, when d
 
 ## 2025 to 2050
 
-Each end use grows as in AEO2025, with AEO's differences between Census divisions. Water systems and street lighting stay constant. With AEO2025's assumptions:
+Each end use grows as in AEO2025, with AEO's differences between Census divisions. As in [homes](homes.md#building-stock-and-efficiency), that growth includes new buildings and more efficient equipment, but hourly shapes do not change with them. Water systems and street lighting stay constant. With AEO2025's assumptions:
 
 | TWh, average of 17 weather years | 2025 | 2050 | Hourly shape |
 |---|---|---|---|
-| Cooling | 195 | 231 | Unchanged |
-| Heating | 67 | 62 | Unchanged, unless a scenario adds electric heating |
-| Ventilation | 214 | 296 | Unchanged |
-| Other, including refrigeration | 805 | 837 | Each use unchanged; the mix shifts |
+| Cooling | 215 | 255 | Unchanged |
+| Heating | 80 | 75 | Unchanged, unless a scenario adds electric heating |
+| Ventilation | 206 | 285 | Unchanged |
+| Other, including refrigeration | 780 | 810 | Each use unchanged; the mix shifts |
 
 Scenarios can add electric heating. Added heat pumps use a response fitted to ComStock's buildings with variable speed heat pumps. Added resistance heat uses today's heating response. Standard heat pumps
 (ComStock package 57) give the same 2050 winter peak within 0.1 GW.
@@ -123,8 +123,8 @@ The [README](../README.md#planning-years-and-scenarios) shows how.
 
 ## Limits
 
-- **Heating by state deserves little confidence.** It is small, and monthly sales identify it poorly: its multipliers change by a median of 15% between the 2022 and 2023 fits.
-- **Calibration hits its limits in some states.** In the 2023 fit, heating does in seven states, cooling in five, and all three multipliers in Iowa.
+- **Heating by state deserves little confidence.** It is small, and monthly sales identify it poorly: its multipliers change by a median of 8%, and in a tenth of states by 26% or more, between the 2022 and 2023 fits.
+- **Calibration hits its limits in Iowa,** for all three multipliers, and in Rhode Island for heating.
 - **Refrigeration's equipment shares are from 2009,** and ice machines with outdoor condensers are counted as indoor. California's strip malls have about twice the equipment load of other states' in the older ComStock release, so a little
   refrigeration may be counted twice there.
 - **Hybrid heat pumps count as full heat pumps.** EER's 2050 stock has them in about 14% of commercial heating.
