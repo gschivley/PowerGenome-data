@@ -116,9 +116,15 @@ def main():
     runs = {"A finished": {s: correct.apply(d, second[s]) for s, d in new.items()},
             "B test fit": {s: correct.apply(d, first[s]) for s, d in old.items()},
             "C projection": projection(), "A uncorrected": new}
+    hours = {name: b.hourly(loads, YEAR) for name, loads in runs.items()}
+    # The finished model again with this year's meter faults left in
+    for area, windows in eia930.FAULTS.items():
+        eia930.FAULTS[area] = [w for w in windows if not w[0].startswith(str(YEAR))]
+    eia930.areas.cache_clear()
+    hours["A, faults kept"], runs["A, faults kept"] = b.hourly(runs["A finished"], YEAR), runs["A finished"]
     summary, regions, sales = {}, [], []
     for name, loads in runs.items():
-        hrs = b.hourly(loads, YEAR)
+        hrs = hours[name]
         t = pd.DataFrame({k: b.score(v) for k, v in hrs.items()}).T
         t["masked_h"] = [int(v["masked"].sum()) for v in hrs.values()]
         m = b.monthly(loads, YEAR)

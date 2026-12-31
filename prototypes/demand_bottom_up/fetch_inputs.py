@@ -31,7 +31,7 @@ FILES = {
        for short, long in (("BAL", "BALANCE"), ("SUB", "SUBREGION"))
        for y in (2022, 2023, 2024) for h in ("Jan_Jun", "Jul_Dec")},
     # 2025, only for the test in docs/test_2025.md
-    "eia861m/small_scale_solar_2025.xlsx": f"{EIA}/data/eia861m/xls/small_scale_solar_2025.xlsx",
+    "eia861m/small_scale_solar_2025.xlsx": f"{EIA}/data/eia861m/archive/xls/small_scale_solar_2025.xlsx",
     **{f"eia930/{short}_2025_{h}.csv": f"{EIA}/gridmonitor/sixMonthFiles/EIA930_{long}_2025_{h}.csv"
        for short, long in (("BAL", "BALANCE"), ("SUB", "SUBREGION")) for h in ("Jan_Jun", "Jul_Dec")},
     # FERC Form 714 hourly load by planning area, cleaned by Catalyst Cooperative's PUDL (CC BY 4.0, 160 MB)

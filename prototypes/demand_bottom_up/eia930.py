@@ -43,7 +43,10 @@ REGIONS = {
 
 # Readings that are wrong for a known period, UTC, start inclusive, end exclusive. Rhode Island's load jumps by 0.6 GW, half as much
 # again, at midnight on 15 July 2024 and drops back at the next midnight. No other zone of New England changes.
-FAULTS = {"ISNE:4005": [("2024-07-15 04:00", "2024-07-16 04:00")]}
+# The 2025 ones were found without the model, before it was scored on that year (docs/test_2025.md).
+FAULTS = {"ISNE:4005": [("2024-07-15 04:00", "2024-07-16 04:00"), ("2025-04-17 04:00", "2025-04-18 04:00")],
+          "LDWP": [("2025-01-20 08:00", "2025-01-23 08:00"), ("2025-07-11 16:00", "2025-07-14 07:00")],
+          "PACW": [("2025-06-01 07:00", "2025-09-01 07:00")]}
 SECTORS = {"residential": "Megawatthours", "commercial": "Megawatthours.1", "industrial": "Megawatthours.2",
            "transportation": "Megawatthours.3", "total": "Megawatthours.4"}
 
