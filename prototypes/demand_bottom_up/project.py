@@ -12,13 +12,15 @@ data/correction/2022_2023_2024.parquet (correct.py --fit 2022 2023 2024 --factor
    grow alike. End uses keep AEO's national totals.
 4. New heat pumps change the shape of home heating, using ResStock's cold climate heat pump package.
    Businesses can add heat pumps (ComStock's package) or resistance heat (none in the reference).
-5. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
+5. Better insulation changes the shape of home cooling, and heat pump water heaters that of water heating, by as
+   much as AEO's efficiency gains imply. Energy stays AEO's.
+6. EVs: AEO energy by division. Within a division, states move from 2023 EV registrations toward
    household counts by 2050. Trucks and buses charge by type (trucks.py).
-6. Data centers: IT capacity by state from scenario.py, with cooling from each hour's weather.
-7. The hourly correction learned from metered load (correct.py) is applied to as much of each load as exists
+7. Data centers: IT capacity by state from scenario.py, with cooling from each hour's weather.
+8. The hourly correction learned from metered load (correct.py) is applied to as much of each load as exists
    today. Growth, vehicles and data centers are not corrected. --uncorrected leaves it out.
 
-scenario.py turns the stock and efficiency assumptions behind steps 4 to 6 into editable tables.
+scenario.py turns the stock and efficiency assumptions behind steps 4 to 7 into editable tables.
 
 Output: data/projections/{scenario}/{state}_{planning_year}.parquet, MW at the meter, hour beginning UTC, all
 weather years in sequence, before rooftop solar (a generator, not negative load). totals.parquet has state sums.
@@ -26,6 +28,7 @@ weather years in sequence, before rooftop solar (a generator, not negative load)
 
 import argparse
 import json
+import os
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 
@@ -104,6 +107,21 @@ def heat_pump_heating(state):
     r = shapes.Response("res", state, folder="buildings_up4", uses=["heating"])
     h = build.damp_day(r.predict(weather_index())["heating"])
     return (h / h.mean()).to_numpy(dtype="float32")
+
+
+def home_upgrades(state):
+    """Shapes, mean 1, of home cooling after full insulation and of water heating with heat pump water heaters."""
+    index = weather_index()
+    cooling = shapes.Response("res", state, folder="buildings_up16", uses=["cooling"]).predict(index)["cooling"]
+    water = shapes.Response("res", state, folder="buildings_up9", uses=["water"]).predict(index)["water"]
+    return {use: (h / h.mean()).to_numpy(dtype="float32")
+            for use, h in (("cooling", cooling), ("water", build.damp_day(water)))}
+
+
+def refit(load, shape, saving, share, ref):
+    """`load` with `share` of homes refitted. A refitted home uses `saving` times the energy, with `shape`.
+    `load` already has the energy of the reference share, so at that share only its shape changes."""
+    return ((1 - share) * load + share * saving * load.mean() * shape) / (1 - ref + ref * saving)
 
 
 def commercial_heating(state):
@@ -218,7 +236,9 @@ def ev_energy(year):
 def first_pass(state):
     """Annual energy by detailed use, and the EV temperature penalty, averaged over weather years."""
     df = base_uses(state)
-    df.to_parquet(TMP / f"{state}.parquet")
+    part = TMP / f"{state}.{os.getpid()}.part"  # renamed when whole, so scenarios can run side by side
+    df.to_parquet(part)
+    part.rename(TMP / f"{state}.parquet")
     _, penalty = ev.shape(state, weather_index())
     return state, df.sum() / len(WEATHER_YEARS), float(penalty.mean())
 
@@ -254,7 +274,7 @@ def second_pass(args):
     state, growth, case, ref, penalty, folder, corrected = args
     index = weather_index()
     base = pd.read_parquet(TMP / f"{state}.parquet")
-    hp = heat_pump_heating(state)
+    hp, refitted, saving = heat_pump_heating(state), home_upgrades(state), scenario.home_savings().loc[state]
     added = case["commercial_heating"]
     com_hp, com_res = commercial_heating(state) if added.to_numpy().any() else (0.0, 0.0)
     charge, cold = ev.shape(state, index)
@@ -274,8 +294,14 @@ def second_pass(args):
         # Heating energy is AEO's, changed by how far this case's heat pumps are from the reference.
         kept, gained = scenario.heating_energy(case["heating"].loc[y], state)
         h = df["residential|heating"]
-        h = h / sum(scenario.heating_energy(ref.loc[y], state))
+        h = h / sum(scenario.heating_energy(ref["heating"].loc[y], state))
         df["residential|heating"] = kept * h + gained * h.mean() * hp
+        done, usual = case["home_upgrades"].loc[y], ref["home_upgrades"].loc[y]
+        for use, col in (("cooling", "insulated_share"), ("water", "heat_pump_water_heater_share")):
+            df[f"residential|{use}"] = refit(df[f"residential|{use}"], refitted[use], saving[use], done[col], usual[col])
+        # Insulation saves about the same share of heating in every hour, so heating keeps its shape.
+        df["residential|heating"] *= ((1 - done["insulated_share"] * (1 - saving["heating"]))
+                                      / (1 - usual["insulated_share"] * (1 - saving["heating"])))
         df["commercial|heating"] += (added.loc[y, "heat_pump_twh"] * com_hp
                                      + added.loc[y, "resistance_twh"] * com_res) * 1e6 / 8766
         out = df.T.groupby(groups).sum().T
@@ -309,7 +335,8 @@ def run(name, workers, states=c.STATES, corrected=True):
         fleet = ref["evs"]["light_duty_vehicles"].groupby("state").sum().reindex(states)
         penalty = (penalties * fleet).sum() / fleet.sum()
         jobs = [(s, {y: growth[y].loc[s] for y in PLANNING_YEARS},
-                 {k: v.loc[s] for k, v in case.items()}, ref["heating"].loc[s], penalty, folder, corrected)
+                 {k: v.loc[s] for k, v in case.items()},
+                 {k: ref[k].loc[s] for k in ("heating", "home_upgrades")}, penalty, folder, corrected)
                 for s in states]
         totals = dict(pool.map(second_pass, jobs))
     wide = pd.concat({y: pd.DataFrame({s: totals[s][y] for s in states}) for y in PLANNING_YEARS},

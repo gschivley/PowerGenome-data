@@ -18,6 +18,10 @@ heating.csv       heat_pump_share        homes with a heat pump as main heating,
                   from_resistance        share of added heat pumps replacing electric resistance heat;
                                          the rest replace gas, oil and propane and add load
                   heat_pump_efficiency   of all heat pumps
+home_upgrades.csv  homes refitted since 2024; the reference follows AEO's cooling shell index and water heater efficiency
+                  insulated_share        homes with full insulation, sealing and tight ducts (ResStock's upgrade 16).
+                                         Above the reference it also lowers heating
+                  heat_pump_water_heater_share   of homes that heat water with electricity
 commercial_heating.csv  electric heating added to today's in businesses; the reference is 0
                   heat_pump_twh          a year, average weather; per state, so avoid US rows
                   resistance_twh         electric boilers, furnaces and heaters
@@ -60,6 +64,7 @@ UTILIZATION = 0.5  # LBNL-2001637 puts servers near half of rated power; used wi
 BASELINE = c.HERE / "inputs/local_data_centers.csv"  # planning_year, state, capacity_mw, utilization
 VALUES = {
     "heating": ["heat_pump_share", "from_resistance", "heat_pump_efficiency"],
+    "home_upgrades": ["insulated_share", "heat_pump_water_heater_share"],
     "commercial_heating": ["heat_pump_twh", "resistance_twh"],
     "data_centers": ["capacity_mw", "utilization", "evaporative_share", "cooling_efficiency", "efficient_share"],
     "end_uses": ["stock", "efficiency"],
@@ -87,6 +92,28 @@ def aeo_heat_pump_share(year):
     homes = {k[0]: v for k, v in a.items() if k[0].startswith(pre) and k[1] == "millions"}
     total = homes.pop(pre + "Total", None) or sum(homes.values())
     return (homes[pre + "Electric Heat Pumps"] + homes[pre + "Geothermal Heat Pumps"]) / total
+
+
+@lru_cache(maxsize=None)
+def home_savings():
+    """Electricity after a retrofit / before, by state, and today's TWh (fetch_home_efficiency.py)."""
+    return pd.read_csv(c.HERE / "inputs/home_efficiency.csv", index_col="state")
+
+
+def upgrade_share(use, needed):
+    """Share of homes that must be refitted for national energy to fall to `needed` times today's."""
+    t = home_savings()
+    national = (t[use] * t[f"{use}_twh"]).sum() / t[f"{use}_twh"].sum()
+    return min(max((1 - needed) / (1 - national), 0), 1)
+
+
+def _reference_home_upgrades(year):
+    """Refits that reproduce AEO's gains since 2024 in home cooling shells and electric water heaters."""
+    shell = "Residential Equipment : Building Shell Efficiency Index: Space Cooling : All Homes", "2015=1.00"
+    tank = "Residential Equipment : Stock Average Efficiency : Water Heaters : Electric", "EF"
+    now, then = stock.aeo(2024), stock.aeo(year)
+    return pd.DataFrame({"insulated_share": upgrade_share("cooling", then[shell] / now[shell]),
+                         "heat_pump_water_heater_share": upgrade_share("water", now[tank] / then[tank])}, c.STATES)
 
 
 def _reference_heating(year):
@@ -130,6 +157,7 @@ def reference():
     out = {k: [] for k in VALUES}
     for y in PLANNING_YEARS:
         out["heating"].append(_reference_heating(y).assign(planning_year=y))
+        out["home_upgrades"].append(_reference_home_upgrades(y).assign(planning_year=y))
         out["commercial_heating"].append(pd.DataFrame(
             0.0, c.STATES, VALUES["commercial_heating"]).assign(planning_year=y))
         light, heavy = project.ev_energy(y)
@@ -189,7 +217,7 @@ def _path(rows, value):
 def load(name=None, need_data_centers=True):
     """Tables for a scenario, indexed by (state, planning year[, county]); end uses as multipliers."""
     ref, out = reference(), {}
-    for table in ("heating", "commercial_heating", "evs", "trucks"):
+    for table in ("heating", "home_upgrades", "commercial_heating", "evs", "trucks"):
         base = ref[table].set_index(["state", "planning_year"])[VALUES[table]].astype(float)
         mine = _read(name, table) if name else None
         if mine is not None:

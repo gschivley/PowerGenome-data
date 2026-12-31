@@ -82,8 +82,9 @@ Two consequences to remember:
 
 | Load | Energy in planning years | Does the hourly shape change? |
 |---|---|---|
-| Buildings, except heating | AEO2025 growth by end use, which includes [new buildings, insulation and equipment efficiency](docs/homes.md#building-stock-and-efficiency) | No |
+| Buildings, except the rows below | AEO2025 growth by end use, which includes [new buildings, insulation and equipment efficiency](docs/homes.md#building-stock-and-efficiency) | No |
 | [Home heating](docs/homes.md#2025-to-2050) | AEO2025, then adjusted to the scenario's heat pump share and efficiency | Yes. Homes that switch use the response of cold climate heat pumps |
+| [Home cooling and water heating](docs/homes.md#building-stock-and-efficiency) | AEO2025, then adjusted to the scenario's insulation and heat pump water heaters | Yes. Insulated homes and heat pump water heaters each have their own response |
 | [Business heating](docs/businesses.md#2025-to-2050) | AEO2025, plus electric heating added by a scenario (none in the reference) | Only with added heating |
 | [Data centers](docs/data_centers.md#2025-to-2050) | IT capacity × utilization by state, from the reference's forecast or a scenario table | Cooling follows weather. It gets more efficient as new sites open and plant is replaced |
 | [Industry](docs/industry.md#2025-to-2050), rail | AEO2025 growth | No |

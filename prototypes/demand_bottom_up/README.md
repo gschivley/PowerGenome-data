@@ -1,8 +1,23 @@
-# Bottom-up hourly electricity demand by state (first pass)
+# Bottom-up hourly electricity demand by state
 
-Hourly demand for the 48 contiguous states and DC, built from end uses, with weather responses for
-heating, cooling, ventilation, water heating and refrigeration, EV charging and data center cooling.
-Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerGenome data release yet.
+## Goal
+
+**Give PowerGenome hourly electricity demand for each of the 48 contiguous states, from 2025 to 2050, that shows what people would use in any weather and lets you change the assumptions behind it.**
+
+In practice, that means:
+
+- **Built from end uses.** Heating, cooling, vehicles, data centers and industry are modeled separately, so their growth changes the shape of demand as well as the total.
+- **Driven by weather.** Each planning year is run on the same 17 historical weather years (2007 to 2023), so demand can be paired with wind and solar for the same hours.
+- **All demand, served or not.** Load lost to storms and load shedding is included, because a planning model has to be able to meet it. The hourly correction never learns from those hours.
+- **Before rooftop solar.** PowerGenome treats rooftop solar as a separate resource.
+- **Easy to change.** Vehicles, heat pumps, home upgrades, data centers and efficiency are [editable tables](#planning-years-and-scenarios), by state.
+- **Tested.** Years that were not used for fitting are compared with metered load and with the EER profiles that ReEDS uses.
+
+It does not forecast climate change, prices or demand response.
+
+**Status:** a prototype covering the 48 contiguous states and DC. Nothing here feeds the PowerGenome data release yet.
+
+## Documents
 
 | Read | For |
 |---|---|
@@ -11,7 +26,7 @@ Demand is before rooftop solar. It is a prototype: nothing here feeds the PowerG
 | Sector documents | [Homes](docs/homes.md) · [Businesses](docs/businesses.md) · [Data centers](docs/data_centers.md) · [Industry](docs/industry.md) · [Transport](docs/transport.md) |
 | Shared methods | [Weather response](docs/weather_response.md) · [Calibration and testing](docs/calibration.md) · [Model or correction](docs/corrections.md) |
 
-**On this page:** [Results](#results) · [How EER does it](#how-eer-does-it-and-what-this-model-uses-instead) · [Run it](#run-it) · [Planning years and scenarios](#planning-years-and-scenarios) · [Sources](#sources)
+**On this page:** [Goal](#goal) · [Results](#results) · [How EER does it](#how-eer-does-it-and-what-this-model-uses-instead) · [Run it](#run-it) · [Planning years and scenarios](#planning-years-and-scenarios) · [Sources](#sources)
 
 ## Results
 
@@ -48,8 +63,8 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,057 | 5,878 | 987 | 818 |
-| This model, EER Current Policy stock | 4,077 | 6,878 | 1,108 | 1,061 |
+| This model, AEO2025 throughout | 4,057 | 5,878 | 982 | 820 |
+| This model, EER Current Policy stock | 4,077 | 6,878 | 1,102 | 1,064 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
@@ -136,6 +151,7 @@ the existing files where they overlap. The full 218 months would take several ho
 | `cooling_check.py` | Tests the cooling level against day-to-day changes in metered load |
 | `scenario.py`, `project.py` | Editable assumptions; planning years on all weather years |
 | `adp_stock.py` | Scenario tables from EER's ADP 2024 stock |
+| `fetch_home_efficiency.py` | What insulation and heat pump water heaters save by state, from ResStock |
 | `fetch_heating_stock.py` | Homes and heating electricity by system and state, from ResStock |
 | `method_figures.py` | Which end uses respond to temperature, measured; figures for METHODS.md and docs/ |
 | `fetch_weather.py` | Hourly ERA5 at population-weighted points (`inputs/weather_points.csv`) |
@@ -166,6 +182,8 @@ Every stock and efficiency assumption can be changed in a table:
 ```bash
 uv run python fetch_buildings.py --upgrade 4 --sectors res   # heat pump simulations, about 7 GB
 uv run python fetch_buildings.py --upgrade 55 --sectors com  # the same for businesses, 17 GB
+uv run python fetch_buildings.py --upgrade 16 --sectors res  # insulated homes, 16 GB
+uv run python fetch_buildings.py --upgrade 9 --sectors res   # heat pump water heaters, 16 GB
 uv run python calibrate.py --fit 2023 --apply 2023           # multipliers used for projections
 uv run python correct.py --fit 2022 2023 2024 --factors 2023  # hourly correction used for projections
 uv run python project.py --scenario aeo_data_centers         # data/projections/aeo_data_centers
@@ -187,6 +205,7 @@ the exported table has each state's.)
 | Table | What it sets | Details |
 |---|---|---|
 | `heating.csv` | Share of homes heated by heat pumps, what they replace, efficiency. The share changes both energy and shape | [Homes](docs/homes.md#2025-to-2050) |
+| `home_upgrades.csv` | Share of homes with full insulation, and of electric water heaters that are heat pumps. Both change energy and shape | [Homes](docs/homes.md#building-stock-and-efficiency) |
 | `commercial_heating.csv` | Electricity of heat pumps and of resistance heat added in businesses, TWh by state | [Businesses](docs/businesses.md#2025-to-2050) |
 | `data_centers.csv` | Capacity, utilization, evaporative share, cooling efficiency, share of efficient sites, by state or county | [Data centers](docs/data_centers.md#change-the-assumptions), with an example |
 | `end_uses.csv` | Stock and efficiency for any other end use, by state or nationally | |
@@ -195,10 +214,13 @@ the exported table has each state's.)
 
 ### Included scenarios
 
-Four scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
+Five scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 818 to 880 GW in 2050, about a
-third of the way to EER's IRA low case, and 13 states peak in winter instead of 7.
+today's share to 60% of homes in 2050: the national winter peak rises from 820 to 882 GW in 2050, about a
+third of the way to EER's IRA low case, and 15 states peak in winter instead of 7.
+
+`insulated_homes` refits 60% of homes with full insulation by 2050, against 19% in the reference. It lowers 2050 energy by
+102 TWh, the summer peak by 34 GW and the winter peak by 24 GW.
 
 `eer_current_policy` uses the stock EER published for its 2024 Annual Decarbonization Perspective. EER
 published none with the ReEDS profiles; this is its closest scenario to IRA low, not the same one.
@@ -216,9 +238,9 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | EER IRA low |
 |---|---|---|---|
 | Energy, TWh | 5,878 | 6,878 | 6,451 |
-| Winter peak, GW | 818 | 1,061 | 992 |
-| Summer peak, GW | 987 | 1,108 | 1,004 |
-| States that peak in winter | 7 | 25 | 29 |
+| Winter peak, GW | 820 | 1,064 | 992 |
+| Summer peak, GW | 982 | 1,102 | 1,004 |
+| States that peak in winter | 7 | 24 | 29 |
 | Median state correlation with IRA low | 0.86 | 0.86 | |
 
 Vehicle charging explains part of the difference in shape. In EER's newer data car charging is spread more evenly over the day and trucks charge mostly in the afternoon;

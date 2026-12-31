@@ -1,0 +1,4 @@
+# 60% of homes fully insulated by 2050 (ResStock upgrade 16); everything else follows the reference.
+planning_year,state,insulated_share
+2025,US,0.01
+2050,US,0.6

@@ -55,7 +55,8 @@ def aeo_table():
         keep = re.compile(r"Residential : Electricity : |Commercial : Purchased Electricity : |"
                           r"Purchased Electricity|Transportation Energy Use|Total Vehicle Stock|"
                           r"Freight : Truck Stock : Use : |Energy Use : \w+ : Electricity, |Degree Days|Main Space Heaters|"
-                          r"Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic")
+                          r"Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic|"
+                          r"Building Shell Efficiency Index|Stock Average Efficiency : Water Heaters : Electric")
         rows = {}
         with zipfile.ZipFile(c.RAW / "aeo/AEO2025.zip").open("AEO2025.txt") as f:
             for line in f:

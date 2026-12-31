@@ -75,14 +75,14 @@ Each end use grows as in AEO2025, with AEO's differences between Census division
 
 | TWh, average of 17 weather years | 2025 | 2050 | Hourly shape |
 |---|---|---|---|
-| Cooling | 416 | 489 | Unchanged |
+| Cooling | 416 | 489 | Peaks fall slightly as homes are insulated |
 | Heating | 288 | 269 | Changes as homes switch to heat pumps |
-| Water heating | 104 | 51 | Unchanged |
+| Water heating | 104 | 51 | Moves to heat pump water heaters |
 | Other, including fans | 713 | 922 | Each use unchanged; the mix shifts |
 
 ### Building stock and efficiency
 
-**Energy accounts for both. Hourly shape accounts for neither, except heat pumps.** Growth in heating and cooling is AEO2025's, which has a stock model of homes and equipment behind it:
+**Energy accounts for both. Hourly shape changes where the simulations say it should:** heat pumps for heating, insulation for cooling, and heat pump water heaters. Growth in energy is AEO2025's, which has a stock model of homes and equipment behind it:
 
 | In AEO2025 Reference | 2024 | 2050 |
 |---|---|---|
@@ -92,13 +92,39 @@ Each end use grows as in AEO2025, with AEO's differences between Census division
 | The same for cooling | 0.987 | 0.942 |
 | Central air conditioners in use, SEER | 13.5 | 15.3 |
 | Air-source heat pumps in use, HSPF | 8.3 | 9.5 |
+| Electric water heaters in use, energy factor | 1.09 | 2.39 |
 
-The result, on constant weather, is 17% more home cooling and 1% less home heating in 2050 than in 2023. A tighter home or a more efficient air conditioner therefore lowers energy in every hour by the same percentage. In reality:
+The result, on constant weather, is 17% more home cooling and 1% less home heating in 2050 than in 2023.
 
-- better insulation would lower the temperature at which heating starts and smooth load over the day
-- variable speed equipment would save more in mild weather than at the peak
+**What the simulations say about shape.** ResStock and ComStock also simulate the same buildings after a retrofit. Comparing the two gives the saving over the year, and in the 100 hours when the end use was highest before it:
 
-Neither is modeled. To test stock or efficiency assumptions other than AEO's, use the [scenario tables](#change-the-assumptions).
+| Retrofit | End use | Energy saved | Saved in the top 100 hours | Shape |
+|---|---|---|---|---|
+| Full insulation, air sealing and duct sealing | Home heating | 45% | 48% | Kept |
+| The same | Home cooling | 24% | 32% | **Changed:** peaks fall more than energy |
+| Heat pump water heaters | Water heating, homes with electric tanks | 73% | – | **Changed:** steadier over the day, but higher on cold days relative to the mean |
+| Minimum-efficiency 2025 air conditioners | Home cooling, 4 states | 6% to 13% | 7% to 12% | Kept |
+| Variable speed rooftop units | Business cooling, 3 states | 11% to 15% | 11% to 13% | Kept |
+
+*All 48 states and DC unless noted; 2018 weather.* Insulation saves almost the same share of heating in every hour, so it does not flatten the heating day.
+
+**How the shapes change.** A share $q$ of homes is refitted. Each refitted home uses $e$ times the energy, with its own response $S'$ (mean 1):
+
+```math
+L'_t = \frac{(1-q)\,L_t + q\,e\,\bar L\,S'_t}{1-q_0+q_0\,e}
+```
+
+$L$ is the load grown as in AEO, and $q_0$ the reference share, chosen so that refits alone give AEO's national gain in the shell index for cooling, or in water heater efficiency. At $q=q_0$ the energy stays AEO's and only the shape moves. $e$ comes from ResStock for each state
+(`inputs/home_efficiency.csv`).
+
+| Reference share of homes | 2025 | 2030 | 2040 | 2050 |
+|---|---|---|---|---|
+| Fully insulated, or the equivalent in smaller steps | 1% | 5% | 12% | 19% |
+| Heat pump water heaters, of homes with electric tanks | 6% | 39% | 71% | 74% |
+
+**Effect on 2050,** with AEO2025 data centers: the national summer peak is 5.5 GW lower (982 GW) and the winter peak 1.4 GW higher (820 GW) than if these shapes had stayed as they are today. Energy is the same.
+
+A scenario with more insulated homes also lowers heating, by the same share in every hour. `insulated_homes` takes 60% of homes to full insulation by 2050. Against the reference's 19%, that lowers energy by 102 TWh, the summer peak by 34 GW and the winter peak by 24 GW.
 
 **Heat pumps change the shape of heating.** Homes that switch use a second response, fitted to ResStock's homes with cold climate heat pumps, with the same levelling-off and daily swing correction:
 
@@ -116,6 +142,7 @@ AEO2025 has few new heat pumps: from 14.5% of homes in 2024 to 17.0% in 2050. Ea
 | Table | What it sets |
 |---|---|
 | `heating.csv` | Share of homes with heat pumps, what they replace, efficiency |
+| `home_upgrades.csv` | Share of homes refitted with insulation, and of electric water heaters that are heat pumps |
 | `end_uses.csv` | Stock and efficiency of any other home end use, by state or nationally |
 
 The [README](../README.md#planning-years-and-scenarios) shows how. `high_heat_pumps` is a ready example with 60% of homes on heat pumps in 2050.
@@ -124,12 +151,12 @@ The [README](../README.md#planning-years-and-scenarios) shows how. `high_heat_pu
 
 - **All existing electric heat in a state has one shape.** Heat pumps and resistance heat are separated only for homes that switch.
 - **Hybrid heat pumps count as full heat pumps,** which overstates load in extreme cold. EER's 2050 stock has them in about 6% of homes.
-- **Water heating keeps today's shape,** although AEO2025 halves its energy by 2050. Colder inlet water in winter is captured only through temperature.
-- **Better insulation and equipment change energy but not hourly shape** ([above](#building-stock-and-efficiency)).
+- **Water heaters today are all treated as resistance.** The few heat pump ones already in use are ignored. Colder inlet water in winter is captured only through temperature.
+- **Variable speed cooling is not modeled,** and fans keep their shape when homes are insulated ([above](#building-stock-and-efficiency)).
 - **Schedules are from 2018 simulations.** More working from home since then is not in them.
 - **Not modeled:** home batteries, price response and managed loads. Rooftop solar is left out on purpose: PowerGenome has it as a separate resource.
 
 ## Code and sources
 
-`shapes.py` (response), `stock.py` (AEO energy), `build.py` (assembly), `calibrate.py`, `project.py` and `scenario.py` (planning years), `fetch_heating_stock.py`. Data: ResStock 2025 R1, AEO2025, EIA-861M; links are in the
+`shapes.py` (response), `stock.py` (AEO energy), `build.py` (assembly), `calibrate.py`, `project.py` and `scenario.py` (planning years), `fetch_heating_stock.py`, `fetch_home_efficiency.py`. Data: ResStock 2025 R1, AEO2025, EIA-861M; links are in the
 [README](../README.md#sources).

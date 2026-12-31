@@ -100,7 +100,7 @@ def case(tmp_path, monkeypatch):
     rows = pd.MultiIndex.from_product([years, outages.c.STATES], names=["planning_year", "state"])
     values = {"heating": (0.2, 0.5, 1.0), "evs": (100.0, 3000.0),
               "trucks": (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5),
-              "commercial_heating": (0.0, 0.0),
+              "commercial_heating": (0.0, 0.0), "home_upgrades": (0.1, 0.5),
               "data_centers": (100.0, 0.5, 0.4, 1.0, np.nan)}
     ref = {k: pd.DataFrame([v] * len(rows), rows, scenario.VALUES[k]).reset_index()
            for k, v in values.items()}
@@ -157,6 +157,31 @@ def test_heat_pumps_add_load_in_gas_states_and_save_in_resistance_states():
         return sum(scenario.heating_energy(row | {"heat_pump_share": share, "from_resistance": rest}, state))
     assert energy("MN", 0.8) > 2 * energy("MN", 0.1)
     assert energy("FL", 0.8) < energy("FL", 0.5)
+
+
+def test_refit_keeps_reference_energy_and_saves_beyond_it():
+    import project
+    load, shape = pd.Series([10.0, 30.0]), np.array([1.2, 0.8])
+    same = project.refit(load, shape, 0.5, 0.4, 0.4)
+    assert np.isclose(same.sum(), 40) and same[0] > 10  # energy stays, shape moves toward the refitted homes
+    assert np.allclose(project.refit(load, shape, 0.5, 0, 0), load)
+    assert np.allclose(project.refit(load, shape, 0.5, 1, 0), 10 * shape)  # all homes: half of 20, new shape
+    assert project.refit(load, shape, 0.5, 0.8, 0.4).sum() < 40 < project.refit(load, shape, 0.5, 0.1, 0.4).sum()
+
+
+def test_upgrade_shares_reproduce_national_saving(monkeypatch):
+    import scenario
+    t = pd.DataFrame({"water": [0.2, 0.4], "water_twh": [1.0, 3.0]}, ["TX", "OH"])
+    monkeypatch.setattr(scenario, "home_savings", lambda: t)
+    share = scenario.upgrade_share("water", 0.72)
+    after = ((1 - share * (1 - t["water"])) * t["water_twh"]).sum()
+    assert np.isclose(after / 4, 0.72)
+    assert scenario.upgrade_share("water", 1.1) == 0 and scenario.upgrade_share("water", 0.1) == 1
+
+
+def test_scenario_sets_home_upgrades(case):
+    h = case(home_upgrades="planning_year,state,insulated_share\n2050,US,0.6\n")["home_upgrades"]
+    assert (h["insulated_share"] == 0.6).all() and (h["heat_pump_water_heater_share"] == 0.5).all()
 
 
 def test_solar_seen_changes_only_the_solar_part(monkeypatch):

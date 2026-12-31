@@ -13,7 +13,9 @@ only the out-of-sample test in shapes.py uses it. `--upgrade 4 --sectors res` fe
 cold climate heat pumps into data/buildings_up4, which project.py uses for the shape of future heating;
 `--upgrade 55 --sectors com` does the same for businesses (variable speed heat pumps, 17 GB streamed), and 57
 for standard heat pumps. The release's lookup file swaps 56 and 57 (KI-030): in the data, 56 is the package
-with insulation. Package numbers differ between releases, so California uses R3 here.
+with insulation. Likewise `--upgrade 16 --sectors res`
+(insulation, air sealing and duct sealing) and `--upgrade 9 --sectors res` (heat pump water heaters), 16 GB each,
+give the shapes of future home cooling and water heating. Package numbers differ between releases, so California uses R3 here.
 """
 
 import argparse

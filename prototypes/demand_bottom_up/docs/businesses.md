@@ -100,7 +100,7 @@ Refrigeration therefore has no schedule by clock hour. Any drop at night, when d
 
 ## 2025 to 2050
 
-Each end use grows as in AEO2025, with AEO's differences between Census divisions. As in [homes](homes.md#building-stock-and-efficiency), that growth includes new buildings and more efficient equipment, but hourly shapes do not change with them. Water systems and street lighting stay constant. With AEO2025's assumptions:
+Each end use grows as in AEO2025, with AEO's differences between Census divisions. As in [homes](homes.md#building-stock-and-efficiency), that growth includes new buildings and more efficient equipment, but hourly shapes do not change with them. ComStock supports that for cooling: variable speed rooftop units save nearly the same share in the top 100 hours as over the year ([test](homes.md#building-stock-and-efficiency)). Water systems and street lighting stay constant. With AEO2025's assumptions:
 
 | TWh, average of 17 weather years | 2025 | 2050 | Hourly shape |
 |---|---|---|---|
