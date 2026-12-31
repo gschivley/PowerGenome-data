@@ -76,6 +76,8 @@ BEHIND_METER = {2022: ({"CT": 194.2, "MA": 482.0, "ME": 44.5, "NH": 49.2, "RI": 
 @lru_cache(maxsize=None)
 def solar_seen(year, state):
     """Solar that lowers the state's metered load, as a multiple of EIA's small-scale solar."""
+    if year > max(BEHIND_METER):  # later years keep the last ratio
+        return solar_seen(max(BEHIND_METER), state)
     reduction, ratio = BEHIND_METER.get(year, ({}, 1))
     if state not in reduction:
         return 1.0

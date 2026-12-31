@@ -11,7 +11,9 @@ points are downloaded.
   shortwave_radiation           ssrd, W/m2 over the hour before the stamp (common.weather moves it)
 
 Extracts are kept in data/raw/era5, so the script resumes after an interruption. Files already in data/weather are
-kept unless --replace is given.
+kept unless --replace is given. --append adds later months to them, after checking the hours that overlap:
+
+    uv run --with s3fs python fetch_weather.py --start 2025-01 --end 2026-01 --append
 """
 
 import argparse
@@ -113,6 +115,14 @@ def load_month(period, raw_dir):
     return frame, ghi
 
 
+def append(old, new, name):
+    """`old` followed by the later hours of `new`. The two must overlap and agree."""
+    both = old.index.intersection(new.index)
+    if not len(both) or not np.allclose(old.loc[both], new.loc[both, old.columns], atol=1e-3, rtol=1e-5):
+        raise ValueError(f"{name}: the new hours do not continue the old ones")
+    return pd.concat([old, new.loc[new.index > old.index[-1], old.columns]])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default="2006-12")
@@ -121,6 +131,7 @@ def main():
     parser.add_argument("--files-parallel", type=int, default=32)
     parser.add_argument("--out", type=Path, default=HERE / "data/weather")
     parser.add_argument("--replace", action="store_true")
+    parser.add_argument("--append", action="store_true", help="add later hours to the files in --out")
     args = parser.parse_args()
     import s3fs
     fs = s3fs.S3FileSystem(anon=True)
@@ -153,12 +164,14 @@ def main():
         raise ValueError("Gaps in the hourly series")
     for state in points["state"].unique():
         path = args.out / f"era5ncar_{state}.parquet"
-        if path.exists() and not args.replace:
+        if path.exists() and not (args.replace or args.append):
             continue
         grp = points[points["state"] == state]
         frame = pd.DataFrame({var: raw[[f"{var}|{i}" for i in grp.index]].to_numpy() @ grp["weight"].to_numpy()
                               for var in ["temperature_2m", "dew_point_2m", "shortwave_radiation",
                                           "wind_speed_10m"]}, index=raw.index.rename("time"))
+        if args.append:
+            frame = append(pd.read_parquet(path), frame, state)
         frame.to_parquet(path)
     print(f"wrote {points['state'].nunique()} states, {raw.index[0]} to {raw.index[-1]}")
 
