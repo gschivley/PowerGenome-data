@@ -148,6 +148,29 @@ def test_scenario_rejects_typos(case):
         case(end_uses="planning_year,state,sector,end_use,stock\n2025,US,residential,coolng,2\n")
 
 
+@pytest.mark.parametrize("table, text", [
+    ("data_centers", "planning_year,state,capacity_mw,utilization\n2025,TX,10,1.2\n"),
+    ("data_centers", "planning_year,state,capacity_mw,cooling_efficiency\n2025,TX,10,0\n"),
+    ("data_centers", "planning_year,state,capacity_mw\n2025,TX,inf\n"),
+    ("data_centers", "planning_year,state,county,capacity_mw\n2025,TX,,10\n2025,TX,48001,5\n"),
+    ("data_centers", "planning_year,state,county,capacity_mw\n2025,US,48001,5\n"),
+    ("heating", "planning_year,state,heat_pump_efficiency\n2025,US,0\n"),
+    ("end_uses", "planning_year,state,sector,end_use,efficiency\n2025,US,residential,cooling,0\n")])
+def test_scenario_rejects_impossible_values(case, table, text):
+    with pytest.raises(ValueError, match="out of range|not both"):
+        case(**{table: text})
+
+
+def test_example_in_the_readme(case):
+    """The heat pump table in README.md: a ramp in Ohio, better heat pumps everywhere, nothing else."""
+    text = (Path(__file__).parent / "README.md").read_text()
+    rows = text[text.index("| planning_year | state | heat_pump_share |"):].split("\n\n")[0].split("\n")
+    h = case(heating="\n".join(",".join(x.strip() for x in r.strip("|").split("|")) for r in rows if "---" not in r))["heating"]
+    assert h.loc[("OH", 2025), "heat_pump_share"] < 0.1 and h.loc[("OH", 2050), "heat_pump_share"] == 0.6
+    assert (h.loc["TX", "heat_pump_share"] == 0.2).all()  # the reference's
+    assert h.loc[("OH", 2025), "heat_pump_efficiency"] == 1 and h.loc[("OH", 2050), "heat_pump_efficiency"] == 1.25
+
+
 def test_heat_pumps_add_load_in_gas_states_and_save_in_resistance_states():
     import scenario
     row = {"heat_pump_efficiency": 1.0}
@@ -306,6 +329,17 @@ def test_data_center_growth_follows_the_pipeline_and_keeps_the_national_total(pi
     assert np.allclose(data_centers.site_growth(it, 0.5), it / 2)
 
 
+def test_data_center_electricity_follows_the_forecast_while_plant_improves(pipeline):
+    it, years = pd.Series({"TX": 10.0, "OH": 20, "VT": 10}), [2025, 2030, 2040, 2050]
+    old, new = pd.Series({"TX": 1.5, "OH": 1.4, "VT": 1.3}), pd.Series({"TX": 1.2, "OH": 1.1, "VT": 1.1})
+    growth = [1.0, 1.3, 2.0, 3.4]
+    path = data_centers.grow_energy(it, growth, years, old, new)
+    energy = [sum(path.loc[s, y] * (e * new[s] + (1 - e) * old[s])
+                  for s in it.index for e in [data_centers.efficient_share(path.loc[s], years)[i]]) for i, y in enumerate(years)]
+    assert np.allclose(energy, np.array(growth) * (it * old).sum(), rtol=1e-6)
+    assert np.allclose(path[2025], it) and path[2050].sum() > 3.4 * it.sum()  # more computing for the same electricity
+
+
 def test_counties_add_up_to_the_state(pipeline):
     assert data_centers.by_county("TX", 40, 10).to_dict() == {"48001": 10, "48003": 30}
     assert data_centers.by_county("TX", 5, 10).to_dict() == {"48001": 5}  # shrinking
@@ -325,6 +359,33 @@ def test_state_sites_are_split_without_changing_the_load(pipeline):
     assert (none.sum(axis=1) == 0).all() and len(none) == len(w)
     mine, _ = project.data_center_load("TX", pd.DataFrame([row], ["48301"]), w, 10)
     assert mine.to_dict() == {"48301": 40}
+
+
+def test_idle_data_centers_have_no_load(pipeline):
+    import project
+    w = pd.DataFrame({"t": [0.0, 35], "twb": [-1.0, 25]})
+    row = {"capacity_mw": 500.0, "utilization": 0.0, "evaporative_share": 0.4, "cooling_efficiency": 1.0, "efficient_share": 0.0}
+    for county in ("", "48001"):
+        it, cooling = project.data_center_load("TX", pd.DataFrame([row], [county]), w, 10)
+        assert it.sum() == 0 and (cooling.sum(axis=1) == 0).all() and cooling.notna().all().all()
+
+
+def test_old_projections_are_refused(tmp_path, monkeypatch):
+    import json
+    import project
+    monkeypatch.setattr(project.c, "HERE", tmp_path)
+    (tmp_path / "factors.csv").write_text("1")
+    runs = [tmp_path / x for x in "abc"]
+    for r in runs:
+        r.mkdir()
+    for r in runs[:2]:
+        (r / project.RECORD).write_text(json.dumps({"inputs": {"factors.csv": project.digest(tmp_path / "factors.csv")}}))
+    project.check(runs[0])
+    (tmp_path / "factors.csv").write_text("2")
+    with pytest.raises(ValueError, match="factors.csv"):
+        project.check(runs[1])
+    with pytest.raises(FileNotFoundError):
+        project.check(runs[2])
 
 
 def test_efficient_sites_come_with_growth_and_replacement(case):
@@ -518,6 +579,42 @@ def test_sensitivity_changes_shape_at_equal_energy():
     assert np.isclose((r * h)[year].sum(), h[year].sum())
 
 
+def test_draws_follow_each_drivers_own_range():
+    pytest.importorskip("matplotlib")
+    import sensitivity
+    d = sensitivity.Driver
+    drivers = {"even": d(None, None, "", "", 1, 1), "long high side": d(None, None, "", "", 1, 3),
+               "no low case": d(None, None, "", "", 0, 5), "Calibration year": d(None, None, "", "", 1, 0)}
+    a = sensitivity.amounts(drivers, 40000, np.random.default_rng(0))
+    assert a.min() >= 0 and a.max() <= 1
+    assert (a[:, 0::2] * a[:, 1::2] == 0).all()  # a draw goes one way
+    assert np.allclose((a[:, 1::2][:, :3] > 0).mean(axis=0), [0.5, 0.75, 1.0], atol=0.01)
+    assert set(a[:, 6]) == {0, 1} and abs(a[:, 6].mean() - 0.5) < 0.01
+
+
+def test_efficiency_acts_on_all_data_centers():
+    """Data centers half as large again, with cooling and losses doubled from 20 to 40 MW."""
+    pytest.importorskip("matplotlib")
+    import sensitivity
+    d = sensitivity.Driver
+    x = np.ones(3)
+    drivers = {"Data center energy": d(-60 * x, 60 * x, "", "", 0.5, 0.5), "Data center efficiency": d(-10 * x, 20 * x, "", "", 0.5, 0.5)}
+    out = sensitivity.moved(120 * x, drivers, np.array([[0, 1, 0, 1], [1, 0, 1, 0], [0, 1, 0, 0]]))
+    assert np.allclose(out, [[1.5 * 140, 0.5 * 110, 180]])
+
+
+def test_load_factor_is_a_fraction():
+    import compare_reeds as r
+    index = pd.date_range("2016-01-01 07:00", periods=8760, freq="h", tz="UTC")
+    load = pd.DataFrame({"TX": np.where(np.arange(8760) % 2, 1000.0, 3000.0)}, index)
+    year = r.year_of
+    r.year_of = lambda i: np.full(len(i), 2016)
+    try:
+        assert np.isclose(r.describe(load, "x", 2050)[0]["load_factor"], 2 / 3)
+    finally:
+        r.year_of = year
+
+
 def test_eer_clock(tmp_path, monkeypatch):
     """Weather years from 2016 move one hour more than the record says; every year keeps all its hours."""
     h5py = pytest.importorskip("h5py")
@@ -573,7 +670,7 @@ def test_document_links():
             file, _, anchor = link.partition("#")
             target = (doc.parent / file).resolve() if file else doc
             assert target.exists(), f"{doc.name}: {link}"
-            assert not anchor or anchor in anchors(target), f"{doc.name}: {link}"
+            assert not anchor or re.fullmatch(r"L\d+(-L\d+)?", anchor) or anchor in anchors(target), f"{doc.name}: {link}"
 
 
 @pytest.fixture
@@ -593,6 +690,30 @@ def test_correction_skips_more_than_the_score(one_outage):
     assert me[0] == 4000 - outages.BEFORE and me[-1] == 4009 + outages.AFTER and len(me) == me[-1] - me[0] + 1
     assert skip["OH"].sum() == 1 and not mask["OH"].any()  # 1% out is scored but not learned from
     assert skip["TX"].any() and skip.loc[pd.Timestamp("2023-09-06 23:00", tz="UTC"), "TX"]  # ERCOT's emergency
+
+
+def test_small_states_out_together_affect_a_region(monkeypatch):
+    """Two states with 3% of the load each: neither reaches 5% alone, both together do, for scoring and for the correction."""
+    index = outages.c.hours(2023)[:4]
+    share = pd.DataFrame({"total": 1.0}, ["ME", "NH", "MA"])
+    sales = pd.DataFrame({"residential": [3.0, 3.0, 94.0]}, share.index)
+    monkeypatch.setattr(benchmark.c, "annual_sales", lambda year: sales)
+    flags = pd.DataFrame({"ME": [True, True, False, False], "NH": [True, False, False, False],
+                          "MA": [False, False, True, False], "TX": True}, index)
+    assert benchmark.affected(flags, share, 2023).tolist() == [True, False, True, False]
+    sales.loc["NH"] = 2.0  # exactly 5% together
+    sales.loc["MA"] = 95.0
+    assert benchmark.affected(flags, share, 2023).tolist() == [True, False, True, False]
+
+
+def test_peak_measures():
+    index = pd.date_range("2023-01-01", periods=1000, freq="h", tz="UTC")
+    obs = pd.Series(np.arange(1000.0) + 1000, index)
+    s = benchmark.score(pd.DataFrame({"obs": obs, "model": 0.9 * obs, "masked": False}))
+    assert np.isclose(s["top100_%"], -10) and np.isclose(s["top100_hourly_%"], 10) and np.isclose(s["peak_%"], -10)
+    assert abs(s["top100_scaled_%"]) < 1e-9 and s["top100_shared"] == 100
+    s = benchmark.score(pd.DataFrame({"obs": obs, "model": obs.to_numpy()[::-1], "masked": False}, index))
+    assert s["top100_shared"] == 0
 
 
 def test_correction_does_not_learn_an_outage(monkeypatch):
@@ -659,3 +780,9 @@ def test_calibration_holds_heating_and_cooling_near_the_simulations(monkeypatch)
     assert same["base"] == pytest.approx(2, abs=0.05)
     more = fit(heating + 2 * cooling + 10)
     assert 1.3 < more["cooling"] < 2 and more["heating"] == pytest.approx(1, abs=0.25)
+
+
+def test_known_meter_faults_fall_in_known_zones():
+    zones = {a for parts, _, _ in eia930.REGIONS.values() for a in parts}
+    for area, windows in eia930.FAULTS.items():
+        assert area in zones and all(pd.Timestamp(a) < pd.Timestamp(z) for a, z in windows)

@@ -91,7 +91,7 @@ The output column `data_center_cooling` includes the fixed power losses, althoug
 
 | Case | National IT load | Where it goes |
 |---|---|---|
-| `aeo_data_centers` | Grows as AEO2025's commercial computing | 2023 load stays where it is. Growth follows DOE's list of projects: 90% of capacity under construction and 20% of planned capacity |
+| `aeo_data_centers` | Electricity for IT and cooling together grows as AEO2025's commercial computing | 2023 load stays where it is. Growth follows DOE's list of projects: 90% of capacity under construction and 20% of planned capacity |
 | Reference | A forecast of IT capacity by state in 2030, which is not in this repository | As in the forecast |
 | Your own | Capacity × utilization, by state or county | As in your table |
 
@@ -99,8 +99,17 @@ With AEO2025's growth, average over 17 weather years:
 
 | TWh | 2025 | 2035 | 2050 |
 |---|---|---|---|
-| IT | 130 | 208 | 420 |
-| Cooling and losses | 54 | 74 | 86 |
+| IT | 130 | 219 | 496 |
+| Cooling and losses | 54 | 77 | 99 |
+
+**Energy follows AEO, and efficiency decides how much of it is computing.** AEO's commercial total already includes data centers. The model takes 176 TWh times AEO's growth out of that total and puts the same amount back as its own data centers, so the commercial total
+stays AEO's. IT load is solved to match (`data_centers.grow_energy`):
+
+```math
+\sum_s I_{s,y}\,\overline{P}_{s,y} = g_y \sum_s I_{s,2023}\,\overline{P}_{s,2023}
+```
+
+$I$ is IT load, $\overline{P}$ average PUE and $g$ AEO's growth. As cooling improves, the same electricity runs more computing. A forecast of IT capacity, as in the reference, works the other way: IT load is given, and better cooling lowers the electricity.
 
 ### How equipment improves
 
@@ -117,14 +126,14 @@ With AEO2025's growth:
 
 | | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
 |---|---|---|---|---|---|---|
-| Share of IT load in efficient sites | 0% | 10% | 24% | 46% | 65% | 78% |
-| National PUE | 1.42 | 1.39 | 1.35 | 1.29 | 1.24 | 1.20 |
+| Share of IT load in efficient sites | 0% | 10% | 25% | 48% | 67% | 80% |
+| National PUE | 1.42 | 1.39 | 1.35 | 1.29 | 1.23 | 1.20 |
 
 National PUE stays above LBNL's 1.36 in 2030 here because AEO2025's data centers grow more slowly than LBNL's. Slower growth means fewer new sites.
 
 LBNL explains its falling average the same way: IT load is moving to sites with liquid cooling, and it does not expect the PUE of those sites to change much. EER assumes far more, 1.15 for the whole fleet by 2035.
 
-**Siting matters.** Compared with fixed 2023 shares, placing growth by projects moves 56 TWh to Texas in 2050 and takes 32 TWh from Virginia. The project pattern of February 2026 is held to 2050.
+**Siting matters.** Compared with fixed 2023 shares, placing growth by projects moves 70 TWh to Texas in 2050 and takes 40 TWh from Virginia. The project pattern of February 2026 is held to 2050.
 It does not bring states closer to EER, whose profiles have more load in Virginia and California.
 
 **Counties.** A state's IT load is split among counties: today's load by operating capacity, and growth by projects. `{state}_{year}_data_centers_by_county.parquet` has each county's hourly load. Cooling uses the state's weather.
@@ -136,7 +145,7 @@ It does not bring states closer to EER, whose profiles have more load in Virgini
 | Column | Meaning | Default |
 |---|---|---|
 | `capacity_mw` | IT capacity | From the reference |
-| `utilization` | Average IT load / IT capacity | From the reference; 0.5 with AEO2025's data centers |
+| `utilization` | Average IT load / IT capacity, 0 to 1 | From the reference; 0.5 with AEO2025's data centers |
 | `evaporative_share` | Share of IT load on evaporative cooling | 0.4 |
 | `cooling_efficiency` | Of fans, chillers and compressors, relative to the formulas above | 1 |
 | `efficient_share` | Share of IT load in new efficient sites. 0 keeps today's equipment, 1 gives PUE near 1.14 | Built up from growth and replacement |
@@ -150,7 +159,7 @@ This puts Virginia's data centers in two counties, with Loudoun's fleet moving o
 | 2050 | VA | 51107 | 12000 | 0.5 | 0 | 1.2 |
 | 2025 | VA | 51153 | 1000 | 0.5 | 0.4 | 1 |
 
-Rows for a state replace its total, so list all of its counties. The [README](../README.md#data-centers-in-the-reference) explains how to supply the reference's forecast.
+Rows for a state replace its total, so list all of its counties. A state cannot have both county rows and a row for the whole state. The [README](../README.md#data-centers-in-the-reference) explains how to supply the reference's forecast.
 
 ## Limits
 

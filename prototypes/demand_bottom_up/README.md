@@ -8,7 +8,7 @@ In practice, that means:
 
 - **Built from end uses.** Heating, cooling, vehicles, data centers and industry are modeled separately, so their growth changes the shape of demand as well as the total.
 - **Driven by weather.** Each planning year is run on the same 17 historical weather years (2007 to 2023), so demand can be paired with wind and solar for the same hours.
-- **All demand, served or not.** Load lost to storms and load shedding is included, because a planning model has to be able to meet it. The hourly correction never learns from those hours.
+- **All demand, served or not.** Load lost to storms and load shedding is included, because a planning model has to be able to meet it. The hourly correction does not learn from known events of this kind.
 - **Before rooftop solar.** PowerGenome treats rooftop solar as a separate resource.
 - **Easy to change.** Vehicles, heat pumps, home upgrades, data centers and efficiency are [editable tables](#planning-years-and-scenarios), by state.
 - **Tested.** Years that were not used for fitting are compared with metered load and with the EER profiles that ReEDS uses.
@@ -46,7 +46,8 @@ absolute error after removing the annual energy difference.
 The [hourly correction](docs/calibration.md#hourly-correction) learns from metered load, but never from storms, load shedding or conservation appeals.
 EER's hours are stamped late, so comparisons move most of them an hour earlier ([details](docs/calibration.md#eers-clock)).
 
-**2024 check.** No setting was fitted to 2024. The median correlation is 0.985, the shape error 3.8% and the top 100 hour miss 2.0%.
+**2024 check.** No setting was fitted to 2024. The median correlation is 0.985, the shape error 3.8% and the top 100 hour miss 1.6%.
+Without scaling to the year's energy, peaks miss by more: 3.5% on average over the top 100 hours in 2023 and 3.6% in 2024 ([all measures](WHITEPAPER.md#61-hourly-load)).
 The swing of the average national day is 1% too large in 2023 and 3% too large in 2024.
 
 **Model or correction?** Heating and cooling keep the energy that ResStock and ComStock simulate, changed nationally by −4% to +15% to match sales. The fitted parts matter more for hourly shape. [This page](docs/corrections.md) measures each step.
@@ -57,20 +58,20 @@ The swing of the average national day is 1% too large in 2023 and 3% too large i
 
 Colorado and California are scored against other load data, because their EIA-930 demand has faults. [Calibration and testing](docs/calibration.md#metered-load-used-for-tests) has the evidence, the treatment of outages and the test of the cooling level.
 
-**2025 to 2050 against the EER profiles published for ReEDS.** 48 states, at the meter, before rooftop
-solar, averages over 15 weather years. This model's rows use AEO2025's data center growth (`aeo_data_centers`),
+**2025 to 2050 against the EER profiles published for ReEDS.** 48 states and DC, at the meter, before rooftop
+solar, averages over 15 weather years. EER's Maryland includes DC, so this model's DC is counted there. This model's rows use AEO2025's data center growth (`aeo_data_centers`),
 not the model's reference, which has a data center forecast that is not in this repository:
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,057 | 5,878 | 982 | 820 |
-| This model, EER Current Policy stock | 4,077 | 6,878 | 1,102 | 1,064 |
+| This model, AEO2025 throughout | 4,067 | 5,980 | 995 | 832 |
+| This model, EER Current Policy stock | 4,087 | 6,981 | 1,115 | 1,076 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
 
-Similar totals hide different end uses. In 2050 this model has 453 TWh more transport, 336 TWh more
-industry and 419 TWh less data center load than the EER baseline. The
+Similar totals hide different end uses. In 2050 this model has 455 TWh more transport, 336 TWh more
+industry and 330 TWh less data center load than the EER baseline. The
 [full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
 It is private until its owner shares it.
 
@@ -107,24 +108,30 @@ uv run python caiso.py 2022 2023 2024    # California ISO's own load, 5-minute f
 uv run python fetch_buildings.py    # ResStock and ComStock state files (about 15 GB streamed)
 uv run python outages.py 2022 2023 2024
 uv run python build.py 2022 2023 2024    # data/load
-uv run python calibrate.py --fit 2022 --apply 2022 2023 2024   # data/load_calibrated
-uv run python correct.py --fit 2022 --factors 2022 --apply 2023 2024   # data/load_corrected, for the tests
+uv run python calibrate.py --fit 2022 --apply 2022 2023 2024   # data/load_calibrated/fit_2022, for the tests
+uv run python correct.py --fit 2022 --factors 2022 --apply 2023 2024   # data/load_corrected/fit_2022, for the tests
 uv run python correct_check.py      # the correction in storms and in extreme weather
 uv run python benchmark.py 2023 --load load
 uv run python benchmark.py 2023 --load load_calibrated
 uv run python benchmark.py 2023 --load load_corrected    # and 2024
-uv run --with matplotlib python plots.py
-uv run --with matplotlib python method_figures.py   # numbers and figures in METHODS.md and docs/; needs project.py output
 uv run python compare_reeds.py history   # EER profiles against 2023 load
-uv run python compare_reeds.py clock     # how late EER's hours are; needs project.py output
 uv run python cooling_check.py           # cooling against hot and mild days, 2022 and 2023
 uv run python corrections.py 2023        # model against correction, layer by layer; also 2024
 uv run python data_center_check.py       # data center cooling against measured sites
-uv run python compare_reeds.py future    # needs project.py output, below
+uv run --with matplotlib python plots.py
 uv run --with matplotlib python shape_check.py 2023 2024   # shape against EIA-930
-uv run --with matplotlib python shape_future.py     # shape from 2025 to 2050; needs project.py output
-uv run --with matplotlib python paper_tables.py     # tables and figures in WHITEPAPER.md
-uv run --with matplotlib python sensitivity.py      # 2050 ranges; needs aeo_data_centers and high_heat_pumps+aeo_data_centers
+```
+
+Then make the [projections](#scenarios). These read their output, and stop if it was made from other inputs than the current ones:
+
+```bash
+uv run python compare_reeds.py clock                       # how late EER's hours are
+uv run python compare_reeds.py future aeo_data_centers     # and each other scenario
+uv run --with matplotlib python method_figures.py          # numbers and figures in METHODS.md and docs/
+uv run --with matplotlib python shape_future.py            # shape from 2025 to 2050; also high_heat_pumps+aeo_data_centers and eer_current_policy+aeo_data_centers
+uv run --with matplotlib python paper_tables.py            # tables and figures in WHITEPAPER.md
+uv run --with matplotlib python sensitivity.py             # 2050 ranges
+uv run --with matplotlib python sensitivity.py combined    # adding effects up against full runs, about 5 minutes
 ```
 
 Projections use weather from 2007 to 2023; 2024 is a test year, and one of the three years behind their hourly correction. `fetch_weather.py` took 19 minutes for 13 months and matched
@@ -184,23 +191,30 @@ uv run python fetch_buildings.py --upgrade 4 --sectors res   # heat pump simulat
 uv run python fetch_buildings.py --upgrade 55 --sectors com  # the same for businesses, 17 GB
 uv run python fetch_buildings.py --upgrade 16 --sectors res  # insulated homes, 16 GB
 uv run python fetch_buildings.py --upgrade 9 --sectors res   # heat pump water heaters, 16 GB
-uv run python calibrate.py --fit 2023 --apply 2023           # multipliers used for projections
+uv run python calibrate.py --fit 2023                        # multipliers used for projections
 uv run python correct.py --fit 2022 2023 2024 --factors 2023  # hourly correction used for projections
 uv run python project.py --scenario aeo_data_centers         # data/projections/aeo_data_centers
+uv run python project.py --scenario aeo_data_centers --uncorrected
+uv run python project.py --scenario high_heat_pumps+aeo_data_centers
+uv run python project.py --scenario insulated_homes+aeo_data_centers
+uv run python project.py --scenario eer_current_policy+aeo_data_centers
 uv run python project.py                                     # the reference; needs a data center forecast, see above
 uv run python scenario.py my_case      # writes scenarios/my_case/*.csv filled with reference values
 uv run python project.py --scenario my_case                  # data/projections/my_case
 ```
 
-Keep only the rows you change. For example, this takes every state to 60% heat pumps by 2050, 25% more efficient than AEO's (`heating.csv`):
+Keep only the rows you change. For example, this takes Ohio from today's 6% of homes with heat pumps to 60% in 2050, and makes heat pumps in every state 25% more efficient than AEO's by 2050 (`heating.csv`):
 
 | planning_year | state | heat_pump_share | from_resistance | heat_pump_efficiency |
 |---|---|---|---|---|
 | 2025 | US | | | 1 |
-| 2050 | US | 0.6 | | 1.25 |
+| 2050 | US | | | 1.25 |
+| 2025 | OH | 0.0612 | | |
+| 2050 | OH | 0.6 | | |
 
-(A share given only for 2050 applies to every year, so add a 2025 row with today's share for a ramp;
-the exported table has each state's.)
+- **Give a start and an end.** The first and last rows extend to the ends of the period, so a share given only for 2050 applies to every year.
+- **Use a state's own rows for a ramp,** because today's share differs by state. The table that `scenario.py` writes has each one. A state's rows for a column replace the US rows, so the state needs its own end row too.
+- `scenarios/high_heat_pumps` does this for all states.
 
 | Table | What it sets | Details |
 |---|---|---|
@@ -216,8 +230,8 @@ the exported table has each state's.)
 
 Five scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 820 to 882 GW in 2050, about a
-third of the way to EER's IRA low case, and 15 states peak in winter instead of 7.
+today's share to 60% of homes in 2050: the national winter peak rises from 832 to 894 GW in 2050, about a
+third of the way to EER's IRA low case, and 14 states peak in winter instead of 7.
 
 `insulated_homes` refits 60% of homes with full insulation by 2050, against 19% in the reference. It lowers 2050 energy by
 102 TWh, the summer peak by 34 GW and the winter peak by 24 GW.
@@ -237,9 +251,9 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | EER IRA low |
 |---|---|---|---|
-| Energy, TWh | 5,878 | 6,878 | 6,451 |
-| Winter peak, GW | 820 | 1,064 | 992 |
-| Summer peak, GW | 982 | 1,102 | 1,004 |
+| Energy, TWh | 5,980 | 6,981 | 6,451 |
+| Winter peak, GW | 832 | 1,076 | 992 |
+| Summer peak, GW | 995 | 1,115 | 1,004 |
 | States that peak in winter | 7 | 24 | 29 |
 | Median state correlation with IRA low | 0.86 | 0.86 | |
 
@@ -254,14 +268,14 @@ ignored by git:
 uv run --with python-calamine python siting_case.py WORKBOOK.xlsx
 ```
 
-`scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error.
+`scenario.py` has the full rules. Misspelled states, end uses and columns stop with an error, and so do impossible values: an efficiency of zero, a utilization above 1, or rows for both a whole state and its counties.
 
 ## Assumptions to replace first
 
 Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#fitted-settings) has all of them in two tables. These matter most:
 
-- **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the 2050 summer peak would be 54 GW lower. EER's load responds to heat less than this model's by 2050: this model's
-  response is 1.08 times EER IRA low's in 2025 and 1.24 times in 2050, before the hourly correction, which lowers both by about 3%.
+- **Cooling growth** is AEO's: 17% for homes and 19% for businesses from 2023 to 2050, on constant weather. With none, the 2050 summer peak would be 56 GW lower. EER's load responds to heat less than this model's by 2050: this model's
+  response is 1.08 times EER IRA low's in 2025 and 1.22 times in 2050.
 - **Vehicle charging is unmanaged,** and its [temperature effect](docs/transport.md#temperature) uses typical published values, not a fit.
 - **Data center siting** follows [today's projects](docs/data_centers.md#2025-to-2050) through 2050. [Cooling](docs/data_centers.md#equations) is an engineering formula, and [how fast it improves](docs/data_centers.md#how-equipment-improves) after 2030 is assumed.
 - **Industry by state** rests on 2012 data and employment, and its [season](docs/industry.md#how-a-profile-is-built) does not depend on weather.

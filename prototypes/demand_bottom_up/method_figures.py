@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+import benchmark
 import build
 import calibrate
 import common as c
@@ -60,7 +61,7 @@ def warmer(w, by=1.0):
 
 def state_loads(state):
     """(calibrated 2023 load, the same 1 C warmer), MW by detailed end use."""
-    now = pd.read_parquet(c.DATA / f"load_calibrated/{YEAR}_{state}.parquet").astype(float)
+    now = pd.read_parquet(c.DATA / benchmark.FOLDERS["load_calibrated"] / f"{YEAR}_{state}.parquet").astype(float)
     index, warm = now.index, now.copy()
     models = {name: shapes.Response(sector, state) for sector, name in NAMES.items()}
     def loads(name):
@@ -113,7 +114,7 @@ def example(state="TX", when="2023-08-17 22:00"):
     raw, final = m.predict(index, raw=True)["cooling"], m.predict(index)["cooling"]
     growth = build.customers("residential").loc[YEAR, state] / build.customers("residential").loc[2018, state]
     factor = pd.read_csv(c.RESULTS / "factors_2022.csv", index_col=["state", "sector"]).loc[(state, "residential"), "cooling"]
-    result = pd.read_parquet(c.DATA / f"load_calibrated/{YEAR}_{state}.parquet").loc[when, "residential|cooling"]
+    result = pd.read_parquet(c.DATA / benchmark.FOLDERS["load_calibrated"] / f"{YEAR}_{state}.parquet").loc[when, "residential|cooling"]
     print(f"\n{state} {when}: {c.weather(state).loc[when, ['t', 'hr', 'ghi']].round(1).to_dict()}")
     print(f"response {raw[when]:,.0f} MW; after lag {final[when]:,.0f}; customers x{growth:.3f}; "
           f"calibration x{factor:.3f}; product {final[when] * growth * factor:,.0f}; file {result:,.0f}")

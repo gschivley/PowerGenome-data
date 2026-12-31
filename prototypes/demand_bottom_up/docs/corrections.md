@@ -71,12 +71,14 @@ Now they keep the simulations' energy, and the sales multipliers are held near 1
 | Building multipliers at a limit, 2023 fit | 22 of 294 | 4 of 294 |
 | Median change between the 2022 and 2023 fits, home / business heating | 12% / 15% | 3% / 8% |
 | Shape error 2023 / 2024, finished model | 3.5% / 3.7% | 3.4% / 3.8% |
-| Mean miss in the top 100 hours 2023 / 2024, finished model | 1.7% / 2.1% | 1.2% / 2.0% |
+| Mean miss in the top 100 hours 2023 / 2024, finished model | 1.7% / 2.1% | 1.2% / 1.6% |
 | Largest hourly correction in any state | Florida, × 1.39 | Vermont, × 1.24 |
+
+*The 2.1% includes a day of faulty readings in Rhode Island, which has since been [dropped](calibration.md#metered-load-used-for-tests). On the same readings the model now had 2.0%.*
 
 **Florida's cold load is the clearest gain.** The hourly correction used to raise it by 33% on average below 5 °C. It now raises it by 9%, because the model itself is close.
 
-**The simulations' cooling level has outside support.** On hot days against mild ones, simulated cooling changes load by 0.99 times what meters show in 2023. The sales multipliers raise that to 1.06, slightly too much, and the hourly correction brings it to 1.04 ([test](calibration.md#calibration-to-eia-sales)).
+**The simulations' cooling level has outside support.** On hot days against mild ones, simulated cooling changes load by 0.98 times what meters show in 2023. The sales multipliers raise that to 1.06, slightly too much, and the hourly correction brings it to 1.04 ([test](calibration.md#calibration-to-eia-sales)).
 
 Part of the better stability comes from the stronger pull toward 1, not from better data.
 

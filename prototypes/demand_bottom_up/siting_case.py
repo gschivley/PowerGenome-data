@@ -70,7 +70,7 @@ def write(path, t, note):
 if __name__ == "__main__":
     aeo = scenario.aeo_data_centers()
     write(scenario.FOLDER / "aeo_data_centers/data_centers.csv", aeo,
-          "AEO2025 Reference growth in commercial computing, placed by projects under construction and planned.")
+          "Electricity for IT and cooling grows as AEO2025 Reference's commercial computing, placed by projects under construction and planned.")
     if len(sys.argv) > 1:
         gw, today = capacity(sys.argv[1]), capacity_2025(aeo)
         write(scenario.BASELINE, table(gw["lower"], today), "Lower forecast of IT capacity in 2030.")

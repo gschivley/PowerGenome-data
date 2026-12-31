@@ -4,7 +4,9 @@ AEO2025 Reference starts in 2024. `national(year)` moves the 2024 values to anot
 degree days (space conditioning) and EIA customer counts (everything else in buildings).
 """
 
+import hashlib
 import json
+import os
 import re
 import zipfile
 from functools import lru_cache
@@ -47,18 +49,23 @@ IND = {
 OTHER_MANUFACTURING = "313 314 315 316 321 323 326 3271 3274 3279 3314 3315 337 339"
 
 
+AEO_SERIES = (r"Residential : Electricity : |Commercial : Purchased Electricity : |"
+              r"Purchased Electricity|Transportation Energy Use|Total Vehicle Stock|"
+              r"Freight : Truck Stock : Use : |Energy Use : \w+ : Electricity, |Degree Days|Main Space Heaters|"
+              r"Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic|"
+              r"Building Shell Efficiency Index|Stock Average Efficiency : Water Heaters : Electric")
+
+
 @lru_cache(maxsize=None)
 def aeo_table():
     """AEO2025 Reference series used here: rows (name, units), one column per year."""
-    cache = c.DATA / "aeo_reference.parquet"
+    source = c.RAW / "aeo/AEO2025.zip"
+    # The name changes with the series wanted and with the download, so an old copy is never read.
+    key = hashlib.sha256(f"{AEO} {AEO_SERIES} {source.stat().st_size} {source.stat().st_mtime_ns}".encode()).hexdigest()[:8]
+    cache = c.DATA / f"aeo_reference_{key}.parquet"
     if not cache.exists():
-        keep = re.compile(r"Residential : Electricity : |Commercial : Purchased Electricity : |"
-                          r"Purchased Electricity|Transportation Energy Use|Total Vehicle Stock|"
-                          r"Freight : Truck Stock : Use : |Energy Use : \w+ : Electricity, |Degree Days|Main Space Heaters|"
-                          r"Commercial : Nonmarketed Renewable Fuels : Solar Photovoltaic|"
-                          r"Building Shell Efficiency Index|Stock Average Efficiency : Water Heaters : Electric")
-        rows = {}
-        with zipfile.ZipFile(c.RAW / "aeo/AEO2025.zip").open("AEO2025.txt") as f:
+        keep, rows = re.compile(AEO_SERIES), {}
+        with zipfile.ZipFile(source).open("AEO2025.txt") as f:
             for line in f:
                 if AEO.encode() not in line[:80]:
                     continue
@@ -68,7 +75,9 @@ def aeo_table():
                     rows[name, d["units"]] = {str(y): v for y, v in d["data"]}
         table = pd.DataFrame(rows).T.apply(pd.to_numeric, errors="coerce")
         table.index.names = ["name", "units"]
-        table.reset_index().to_parquet(cache)
+        part = cache.with_suffix(f".{os.getpid()}.part")  # renamed when whole: runs may start side by side
+        table.reset_index().to_parquet(part)
+        part.rename(cache)
     return pd.read_parquet(cache).set_index(["name", "units"])
 
 

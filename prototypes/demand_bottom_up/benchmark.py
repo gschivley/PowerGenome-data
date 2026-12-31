@@ -25,11 +25,16 @@ SOLAR = "solar|small_scale"
 EV_HOME = 0.8  # share of light-duty charging billed as residential, the rest commercial
 
 
+TEST_FIT = 2022  # tests read loads fitted on this year; other fits have their own folders
+FOLDERS = {f: f"{f}/fit_{TEST_FIT}" for f in ("load_calibrated", "load_corrected")}
+PART = 0.05  # share of a region's load that must be affected by an event for the region's hour to be left out
+
+
 def load(year, folder="load"):
-    """Demand by state, plus rooftop solar (negative) as SOLAR. The files hold demand only; metered load
+    """Demand by state from data/`folder` (see FOLDERS), plus rooftop solar (negative) as SOLAR. The files hold demand only; metered load
     and EIA sales are net of rooftop solar, so comparing with them needs it."""
     out = {}
-    for f in sorted((c.DATA / folder).glob(f"{year}_*.parquet")):
+    for f in sorted((c.DATA / FOLDERS.get(folder, folder)).glob(f"{year}_*.parquet")):
         df = pd.read_parquet(f).astype(float)
         out[f.stem[-2:]] = df.assign(**{SOLAR: -build.solar(year, f.stem[-2:], df.index)})
     return out
@@ -168,6 +173,13 @@ def monthly(loads, year):
     return pd.concat(rows)
 
 
+def affected(flags, share, year):
+    """Hours in which the flagged states of a region (`share` as from eia930.region) make up PART or more of its load.
+    States weigh by their sales inside the region, so every model is scored, and corrected, on the same hours."""
+    weight = share["total"] * c.annual_sales(year).sum(axis=1).reindex(share.index)
+    return flags[list(share.index)].mul(weight / weight.sum()).sum(axis=1) >= PART - 1e-9
+
+
 def hourly(loads, year, regions=None):
     """Observed and modelled MW by region with the outage mask, for regions whose states are built."""
     mask = outages.mask(year)
@@ -177,14 +189,14 @@ def hourly(loads, year, regions=None):
         if set(share.index) - set(loads):
             continue
         model = sum(busbar(metered(loads[s], s, year, k)) for s, k in share.iterrows())
-        weight = pd.Series({s: k["total"] * loads[s].sum(axis=1).mean() for s, k in share.iterrows()})
-        # A region's hour is dropped when states with at least 5% of its load are affected.
-        bad = mask[list(weight.index)].mul(weight / weight.sum()).sum(axis=1) >= 0.05
-        out[name] = pd.DataFrame({"obs": obs, "model": model, "masked": bad})
+        out[name] = pd.DataFrame({"obs": obs, "model": model, "masked": affected(mask, share, year)})
     return out
 
 
 def score(d):
+    """Scores over the hours that are not masked. The top 100 are the hours of highest metered load. `top100_%` is the error of
+    their mean, `top100_scaled_%` the same once the year's energy matches, `top100_hourly_%` the mean absolute error hour by
+    hour, and `top100_shared` how many of them are also among the model's own top 100."""
     d = d[~d["masked"]].dropna()
     o, m = d["obs"], d["model"]
     shape = m * o.mean() / m.mean()
@@ -195,8 +207,17 @@ def score(d):
             "nrmse_%": 100 * ((m - o) ** 2).mean() ** 0.5 / o.mean(),
             "shape_nrmse_%": 100 * ((shape - o) ** 2).mean() ** 0.5 / o.mean(),
             "peak_%": 100 * (m.max() / o.max() - 1), "top100_%": 100 * (m[top].mean() / o[top].mean() - 1),
+            "top100_scaled_%": 100 * (shape[top].mean() / o[top].mean() - 1),
+            "top100_hourly_%": 100 * (m[top] / o[top] - 1).abs().mean(),
+            "top100_shared": len(top.intersection(m.nlargest(100).index)),
             "load_factor": o.mean() / o.max(), "model_LF": m.mean() / m.max(),
             "masked_h": np.nan}
+
+
+def peak_errors(t):
+    """How well peaks are met, over regions."""
+    size = ["top100_scaled_%", "top100_%", "top100_hourly_%", "peak_%"]
+    return pd.concat([t[size].abs().mean().add_prefix("mean abs "), t[["top100_shared"]].median().add_prefix("median ")])
 
 
 def summary(year, folder="load", show=True):
@@ -219,6 +240,7 @@ def summary(year, folder="load", show=True):
         print("state totals: MAPE %.1f%%" % (100 * (t.model / t.eia - 1).abs().mean()),
               "| monthly totals: MAPE %.1f%%" % (100 * (tot.model / tot.eia - 1).abs().mean()))
         print(table.round(2).to_string())
+        print(peak_errors(table).round(2).to_string())
     return mon, table, hrs
 
 

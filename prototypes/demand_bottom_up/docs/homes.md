@@ -122,7 +122,7 @@ $L$ is the load grown as in AEO, and $q_0$ the reference share, chosen so that r
 | Fully insulated, or the equivalent in smaller steps | 1% | 5% | 12% | 19% |
 | Heat pump water heaters, of homes with electric tanks | 6% | 39% | 71% | 74% |
 
-**Effect on 2050,** with AEO2025 data centers: the national summer peak is 5.5 GW lower (982 GW) and the winter peak 1.4 GW higher (820 GW) than if these shapes had stayed as they are today. Energy is the same.
+**Effect on 2050,** with AEO2025 data centers: the national summer peak is 5.5 GW lower (995 GW) and the winter peak 1.4 GW higher (832 GW) than if these shapes had stayed as they are today. Energy is the same.
 
 A scenario with more insulated homes also lowers heating, by the same share in every hour. `insulated_homes` takes 60% of homes to full insulation by 2050. Against the reference's 19%, that lowers energy by 102 TWh, the summer peak by 34 GW and the winter peak by 24 GW.
 

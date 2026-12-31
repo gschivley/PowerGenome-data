@@ -2,7 +2,7 @@
 
     uv run python project.py [--scenario my_case]
 
-Needs data/load/scale_2023.json (build.py), results/factors_2023.csv (calibrate.py --fit 2023 --apply 2023) and
+Needs data/load/scale_2023.json (build.py), results/factors_2023.csv (calibrate.py --fit 2023) and
 data/correction/2022_2023_2024.parquet (correct.py --fit 2022 2023 2024 --factors 2023).
 
 1. The calibrated 2023 model is run on every weather year. Only the weather and the calendar change.
@@ -27,8 +27,10 @@ weather years in sequence, before rooftop solar (a generator, not negative load)
 """
 
 import argparse
+import hashlib
 import json
 import os
+import subprocess
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 
@@ -49,6 +51,7 @@ WEATHER_YEARS = range(2007, 2024)
 PLANNING_YEARS = scenario.PLANNING_YEARS
 BASE = 2023
 CORRECTION = "2022_2023_2024"  # years of metered load it was learned from
+RECORD = "run.json"  # code version and inputs of a finished run
 OUT, TMP = c.DATA / "projections", c.DATA / "projection_base"
 DIVISION_NAMES = {1: "New England", 2: "Middle Atlantic", 3: "East North Central",
                   4: "West North Central", 5: "South Atlantic", 6: "East South Central",
@@ -251,10 +254,11 @@ def data_center_load(state, sites, weather, now):
         mw = r["capacity_mw"] * r["utilization"]
         split = data_centers.by_county(state, mw, now)
         sites = pd.DataFrame([r] * len(split), split.index)
-        sites["capacity_mw"] = split / r["utilization"]
+    else:
+        split = sites["capacity_mw"] * sites["utilization"]
     it, cooling = {}, {}
     for county, r in sites.iterrows():
-        it[county] = r["capacity_mw"] * r["utilization"]
+        it[county] = split[county]
         cooling[county] = it[county] * (data_centers.pue(
             weather, r["evaporative_share"], r["cooling_efficiency"], r["efficient_share"]) - 1)
     return pd.Series(it), pd.DataFrame(cooling)
@@ -316,15 +320,54 @@ def second_pass(args):
         light_twh = evs["light_duty_vehicles"] * evs["kwh_per_vehicle"] / 1e9
         out["ev_light_duty"] = charge * light_twh * 1e6 / 8766 / penalty
         out["ev_trucks_buses"] = cold * trucks.load(truck_shapes, case["trucks"].loc[y]) / penalty
+        bad = out.columns[~np.isfinite(out).all()]  # sums would hide missing values
+        if len(bad):
+            raise ValueError(f"{state} {y}: missing or infinite load in {list(bad)}")
         totals[y] = out.sum(axis=1).astype("float32")
         out.astype("float32").round(1).to_parquet(folder / f"{state}_{y}.parquet")
     return state, pd.DataFrame(totals)
+
+
+def inputs(name, corrected):
+    """Files that a run depends on and that change with a new fit or scenario."""
+    out = [c.DATA / f"load/scale_{BASE}.json", c.RESULTS / f"factors_{BASE}.csv", *sorted((c.HERE / "inputs").glob("*.csv"))]
+    if corrected:
+        out.append(c.DATA / f"correction/{CORRECTION}.parquet")
+    for n in name.split("+") if name else ():
+        out += sorted((scenario.FOLDER / n).glob("*.csv"))
+    # The private forecast matters only to runs without their own data centers.
+    own = any(p.name == "data_centers.csv" for p in out)
+    return [p for p in out if not (own and p == scenario.BASELINE)]
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def code_version():
+    """Git commit, with + if files have changed since."""
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=c.HERE, capture_output=True, text=True).stdout.strip()
+    return git("rev-parse", "--short", "HEAD") + ("+" if git("status", "--porcelain", "-uno", ".") else "")
+
+
+@lru_cache(maxsize=None)
+def check(folder):
+    """Stop if a projection is unfinished or was made from inputs that have changed since."""
+    if not (folder / RECORD).exists():
+        raise FileNotFoundError(f"{folder.name}: no finished projection; run project.py")
+    used = json.loads((folder / RECORD).read_text())["inputs"]
+    changed = [p for p, d in used.items() if not (c.HERE / p).exists() or digest(c.HERE / p) != d]
+    if changed:
+        raise ValueError(f"{folder.name} was made from other versions of {changed}; run project.py again")
 
 
 def run(name, workers, states=c.STATES, corrected=True):
     folder = OUT / ((name or "reference") + ("" if corrected else "_uncorrected"))
     folder.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(exist_ok=True)
+    (folder / RECORD).unlink(missing_ok=True)  # written last, so a run that stops half way has none
+    used = {str(p.relative_to(c.HERE)): digest(p) for p in inputs(name, corrected)}
     case, ref = scenario.load(name), scenario.load(need_data_centers=False)
     with ProcessPoolExecutor(workers) as pool:
         first = list(pool.map(first_pass, states))
@@ -342,6 +385,7 @@ def run(name, workers, states=c.STATES, corrected=True):
     wide = pd.concat({y: pd.DataFrame({s: totals[s][y] for s in states}) for y in PLANNING_YEARS},
                      names=["planning_year"])
     wide.round().astype("int32").reset_index().to_parquet(folder / "totals.parquet")
+    (folder / RECORD).write_text(json.dumps({"code": code_version(), "inputs": used}, indent=1))
 
 
 if __name__ == "__main__":

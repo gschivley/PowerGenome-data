@@ -85,10 +85,9 @@ def observed(loads, year, name, screen=outages.unfit):
         solar = solar - b.seen_solar(loads[s], s, year, k)
         lost = lost + b.lost_energy(gross * k[list(b.SECTOR)], s, year).sum(axis=1)
     size = pd.Series({s: k["total"] * loads[s].sum(axis=1).mean() for s, k in share.iterrows()})
-    # As in benchmark.py, but any state with 5% of the region's load is enough, and the hour is lost whole.
-    big = size.index[size >= 0.05 * size.sum()]
     d = pd.DataFrame({"base": base, "rest": rest, "solar": solar, "lost": lost})
-    d["skip"] = screen(year)[list(big)].any(axis=1) | obs.isna()
+    # The rule that scoring uses, on the wider set of state-hours, so every hour left out of the score is left out here.
+    d["skip"] = b.affected(screen(year), share, year) | obs.isna()
     meter = obs * (1 - b.LOSS * (b.LOSS_FIXED + (1 - b.LOSS_FIXED) * obs / obs.mean()))
     ok = ~d["skip"]
     model = base + rest - solar - lost
@@ -150,8 +149,8 @@ if __name__ == "__main__":
     factor = by_state(fit(fitted), fitted)
     factor.astype("float32").to_parquet(OUT / f"{'_'.join(map(str, a.fit))}.parquet")
     print("multiplier over all hours\n", factor.stack().describe(percentiles=[.001, .01, .5, .99, .999]).round(3).to_string())
-    folder = c.DATA / "load_corrected"
-    folder.mkdir(exist_ok=True)
+    folder = c.DATA / f"load_corrected/fit_{'_'.join(map(str, a.fit))}"
+    folder.mkdir(parents=True, exist_ok=True)
     for y in a.apply:
         for s, df in loads[y].items():
             apply(df, factor[s]).drop(columns=b.SOLAR).astype("float32").to_parquet(folder / f"{y}_{s}.parquet")

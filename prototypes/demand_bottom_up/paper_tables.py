@@ -27,7 +27,7 @@ def accuracy():
     """2023 scores of this model and of EER's profiles by region."""
     t = pd.read_csv(c.RESULTS / "reeds_history.csv", header=[0, 1], index_col=0)
     e = pd.read_csv(c.RESULTS / "hourly_load_corrected_2023.csv", index_col=0)
-    out = pd.DataFrame({(k, m): t[k, label] for k in ("corr", "shape_nrmse_%", "top100_%")
+    out = pd.DataFrame({(k, m): t[k, label] for k in ("corr", "shape_nrmse_%", "top100_scaled_%")
                         for m, label in (("model", "load_corrected"), ("EER", "EER 2021/2025"))})
     out.insert(0, ("GW", ""), e["avg_GW"].reindex(out.index))
     out.insert(1, ("energy_%", "model"), e["energy_%"].reindex(out.index))
@@ -90,10 +90,10 @@ if __name__ == "__main__":
     alone = a.drop(index=list(INSIDE))
     for label, t in (("all 26", a), ("24 that do not overlap", alone)):
         print(label, "\n", t.median().round(3).to_string())
-        print("mean |top 100|", t["top100_%"].abs().mean().round(2).to_dict(),
+        print("mean |top 100|", t["top100_scaled_%"].abs().mean().round(2).to_dict(),
               "| model better: corr", (t["corr", "model"] > t["corr", "EER"]).sum(),
               "shape", (t["shape_nrmse_%", "model"] < t["shape_nrmse_%", "EER"]).sum(),
-              "top 100", (t["top100_%", "model"].abs() < t["top100_%", "EER"].abs()).sum())
+              "top 100", (t["top100_scaled_%", "model"].abs() < t["top100_scaled_%", "EER"].abs()).sum())
         gw = t["GW", ""]
         print("load-weighted corr", {m: round((t["corr", m] * gw).sum() / gw.sum(), 3) for m in ("model", "EER")},
               "shape", {m: round((t["shape_nrmse_%", m] * gw).sum() / gw.sum(), 2) for m in ("model", "EER")})

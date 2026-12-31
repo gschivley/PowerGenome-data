@@ -29,7 +29,7 @@ data_centers.csv  county                 5-digit FIPS or any label; blank = whol
                                          state replace that state's total, so list all its counties.
                                          A whole state is split among counties by data_centers.by_county
                   capacity_mw            IT capacity
-                  utilization            average IT load / IT capacity
+                  utilization            average IT load / IT capacity, 0 to 1
                   evaporative_share      share of IT load on evaporative cooling; the rest is air cooled
                   cooling_efficiency     of fans, chillers and compressors (not power conversion)
                   efficient_share        share of IT load in new, efficient sites; the reference builds it up with
@@ -129,12 +129,16 @@ def _reference_heating(year):
 
 
 def aeo_data_centers():
-    """AEO2025's national growth, placed by the project pipeline."""
+    """IT load for which data centers' electricity, IT and cooling together, grows as AEO2025's commercial computing on
+    average weather. project.use_growth takes that same energy out of AEO's commercial total. Placed by the pipeline."""
     import project
     it = data_centers.it_load(project.BASE)
-    return pd.concat({y: pd.DataFrame({
-        "capacity_mw": data_centers.site_growth(it, project.data_center_growth(y)) / UTILIZATION,
-        "utilization": UTILIZATION}) for y in PLANNING_YEARS}, names=["planning_year", "state"])
+    w = {s: c.weather(s).reindex(project.weather_index()) for s in c.STATES}
+    old, new = (pd.Series({s: data_centers.pue(w[s], efficient=e).mean() for s in c.STATES}) for e in (0.0, 1.0))
+    growth = [project.data_center_growth(y) for y in PLANNING_YEARS]
+    path = data_centers.grow_energy(it, growth, PLANNING_YEARS, old, new)
+    return pd.concat({y: pd.DataFrame({"capacity_mw": path[y] / UTILIZATION, "utilization": UTILIZATION})
+                      for y in PLANNING_YEARS}, names=["planning_year", "state"])
 
 
 def _reference_data_centers():
@@ -145,6 +149,7 @@ def _reference_data_centers():
         t = pd.read_csv(BASELINE, comment="#", keep_default_na=False).set_index(index.names).astype(float)
         if t.index.has_duplicates or not index.isin(t.index).all():
             raise ValueError(f"{BASELINE}: needs one row for every state and planning year")
+        _check(t, ["capacity_mw", "utilization"], BASELINE)
         t = t.loc[index]
     return t.assign(county="", evaporative_share=data_centers.EVAP_SHARE, cooling_efficiency=1.0,
                     efficient_share=np.nan).reset_index()
@@ -173,6 +178,15 @@ def reference():
     return tables
 
 
+def _check(t, values, path):
+    """Stop on values that cannot be: blanks are fine."""
+    for v in values:
+        x = t[v].dropna()
+        most = 1 if "share" in v or v in ("from_resistance", "utilization") else np.inf
+        if (x < 0).any() or (x > most).any() or np.isinf(x).any() or ("efficiency" in v and (x == 0).any()):
+            raise ValueError(f"{path}: {v} out of range")
+
+
 def _read(name, table):
     folders = [FOLDER / n for n in name.split("+")]
     for folder in folders:
@@ -194,6 +208,9 @@ def _read(name, table):
         raise ValueError(f"{path}: unknown states {sorted(bad)}")
     if table == "data_centers":
         t["county"] = t.get("county", "")
+        blank = t["county"] == ""
+        if (~blank & t["state"].isin([*t.loc[blank, "state"], "US"])).any():
+            raise ValueError(f"{path}: a state needs rows for the whole state or for counties, not both; US rows take no county")
     if table == "end_uses":
         known = {(s, u) for s, uses in END_USES.items() for u in [*uses.split(), "all"]}
         wrong = set(zip(t["sector"], t["end_use"])) - known
@@ -201,8 +218,7 @@ def _read(name, table):
             raise ValueError(f"{path}: unknown end uses {sorted(wrong)}")
     for v in VALUES[table]:
         t[v] = pd.to_numeric(t[v]) if v in t else np.nan
-        if (t[v] < 0).any() or ("share" in v or v == "from_resistance") and (t[v] > 1).any():
-            raise ValueError(f"{path}: {v} out of range")
+    _check(t, VALUES[table], path)
     if t.duplicated(["planning_year", "state", *KEYS.get(table, [])]).any():
         raise ValueError(f"{path}: duplicate rows")
     return t

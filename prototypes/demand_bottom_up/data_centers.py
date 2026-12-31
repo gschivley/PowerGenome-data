@@ -5,7 +5,7 @@ divided by the modelled annual PUE of that state, so hot states get more cooling
 
 Growth after 2023 goes to states and counties in proportion to projects under construction and planned in
 DOE's Speed to Power data (`pipeline`), counting 90% of the first and 20% of the second, while the 2023 load
-stays where it is. The national total is AEO's: the pipeline only says where.
+stays where it is. The national electricity, IT and cooling together, is AEO's (`grow_energy`): the pipeline only says where.
 
 Two cooling systems, each a share of IT load that can vary by state and year:
 - air:  air-cooled chillers or DX, half with economizers. COP falls with dry-bulb temperature.
@@ -123,11 +123,27 @@ def site_growth(it, growth):
     return it + (growth - 1) * it.sum() * added / added.sum()
 
 
+def grow_energy(it, growth, years, old, new):
+    """IT MW by year and state for which facility energy, IT and cooling together, grows by `growth` (one factor a year).
+    `old` and `new` are each state's average PUE of today's and of efficient plant. As plant improves, the same
+    electricity runs more computing, so IT grows faster than energy."""
+    growth = np.asarray(growth, float)
+    target, factor = growth * (it * old).sum(), growth.copy()
+    for _ in range(100):
+        path = pd.DataFrame({y: site_growth(it, f) for y, f in zip(years, factor)})
+        share = pd.DataFrame({s: efficient_share(path.loc[s], years) for s in it.index}, index=years).T
+        energy = (path * (share.mul(new, axis=0) + (1 - share).mul(old, axis=0))).sum().to_numpy()
+        if np.allclose(energy, target, rtol=1e-7, atol=0):
+            return path
+        factor = factor * target / energy
+    raise ArithmeticError("data center energy did not settle")
+
+
 def by_county(state, mw, now):
     """Split a state's IT MW: today's (`now`) by operating capacity, the rest by the pipeline.
     States without load or county data return one row without a county."""
     p = pipeline()
-    if mw == 0 or state not in p.index.get_level_values("state"):
+    if mw <= 0 or state not in p.index.get_level_values("state"):
         return pd.Series({"": mw})
     p = p.loc[state]
     both = p.sum(axis=1)

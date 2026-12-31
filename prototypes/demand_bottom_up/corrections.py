@@ -58,7 +58,7 @@ def score(loads, year):
     m = b.monthly(loads, year).query("sector in ['residential', 'commercial']")
     a = m.groupby(["state"]).sum()
     t = pd.DataFrame({k: b.score(v) for k, v in b.hourly(loads, year).items()}).T
-    return {"corr": t["corr"].median(), "shape_error": t["shape_nrmse_%"].median(), "top100": t["top100_%"].abs().mean(),
+    return {"corr": t["corr"].median(), "shape_error": t["shape_nrmse_%"].median(), "top100_scaled": t["top100_scaled_%"].abs().mean(),
             "energy_error": t["energy_%"].abs().median(), "state_year_error": 100 * (a["model"] / a["eia"] - 1).abs().mean(),
             "state_month_error": 100 * (m.groupby(["state", "month"]).sum().pipe(lambda x: x["model"] / x["eia"]) - 1).abs().mean()}
 

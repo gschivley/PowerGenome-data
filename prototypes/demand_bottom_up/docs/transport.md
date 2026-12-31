@@ -100,7 +100,7 @@ The [README](../README.md#planning-years-and-scenarios) shows how.
 
 ## Limits
 
-- **No managed charging, vehicle-to-grid supply or price response.** Spreading car charging evenly over the day would lower the 2050 summer peak by 14 GW and the winter peak by 23 GW.
+- **No managed charging, vehicle-to-grid supply or price response.** Spreading car charging evenly over the day would lower the 2050 summer peak by 14 GW and the winter peak by 25 GW.
 - **Trucks have the cars' temperature effect,** and their weekends come from counts in two states.
 - **On-road charging has no hourly data.** It follows traffic. Half of long-haul energy is assumed to be charged on the road; anything from none to all of it moves the 2050 winter peak of `eer_current_policy` by about 10 GW.
 - **Weekend truck activity** 30% higher or lower moves the same peak by about 7 GW.

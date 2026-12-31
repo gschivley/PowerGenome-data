@@ -41,6 +41,9 @@ REGIONS = {
 }
 
 
+# Readings that are wrong for a known period, UTC, start inclusive, end exclusive. Rhode Island's load jumps by 0.6 GW, half as much
+# again, at midnight on 15 July 2024 and drops back at the next midnight. No other zone of New England changes.
+FAULTS = {"ISNE:4005": [("2024-07-15 04:00", "2024-07-16 04:00")]}
 SECTORS = {"residential": "Megawatthours", "commercial": "Megawatthours.1", "industrial": "Megawatthours.2",
            "transportation": "Megawatthours.3", "total": "Megawatthours.4"}
 
@@ -136,6 +139,9 @@ def areas(year):
     # counts batteries charging as demand (2 GW at midday in 2023). Its own load has neither problem.
     t["CISO"] = pd.read_csv(c.RAW / f"caiso/{year}.csv", index_col=0, parse_dates=True)["demand"].reindex(t.index)
     t["PSCO"] = ferc714.psco(year)  # its EIA-930 demand has worse faults; see ferc714.py
+    for area, windows in FAULTS.items():
+        for start, end in windows:
+            t.loc[(t.index >= pd.Timestamp(start, tz="UTC")) & (t.index < pd.Timestamp(end, tz="UTC")), area] = np.nan
     t = t.apply(clean)
     # Rockland Electric (2% of New Jersey) reads 148 MW in every hour it reports, so its gaps lose nothing.
     t["PJM:RECO"] = 148.0

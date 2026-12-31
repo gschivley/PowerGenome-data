@@ -5,7 +5,7 @@
     uv run python compare_reeds.py future [SCENARIO]    # 2025-2050, three EER cases
 
 EER's profiles are end-use load at the meter, before rooftop solar, stamped at the end of each hour in
-UTC-6; 48 states without DC. That is what the record says, but weather years 2016 to 2023 are one hour later
+UTC-6; 48 states, with DC inside Maryland (its 2023 load is 1.23 times Maryland's sales, but 1.04 times those of both). The clock is what the record says, but weather years 2016 to 2023 are one hour later
 still: moved an hour earlier, the median 2023 correlation with metered load is 0.987 instead of 0.957. `eer` makes
 that move. Weather years 2007 to 2013 run from about 2 hours early to 2 hours late against this model, depending on
 the state, and are left as published; `clock` measures both. This model's projections are on the same basis and are
@@ -25,6 +25,7 @@ import build
 import common as c
 import eia930
 import outages
+import project
 from scenario import PLANNING_YEARS
 
 CASES = {"Baseline_AEO2023": "EER baseline (AEO2023)", "IRAlow": "EER IRA low (ReEDS default)",
@@ -49,9 +50,11 @@ def eer(case, planning_year, as_published=False):
 
 
 def ours(planning_year, folder="reference"):
+    """MW by state, with DC in Maryland as in EER's."""
+    project.check(c.DATA / "projections" / folder)
     t = pd.read_parquet(c.DATA / f"projections/{folder}/totals.parquet",
-                        filters=[("planning_year", "==", planning_year)])
-    return t.set_index("time")[STATES].astype("float32")
+                        filters=[("planning_year", "==", planning_year)]).set_index("time")
+    return t.assign(MD=t["MD"] + t["DC"])[STATES].astype("float32")
 
 
 def year_of(index):
@@ -94,19 +97,18 @@ def history(year=2023):
     loads = {f: b.load(year, f) for f in ("load", "load_calibrated", "load_corrected")}
     for name in eia930.REGIONS:
         obs, share = eia930.region(year, name)
-        share = share[share.index.isin(STATES)]
-        mask = outages.mask(year)[list(share.index)].any(axis=1)
+        mask = b.affected(outages.mask(year), share, year)
         models = {f: sum(b.busbar(b.metered(d[s], s, year, k)) for s, k in share.iterrows()) for f, d in loads.items()}
         models |= {label: sum(b.busbar(b.metered_total(d[s], loads["load_calibrated"][s], s, year, k))
-                              for s, k in share.iterrows()) for label, d in theirs.items()}
-        for label, model in models.items():
-            d = pd.DataFrame({"obs": obs, "model": model, "masked": mask}).dropna()
-            sc = b.score(d)
+                              for s, k in share.iterrows() if s in d) for label, d in theirs.items()}  # Maryland holds DC
+        x = pd.DataFrame(models | {"obs": obs})[~mask].dropna()  # the same hours for every model
+        for label in models:
+            sc = b.score(x[["obs"]].assign(model=x[label], masked=False))
             rows.append({"region": name, "model": label, "corr": sc["corr"], "shape_nrmse_%": sc["shape_nrmse_%"],
-                         "top100_%": 100 * ((1 + sc["top100_%"] / 100) / (1 + sc["energy_%"] / 100) - 1)})
+                         "top100_scaled_%": sc["top100_scaled_%"]})
     t = pd.DataFrame(rows).pivot(index="region", columns="model")
     print(t.round(2).to_string(), "\nmedian\n", t.median().unstack(0).round(3).to_string())
-    print("mean absolute top-100 error\n", t["top100_%"].abs().mean().round(2).to_string())
+    print("mean absolute top-100 error at equal energy\n", t["top100_scaled_%"].abs().mean().round(2).to_string())
     t.to_csv(c.RESULTS / "reeds_history.csv")
 
 
@@ -121,7 +123,9 @@ def describe(load, label, planning_year):
            "peak_GW": peak.mean() / 1e3, "peak_GW_max": peak.max() / 1e3,
            "winter_peak_GW": us[winter].groupby(y[winter]).max().mean() / 1e3,
            "summer_peak_GW": us[summer].groupby(y[summer]).max().mean() / 1e3}
-    nat["load_factor"] = nat["TWh"] * 1e3 / 8.76 / nat["peak_GW"]
+    nat["load_factor"] = us.mean() / 1e3 / nat["peak_GW"]
+    if not 0 < nat["load_factor"] <= 1:
+        raise ValueError(f"{label} {planning_year}: load factor {nat['load_factor']}")
     st = pd.DataFrame({"TWh": load.groupby(y).sum().mean() / 1e6,
                        "winter_peak_GW": load[winter].groupby(y[winter]).max().mean() / 1e3,
                        "summer_peak_GW": load[summer].groupby(y[summer]).max().mean() / 1e3})

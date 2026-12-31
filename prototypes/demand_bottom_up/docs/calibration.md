@@ -25,7 +25,7 @@ and [industry](industry.md#how-a-profile-is-built) documents. White paper sectio
 
 Hourly load is not used in this step. It set the six national shape settings and California's exception, on 2022 ([list](../METHODS.md#fitted-settings)).
 
-**The simulated cooling level holds.** `cooling_check.py` tests it with data that did not set it: how metered load changes between hot and mild days of the same month. With cooling as simulated, the model's response is 0.97 times the metered one in 2022 and 0.99 times in 2023. After calibration to sales
+**The simulated cooling level holds.** `cooling_check.py` tests it with data that did not set it: how metered load changes between hot and mild days of the same month. With cooling as simulated, the model's response is 0.97 times the metered one in 2022 and 0.98 times in 2023. After calibration to sales
 it is 1.04 and 1.06 times. With cooling at AEO's level it was about 0.67. White paper section 6.3 has the details.
 
 ## Outages
@@ -33,8 +33,9 @@ it is 1.04 and 1.06 times. With cooling at AEO's level it was about 0.67. White 
 Metered load drops when storms cut customers off, so matching it would teach the model that storms reduce demand. ORNL's EAGLE-I county records give the share of each state's customers without power.
 
 - An hour is masked when more than 2% of a state's customers are out, plus 6 hours on each side. Load shedding in Winter Storm Elliott (December 2022, Southeast) is added by hand.
-- Masked hours are never used for fitting or scoring hourly load. A region is masked when states with 5% or more of its load are.
-- The hourly correction leaves out many more hours, as described next.
+- A region's hour is masked when the masked states together have 5% or more of its load (`benchmark.affected`). States weigh by their sales inside the region, so every model is scored on the same hours.
+- Masked hours are never used to score hourly load or to fit the hourly correction.
+- The hourly correction applies the same rule to a wider set of state-hours, described next, so it leaves out every masked hour and many more.
 - Before comparing with EIA sales, energy that customers without power would have used is added back.
 - The model's own output has no outages in it: it is what would have been used.
 
@@ -46,9 +47,9 @@ After calibration, `correct.py` corrects today's loads hour by hour. For each re
 \rho_{r,t} = \frac{M_{r,t}\,k_r + S_{r,t} + O_{r,t} - F_{r,t}}{B_{r,t}} \approx \hat\rho_r\,(T_t,\;q_t,\;\bar T_{6,t},\;\bar T_{24,t},\;\text{hour},\;\text{day type},\;\text{month})
 ```
 
-$M$ is metered load less line losses, $k$ scales it to the model's energy, $S$ is rooftop solar, $O$ is load lost to small outages, $F$ is vehicles and data centers, and $B$ is all other modeled load. $T$ is temperature, $q$ humidity and $\bar T_h$ temperature smoothed with a half-life of $h$ hours. $\hat\rho$ is a set of 150 boosted regression trees, fitted by region. A state takes the ratios of the regions that serve it, and is then scaled so that its energy over the fitted years does not change.
+$M$ is metered load less line losses, $k$ scales it to the model's energy, $S$ is rooftop solar, $O$ is load lost to small outages, $F$ is vehicles and data centers, and $B$ is all other modeled load. $T$ is temperature, $q$ humidity and $\bar T_h$ temperature smoothed with a half-life of $h$ hours. $\hat\rho$ is a set of 150 boosted regression trees, fitted by region. A state takes the ratios of the regions that serve it, and is then scaled so that its energy over all fitted years together does not change. A single year's can.
 
-**It must not learn that storms reduce demand.** `outages.unfit` leaves out a region's hour when any state with 5% of its load:
+**It must not learn that storms reduce demand.** It leaves out a region's hour when states with 5% or more of its load, together, meet any of these conditions (`outages.unfit`):
 
 | Condition | Why |
 |---|---|
@@ -63,7 +64,7 @@ $M$ is metered load less line losses, $k$ scales it to the model's energy, $S$ i
 
 **It must not absorb rooftop solar errors.** Solar is added back to metered load, sunshine is not an input, and an hour counts for half when solar is 20% of load.
 
-**In planning years it applies only to what exists today.** For a load with energy $E_{2023}$ now and $E_y$ in the planning year, the multiplier is $1 + \min(1, E_{2023}/E_y)(\hat\rho - 1)$. Vehicles and data centers are never corrected.
+**In planning years it applies only to what exists today.** For a load with energy $E_{2023}$ now and $E_y$ in the planning year, the multiplier is $1 + \min(1, E_{2023}/E_y)(\hat\rho - 1)$. This is worked out for each output column from its energy over all weather years, so columns get different multipliers. Vehicles and data centers are never corrected.
 
 **Fitted years.** Tests use 2022 alone. Projections use 2022 to 2024. `project.py --uncorrected` leaves the correction out. White paper sections [6.1](../WHITEPAPER.md#61-hourly-load) and [6.6](../WHITEPAPER.md#66-extreme-weather) have the scores and the test on extreme weather.
 
@@ -88,6 +89,20 @@ The change of source took California's 2023 correlation from 0.84 to 0.90, with 
 
 **Frozen readings are dropped everywhere.** `eia930.stuck` removes runs of six hours or more that stay within 0.1% of one value. The longest are SPP's from 15 to 22 March 2024 and Public Service Electric and Gas's from 9 to 18 May 2023. Rockland Electric in New Jersey reads 148 MW in every hour
 it reports, so that value also fills its gaps.
+
+**One day is dropped by hand.** Rhode Island's reading jumps by 0.6 GW at midnight on 15 July 2024 and drops back at the next midnight, while the other zones of New England do not change (`eia930.FAULTS`).
+
+## Peak measures
+
+`benchmark.py` reports peaks in four ways, because one number hides a lot. All use the 100 hours of highest metered load, or the year's highest hour. The [white paper](../WHITEPAPER.md#61-hourly-load) has the results.
+
+| Column | Meaning |
+|---|---|
+| `top100_scaled_%` | Error of the average over the 100 hours, after scaling the model to the metered annual energy. The headline measure |
+| `top100_%` | The same without scaling, so errors in annual energy count |
+| `top100_hourly_%` | Average absolute error of the 100 hours, one by one, without scaling. Errors cannot cancel |
+| `peak_%` | Error of the highest hour of the year, without scaling |
+| `top100_shared` | How many of the 100 hours are also among the model's own 100 highest |
 
 ## Matching regions to meters
 

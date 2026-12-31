@@ -1,6 +1,7 @@
 """Adjust end uses to EIA state sales in one year and test on another.
 
-    uv run python calibrate.py --fit 2022 --apply 2022 2023
+    uv run python calibrate.py --fit 2022 --apply 2022 2023 2024    # for tests: data/load_calibrated/fit_2022
+    uv run python calibrate.py --fit 2023                           # for project.py: results/factors_2023.csv only
 
 For each state and sector, monthly EIA sales (rooftop solar and outage losses added back) are fitted
 with three multipliers: heating, cooling and everything else. Industry gets one. Heating and cooling are pulled
@@ -9,8 +10,7 @@ month-to-month wobble cannot turn into a large change in heating or cooling. Ind
 SEASON_YEARS years, which carries irrigation pumping (July is 1.6 times the mean month in Idaho). Months in which outages cost more than MAX_LOST of a state's energy are left
 out: billing data then depend on how the lost energy is estimated.
 
-EIA-930 hourly demand is not used here. (It set the shape settings in build.py and shapes.py, on 2022; 2023 and 2024 are the test years.) Results go to
-data/load_calibrated. docs/calibration.md describes the method.
+EIA-930 hourly demand is not used here. (It set the shape settings in build.py and shapes.py, on 2022; 2023 and 2024 are the test years.) docs/calibration.md describes the method.
 """
 
 import argparse
@@ -109,7 +109,7 @@ def apply(df, state, factors, year):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--fit", type=int, default=2022)
-    ap.add_argument("--apply", type=int, nargs="+", default=[2022, 2023])
+    ap.add_argument("--apply", type=int, nargs="*", default=[], help="years to write loads for; projections need none")
     a = ap.parse_args()
     loads = b.load(a.fit)
     trials = {lag: fit(loads, a.fit, lag) for lag in (0, 0.25, 0.5)}
@@ -121,8 +121,8 @@ if __name__ == "__main__":
     table.to_csv(c.RESULTS / f"factors_{a.fit}.csv")
     print(f"lag {lag}; multipliers:")
     print(table.groupby("sector").describe(percentiles=[.1, .5, .9]).T.unstack().round(2).to_string())
-    folder = c.DATA / "load_calibrated"
-    folder.mkdir(exist_ok=True)
+    folder = c.DATA / f"load_calibrated/fit_{a.fit}"
+    folder.mkdir(parents=True, exist_ok=True)
     for y in a.apply:
         for s, df in (loads if y == a.fit else b.load(y)).items():
             apply(df, s, factors, a.fit).drop(columns=b.SOLAR).astype("float32").to_parquet(folder / f"{y}_{s}.parquet")

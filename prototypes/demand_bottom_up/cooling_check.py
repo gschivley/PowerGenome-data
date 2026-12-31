@@ -50,7 +50,7 @@ def region(year, name, loads, theirs):
     obs, share = eia930.region(year, name)
     size = pd.Series({s: k["total"] * loads["load"][s].sum(axis=1).mean() for s, k in share.iterrows()})
     size /= size.sum()
-    bad = outages.mask(year)[list(size.index)].mul(size).sum(axis=1) >= 0.05
+    bad = b.affected(outages.mask(year), share, year)
     weather = sum(c.weather(s).reindex(obs.index)[["t", "hr"]] * k for s, k in size.items())
     d = pd.DataFrame({"obs": obs.where(~bad)})
     for f, data in loads.items():

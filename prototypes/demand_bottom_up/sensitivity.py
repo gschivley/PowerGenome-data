@@ -2,12 +2,17 @@
 
     uv run --with matplotlib python sensitivity.py    # needs project.py output for aeo_data_centers and
                                                       # high_heat_pumps+aeo_data_centers
+    uv run python sensitivity.py combined             # tests adding effects up against full runs of project.py (5 minutes)
 
 Each driver has a low and a high case. For data centers (low), vehicles and
 industry they come from EIA: AEO2025's side cases or AEO2023's Reference case. The others are listed in `effects`. A
 driver's effect is an hourly change in national load, so peaks are recomputed and never scaled. `draws` then moves all
-drivers at once: each is independent and triangular, with its mode at the central case and its ends at the low and high
-cases. The ends are the author's choice, so the resulting range describes these assumptions. It is not a probability forecast.
+drivers at once. Each is independent and is drawn in its own units (`Driver.below`, `Driver.above`) from a triangular distribution
+with its mode at the central case and its ends at the low and high cases, so the longer side is drawn more often. Between the
+central case and an end, the hourly change is taken as proportional, and the changes of the drivers are added, except that
+the effect of data center efficiency grows with data center energy (`interactions`). `combined` tests this against full runs.
+A driver without a low case is drawn from the central case up. The calibration year is one of two, each half of the time. The ends
+are the author's choice, so the resulting range describes these assumptions. It is not a probability forecast.
 
 Two more cases change the model's conditions and are reported on their own: weather 1 C warmer, and car charging spread evenly.
 
@@ -16,9 +21,11 @@ Everything is for the 48 states and 15 weather years of the EER comparison (comp
 
 import json
 import re
+import sys
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
+from typing import NamedTuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -50,6 +57,15 @@ AEO_SERIES = {
     "medium": ("Freight : Truck Stock : Use : Medium : Electric", "trillion Btu"),
     "heavy": ("Freight : Truck Stock : Use : Heavy : Electric", "trillion Btu")}
 EER_DATA_CENTERS = 924  # TWh in 2050 in the EER baseline (README)
+
+
+class Driver(NamedTuple):
+    low: np.ndarray | None  # change in national load at each end, MW by hour
+    high: np.ndarray | None
+    low_text: str
+    high_text: str
+    below: float  # distance from the central case to each end, in the driver's own units
+    above: float
 
 
 def aeo_cases():
@@ -147,7 +163,7 @@ def effects():
     common = index.intersection(compare_reeds.eer("IRAlow", YEAR).index)
     keep = index.isin(common)
     with ProcessPoolExecutor(10) as pool:
-        parts = list(pool.map(partial(state_effects, keep=keep), compare_reeds.STATES))
+        parts = list(pool.map(partial(state_effects, keep=keep), c.STATES))
     base = pd.DataFrame(sum(p[0] for p in parts), index[keep], parts[0][2])
     e = {k: sum(p[1][k] for p in parts) for k in parts[0][1]}
 
@@ -164,40 +180,156 @@ def effects():
     pumps = (compare_reeds.ours(YEAR, f"high_heat_pumps+{CASE}").sum(axis=1)
              - compare_reeds.ours(YEAR, CASE).sum(axis=1)).reindex(common).to_numpy(float)
     low, high = side.min(), side.max()
+    efficient = np.average(scenario.load(CASE)["data_centers"].xs(YEAR, level="planning_year")["efficient_share"],
+                           weights=scenario.load(CASE)["data_centers"].xs(YEAR, level="planning_year")["capacity_mw"])
+    vehicles = {k: ((v["cars"] - 1) * cars + (v["trucks"] - 1) * trucks) for k, v in (("low", low), ("high", high))}
     drivers = {
-        "Data center energy": ((a.loc["AEO2023REF", "computing"] - 1) * centers, (EER_DATA_CENTERS / centers_twh - 1) * centers,
-                               "AEO2023 Reference", "EER baseline's 924 TWh"),
-        "Data center efficiency": (e["pue_low"], e["pue_high"], "every site efficient by 2050", "no better than today"),
-        "Electric vehicles": ((low["cars"] - 1) * cars + (low["trucks"] - 1) * trucks,
-                              (high["cars"] - 1) * cars + (high["trucks"] - 1) * trucks,
-                              "AEO2025 Alternative Transportation", "highest AEO2025 side case"),
-        "Industrial energy": ((low["industry"] - 1) * industry, (high["industry"] - 1) * industry,
-                              "AEO2025 Low Economic Growth", "AEO2025 High Economic Growth"),
-        "Cooling growth": (-cooling, cooling, "none after 2023", "twice AEO2025's"),
-        "Home heat pumps": (None, pumps, "none below the central case", "60% of homes"),
-        "Heating shape": (e["heating_shape_low"], e["heating_shape_high"], "exponent 0.65", "exponent 0.80"),
-        "Cooling lag": (e["cooling_lag_low"], e["cooling_lag_high"], "twice as long", "half as long"),
-        "Calibration year": (e["calibration"], None, "2022 multipliers", "none (2023 is central)")}
+        "Data center energy": Driver((a.loc["AEO2023REF", "computing"] - 1) * centers, (EER_DATA_CENTERS / centers_twh - 1) * centers,
+                                     "AEO2023 Reference", "EER baseline's 924 TWh",
+                                     1 - a.loc["AEO2023REF", "computing"], EER_DATA_CENTERS / centers_twh - 1),  # TWh
+        "Data center efficiency": Driver(e["pue_low"], e["pue_high"], "every site efficient by 2050", "no better than today",
+                                         1 - efficient, efficient),  # share of sites, at the same computing
+        "Electric vehicles": Driver(vehicles["low"], vehicles["high"], "AEO2025 Alternative Transportation",
+                                    "cars and trucks each at their highest in any AEO2025 side case",
+                                    -vehicles["low"].sum(), vehicles["high"].sum()),  # TWh
+        "Industrial energy": Driver((low["industry"] - 1) * industry, (high["industry"] - 1) * industry,
+                                    "AEO2025 Low Economic Growth", "AEO2025 High Economic Growth",
+                                    1 - low["industry"], high["industry"] - 1),  # TWh
+        "Cooling growth": Driver(-cooling, cooling, "none after 2023", "twice AEO2025's", 1, 1),
+        "Home heat pumps": Driver(None, pumps, "none below the central case", "60% of homes", 0, 1),
+        "Heating shape": Driver(e["heating_shape_low"], e["heating_shape_high"], "exponent 0.65", "exponent 0.80",
+                                shapes.HEATING_POWER - POWERS["low"], POWERS["high"] - shapes.HEATING_POWER),
+        "Cooling lag": Driver(e["cooling_lag_low"], e["cooling_lag_high"], "twice as long", "half as long",
+                              LAGS["low"] - 1, 1 - LAGS["high"]),  # times the fitted half-life
+        "Calibration year": Driver(e["calibration"], None, "2022 multipliers", "none (2023 is central)", 1, 0)}
     conditions = {"Weather 1 °C warmer": e["warmer"], "Cars charge evenly over the day": e["even_charging"]}
     return base, drivers, conditions
 
 
+def yearly_peaks(load, blocks):
+    """GW by season, weather year and case; load is hours × cases."""
+    return {k: np.array([load[b].max(axis=0) for b in v]) / 1e3 for k, v in blocks.items()}
+
+
 def peaks(load, blocks):
-    """(TWh, summer peak GW, winter peak GW), averages over weather years; load is hours × cases."""
-    s, w = (np.mean([load[b].max(axis=0) for b in blocks[k]], axis=0) / 1e3 for k in ("summer", "winter"))
-    return load.sum(axis=0) / 15 / 1e6, s, w
+    """(TWh, summer peak GW, winter peak GW), averages over weather years."""
+    p = yearly_peaks(load, blocks)
+    return load.sum(axis=0) / 15 / 1e6, p["summer"].mean(axis=0), p["winter"].mean(axis=0)
+
+
+def amounts(drivers, n, rng):
+    """How far each draw goes toward each driver's low and high case, 0 to 1: draws × (low, high of each driver)."""
+    out = []
+    for name, d in drivers.items():
+        if name == "Calibration year":
+            pick = rng.integers(0, 2, n)
+            out += [pick, np.zeros(n)]
+            continue
+        x = rng.triangular(-d.below, 0, d.above, n)
+        out += [np.clip(-x, 0, None) / (d.below or 1), np.clip(x, 0, None) / (d.above or 1)]
+    return np.column_stack(out)
+
+
+def interactions(drivers, amount):
+    """Changes (hours × 4) and amounts (cases × 4) for the one pair that multiplies: efficiency acts on all the computing there is."""
+    names = list(drivers)
+    e, p = names.index("Data center energy"), names.index("Data center efficiency")
+    scale = {0: -drivers[names[e]].below, 1: drivers[names[e]].above}
+    pairs = [(i, j) for i in (0, 1) for j in (0, 1)]
+    change = np.column_stack([scale[i] * drivers[names[p]][j] for i, j in pairs])
+    return change.astype("float32"), np.column_stack([amount[:, 2 * e + i] * amount[:, 2 * p + j] for i, j in pairs])
+
+
+def moved(total, drivers, amount):
+    """National load (hours × cases) with the drivers moved by `amount` (cases × low, high of each driver)."""
+    zero = np.zeros(len(total))
+    d = np.column_stack([v if v is not None else zero for x in drivers.values() for v in (x.low, x.high)]).astype("float32")
+    change, both = interactions(drivers, amount)
+    return total[:, None].astype("float32") + d @ amount.T.astype("float32") + change @ both.T.astype("float32")
 
 
 def draws(base, drivers, blocks):
-    rng = np.random.default_rng(SEED)
-    names = list(drivers)
-    x = rng.triangular(-1, 0, 1, (DRAWS, len(names)))
-    zero = np.zeros(len(base))
-    d = np.column_stack([v if v is not None else zero for n in names for v in drivers[n][:2]]).astype("float32")
-    amount = np.column_stack([v for i in range(len(names)) for v in (np.clip(-x[:, i], 0, 1), np.clip(x[:, i], 0, 1))])
-    total = base.sum(axis=1).to_numpy("float32")[:, None]
-    out = [peaks(total + d @ amount[i:i + 250].T.astype("float32"), blocks) for i in range(0, DRAWS, 250)]
-    return pd.DataFrame({k: np.concatenate([o[j] for o in out]) for j, k in enumerate(("TWh", "summer_GW", "winter_GW"))})
+    amount = amounts(drivers, DRAWS, np.random.default_rng(SEED))
+    total, out = base.sum(axis=1).to_numpy(), []
+    for i in range(0, DRAWS, 250):
+        load = moved(total, drivers, amount[i:i + 250])
+        p = yearly_peaks(load, blocks)
+        out.append((*peaks(load, blocks), (p["winter"] > p["summer"]).sum(axis=0)))
+    return pd.DataFrame({k: np.concatenate([o[j] for o in out])
+                         for j, k in enumerate(("TWh", "summer_GW", "winter_GW", "years_winter_above"))})
+
+
+def season_blocks(index):
+    year, month = compare_reeds.year_of(index), index.tz_convert("Etc/GMT+6").month
+    return year, {k: [np.flatnonzero((year == y) & month.isin(m)) for y in sorted(set(year))]
+                  for k, m in (("summer", [6, 7, 8, 9]), ("winter", [12, 1, 2]))}
+
+
+COMBINED = {  # drivers moved together, and the end each goes to
+    "Data centers large and no better than today": {"Data center energy": "high", "Data center efficiency": "high"},
+    "All use drivers low": dict.fromkeys(["Data center energy", "Data center efficiency", "Electric vehicles", "Industrial energy",
+                                          "Cooling growth"], "low"),
+    "All use drivers high": dict.fromkeys(["Data center energy", "Data center efficiency", "Electric vehicles", "Industrial energy",
+                                           "Cooling growth", "Home heat pumps"], "high")}
+
+
+def scenario_tables(sides, drivers, base):
+    """The ends of COMBINED as scenario tables, right for YEAR only."""
+    case, a, out = scenario.load(CASE), aeo_cases(), {}
+    a = a / a.loc["REF2025"]
+    side = a.drop(index=["AEO2023REF", "REF2025"])
+    move = {k: getattr(side, "min" if v == "low" else "max")() for k, v in sides.items()}
+    sites = case["data_centers"].xs(YEAR, level="planning_year").reset_index()[["state", "capacity_mw", "utilization", "efficient_share"]]
+    centers = base[["data_center_it", "data_center_cooling"]].to_numpy().sum()
+    if name := sides.get("Data center energy"):
+        sites["capacity_mw"] *= 1 + getattr(drivers["Data center energy"], name).sum() / centers
+    if name := sides.get("Data center efficiency"):
+        sites["efficient_share"] = float(name == "low")
+    out["data_centers"] = sites
+    uses = []
+    if "Electric vehicles" in sides:
+        m = move["Electric vehicles"]
+        out["evs"] = (case["evs"].xs(YEAR, level="planning_year")[["light_duty_vehicles"]] * m["cars"]).reset_index()
+        out["trucks"] = (case["trucks"].xs(YEAR, level="planning_year")[[*project.trucks.COLUMNS]] * m["trucks"]).reset_index()
+    if "Industrial energy" in sides:
+        uses.append(("US", "industrial", "all", move["Industrial energy"]["industry"]))
+    if name := sides.get("Cooling growth"):
+        for s in NAMES.values():
+            none = 1 / project.use_growth(YEAR)[s, "cooling"]
+            uses.append(("US", s, "cooling", none if name == "low" else 2 - none))
+    if uses:
+        out["end_uses"] = pd.DataFrame(uses, columns=["state", "sector", "end_use", "stock"])
+    return {k: t.assign(planning_year=YEAR) for k, t in out.items()}
+
+
+def combined():
+    """Energy and peaks of COMBINED when effects are added up, and from full runs of the model."""
+    base, drivers, _ = effects()
+    _, blocks = season_blocks(base.index)
+    total, rows = base.sum(axis=1).to_numpy(), []
+    center = np.array(peaks(total[:, None], blocks))[:, 0]
+    pumps = scenario.FOLDER / "high_heat_pumps/heating.csv"
+    for name, sides in COMBINED.items():
+        ends = np.array([[float(sides.get(k) == v) for k in drivers for v in ("low", "high")]])
+        added = np.array(peaks(moved(total, drivers, ends), blocks))[:, 0]
+        slug = "test_" + name.lower().replace(" ", "_")
+        folder = c.DATA / "test_scenarios" / slug
+        folder.mkdir(parents=True, exist_ok=True)
+        for k, t in scenario_tables(sides, drivers, base).items():
+            t.to_csv(folder / f"{k}.csv", index=False)
+        if "Home heat pumps" in sides:
+            (folder / "heating.csv").write_text(pumps.read_text())
+        scenario.FOLDER, usual = folder.parent, scenario.FOLDER
+        try:
+            project.run(slug, workers=8)
+        finally:
+            scenario.FOLDER = usual
+        full = compare_reeds.ours(YEAR, slug).sum(axis=1).reindex(base.index).to_numpy(float)
+        full = np.array(peaks(full[:, None], blocks))[:, 0]
+        rows += [(name, k, *(v - center)) for k, v in (("added", added), ("full model", full))]
+    t = pd.DataFrame(rows, columns=["case", "method", "TWh", "summer_GW", "winter_GW"])
+    t.to_csv(c.RESULTS / "sensitivity_combined.csv", index=False)
+    print(t.round(1).to_string())
 
 
 def figure(t):
@@ -225,17 +357,17 @@ def figure(t):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["combined"]:
+        combined()
+        raise SystemExit
     base, drivers, conditions = effects()
-    year = compare_reeds.year_of(base.index)
-    month = base.index.tz_convert("Etc/GMT+6").month
-    blocks = {k: [np.flatnonzero((year == y) & month.isin(m)) for y in sorted(set(year))]
-              for k, m in (("summer", [6, 7, 8, 9]), ("winter", [12, 1, 2]))}
+    year, blocks = season_blocks(base.index)
     total = base.sum(axis=1).to_numpy()
     center = np.array(peaks(total[:, None], blocks))[:, 0]
     print("central", center.round(1))
     rows = [("central", "Central case", "", "", *center)]
-    for name, (lo, hi, lo_text, hi_text) in drivers.items():
-        for side, v, text in (("low", lo, lo_text), ("high", hi, hi_text)):
+    for name, d in drivers.items():
+        for side, v, text in (("low", d.low, d.low_text), ("high", d.high, d.high_text)):
             change = np.zeros(3) if v is None else np.array(peaks((total + v)[:, None], blocks))[:, 0] - center
             rows.append(("driver", name, side, text, *change))
     for name, v in conditions.items():
@@ -244,8 +376,11 @@ if __name__ == "__main__":
     t.to_csv(c.RESULTS / "sensitivity.csv", index=False)
     print(t.round(1).to_string())
     mc = draws(base, drivers, blocks)
-    q = mc.quantile([0.05, 0.25, 0.5, 0.75, 0.95])
+    q = mc.drop(columns="years_winter_above").quantile([0.05, 0.25, 0.5, 0.75, 0.95])
     q.loc["winter above summer"] = [np.nan, np.nan, (mc["winter_GW"] > mc["summer_GW"]).mean()]
+    n = mc["years_winter_above"]
+    print(f"winter peak above summer peak: average of years in {(mc['winter_GW'] > mc['summer_GW']).mean():.2%} of draws, "
+          f"in at least one weather year in {(n > 0).mean():.2%}, in {n.mean() / 15:.2%} of all weather years")
     q.to_csv(c.RESULTS / "sensitivity_draws.csv")
     print(q.round(2).to_string())
     yearly = pd.Series(total, base.index).groupby(year).agg(["sum", "max"])
