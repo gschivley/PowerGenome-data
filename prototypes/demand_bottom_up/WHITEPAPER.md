@@ -15,7 +15,7 @@ profiles. The result is checked against 2023 and 2024 metered load in 26 regions
 In 2023 the median hourly correlation is 0.984 and the median shape error is 3.4% of mean load. The demand profiles that the ReEDS model uses,
 from Evolved Energy Research (EER), score 0.987 and 3.2% once a one-hour error in their time stamps is corrected, and 0.957 and 5.5% as published. EER's profiles
 appear to be fitted to the test year's own load; this model was fitted to the year before.
-In 2024 the median correlation is 0.985 and the shape error 3.8%. The average daily swing of national load is 1% too large in 2023 and 3% too large in 2024.
+In 2024 the median correlation is 0.985 and the shape error 3.8%. The finished model was then frozen and scored once on 2025: 0.988 and 3.4%, but with national sales 3.0% too low. The average daily swing of national load is 1% too large in 2023 and 3% too large in 2024.
 Heating and cooling energy stay close to the building simulations: nationally the corrections change home heating and cooling by 7%, business heating by 15% and business cooling by −4%.
 With AEO2025's assumptions, demand grows from 4,067 TWh in 2025 to 5,980 TWh in 2050, and the summer peak from 715 to
 995 GW. Load becomes flatter, and vehicle charging moves the winter peak from morning to evening. When nine main assumptions vary together over ranges chosen partly from EIA's own cases, the middle 90% of 2050 results is 5,670 to
@@ -466,6 +466,22 @@ Even for days outside its experience the correction is better than none in 25 of
 
 **Florida's cold load no longer needs a large correction.** At Christmas 2022, with almost no customers out, metered load there was 30% to 50% above an earlier version of the model overnight, and the correction had to raise load by up to 39%. With heating at the simulated level, metered load in those three days
 is within about 13% of the model in every three-hour period, and the correction averages 9% below 5 °C. This still rests on few hours: about 70 below 5 °C from 2022 to 2024, against 245 in 2010 alone.
+
+### 6.7 A single test on 2025
+
+The model used for projections was frozen, and rules, limits and a list of meter faults were published before it was scored on 2025. [The test](docs/test_2025.md) has them and every result.
+
+| 26 regions, 2025 | Finished model | Fitted on 2022 only | AEO2025 projection for 2025 |
+|---|---|---|---|
+| Median correlation | 0.988 | 0.983 | 0.988 |
+| Median shape error | 3.4% | 3.8% | 3.4% |
+| Top 100 hours, energy matched | 1.5% | 1.8% | 1.8% |
+| National sales against EIA | −3.0% | −3.1% | −2.0% |
+
+**The shape holds up in a year outside every fit, and all four limits set beforehand were met.** The hourly correction lowers the shape error in all 26 regions.
+
+**Energy falls behind growth.** Sales rose 2.6% from 2024 to 2025 and the finished model 1.0%, because it knows only of new customers and vehicles. A third of the gap is in Texas.
+Repeating 2024's sales gives a smaller error by state (2.3%) than the model (2.9%) or the projection (2.7%). The AEO2025 projection therefore starts about 81 TWh below actual 2025 sales.
 
 ## 7 Projections to 2050
 

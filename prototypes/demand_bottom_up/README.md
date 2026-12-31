@@ -50,6 +50,9 @@ EER's hours are stamped late, so comparisons move most of them an hour earlier (
 Without scaling to the year's energy, peaks miss by more: 3.5% on average over the top 100 hours in 2023 and 3.6% in 2024 ([all measures](WHITEPAPER.md#61-hourly-load)).
 The swing of the average national day is 1% too large in 2023 and 3% too large in 2024.
 
+**2025 test.** The finished model was frozen and scored once on 2025, under [rules set beforehand](docs/test_2025.md). The hourly shape held up: correlation 0.988, shape error 3.4%, top 100 hour miss 1.5%.
+Energy did not: national sales are 3.0% low, mostly businesses and Texas industry, and the AEO2025 projection for 2025 is 2.0% low. Repeating 2024's sales would have been closer by state.
+
 **Model or correction?** Heating and cooling keep the energy that ResStock and ComStock simulate, changed nationally by −4% to +15% to match sales. The fitted parts matter more for hourly shape. [This page](docs/corrections.md) measures each step.
 
 **State sales.** In 2023 the mean error against EIA is 1.4% a year and 3.0% a month.
@@ -134,6 +137,16 @@ uv run --with matplotlib python sensitivity.py             # 2050 ranges
 uv run --with matplotlib python sensitivity.py combined    # adding effects up against full runs, about 5 minutes
 ```
 
+The 2025 test needs a year more of weather:
+
+```bash
+uv run --with s3fs python fetch_weather.py --start 2025-01 --end 2026-01 --append
+uv run python caiso.py 2025
+uv run python outages.py 2025
+uv run python build.py 2025
+uv run python holdout.py 2025
+```
+
 Projections use weather from 2007 to 2023; 2024 is a test year, and one of the three years behind their hourly correction. `fetch_weather.py` took 19 minutes for 13 months and matched
 the existing files where they overlap. The full 218 months would take several hours. It resumes if interrupted.
 
@@ -164,6 +177,7 @@ the existing files where they overlap. The full 218 months would take several ho
 | `fetch_weather.py` | Hourly ERA5 at population-weighted points (`inputs/weather_points.csv`) |
 | `shape_check.py`, `shape_future.py` | Load shape against EIA-930; how and why the shape changes from 2025 to 2050 |
 | `paper_tables.py`, `sensitivity.py` | Tables and figures of WHITEPAPER.md; how 2050 totals move with the assumptions |
+| `holdout.py` | The single test of the frozen model on 2025 |
 | `compare_reeds.py`, `plots.py` | EER profiles published for ReEDS, 2023 and 2025 to 2050; figures |
 
 ## Planning years and scenarios

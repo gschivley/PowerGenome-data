@@ -143,4 +143,4 @@ About 89 TWh of the increase is data centers. The other 13 TWh is DC, which was 
 
 1. **Water heater population.** I have not measured the effect of homes that switch fuel. I expect it to be small, because the shape is used only for its hourly pattern and the savings already come from electric tanks alone.
 2. **Net-load peaks, long cold spells and matching with renewable profiles.** These belong to the step that brings the profiles into PowerGenome, where wind and solar are available. The check that time stamps are equal should be a test there.
-3. **A test on an unseen year.** I agree with the review. My suggestion is to freeze the model at this version and score it once on 2025. I have not checked whether all of the 2025 data are available.
+3. **A test on an unseen year.** I agree with the review. My suggestion is to freeze the model at this version and score it once on 2025. I have not checked whether all of the 2025 data are available. *Update, same day: done. The hourly shape held up and energy came out 3% low; see [the 2025 test](docs/test_2025.md#results).*
