@@ -1,0 +1,5 @@
+planning_year,state,heat_pump_share,from_resistance,heat_pump_efficiency
+2025,MN,0.05,,1
+2050,MN,0.6,,1.25
+2025,FL,0.47,,1
+2050,FL,0.6,,1.25

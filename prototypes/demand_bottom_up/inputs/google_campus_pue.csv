@@ -1,0 +1,130 @@
+# Quarterly PUE of Google's US campuses, https://www.datacenters.google/efficiency (read December 2026). Used only to check data_centers.py.
+campus,state,year,quarter,pue
+"Berkeley County, South Carolina",SC,2024,1,1.08
+"Berkeley County, South Carolina",SC,2024,2,1.11
+"Berkeley County, South Carolina",SC,2024,3,1.13
+"Berkeley County, South Carolina",SC,2024,4,1.08
+"Council Bluffs, Iowa",IA,2023,1,1.1
+"Council Bluffs, Iowa",IA,2023,2,1.11
+"Council Bluffs, Iowa",IA,2023,3,1.14
+"Council Bluffs, Iowa",IA,2023,4,1.1
+"Council Bluffs, Iowa",IA,2024,1,1.12
+"Council Bluffs, Iowa",IA,2024,2,1.11
+"Council Bluffs, Iowa",IA,2024,3,1.13
+"Council Bluffs, Iowa",IA,2024,4,1.09
+"Council Bluffs, Iowa (2nd facility)",IA,2023,1,1.07
+"Council Bluffs, Iowa (2nd facility)",IA,2023,2,1.08
+"Council Bluffs, Iowa (2nd facility)",IA,2023,3,1.09
+"Council Bluffs, Iowa (2nd facility)",IA,2023,4,1.07
+"Council Bluffs, Iowa (2nd facility)",IA,2024,1,1.07
+"Council Bluffs, Iowa (2nd facility)",IA,2024,2,1.07
+"Council Bluffs, Iowa (2nd facility)",IA,2024,3,1.08
+"Council Bluffs, Iowa (2nd facility)",IA,2024,4,1.06
+"Douglas County, Georgia",GA,2023,1,1.07
+"Douglas County, Georgia",GA,2023,2,1.09
+"Douglas County, Georgia",GA,2023,3,1.13
+"Douglas County, Georgia",GA,2023,4,1.08
+"Douglas County, Georgia",GA,2024,1,1.07
+"Douglas County, Georgia",GA,2024,2,1.1
+"Douglas County, Georgia",GA,2024,3,1.12
+"Douglas County, Georgia",GA,2024,4,1.08
+"Henderson, Nevada",NV,2023,1,1.07
+"Henderson, Nevada",NV,2023,2,1.08
+"Henderson, Nevada",NV,2023,3,1.1
+"Henderson, Nevada",NV,2023,4,1.07
+"Henderson, Nevada",NV,2024,1,1.07
+"Henderson, Nevada",NV,2024,2,1.09
+"Henderson, Nevada",NV,2024,3,1.11
+"Henderson, Nevada",NV,2024,4,1.08
+"Jackson County, Alabama",AL,2023,1,1.09
+"Jackson County, Alabama",AL,2023,2,1.11
+"Jackson County, Alabama",AL,2023,3,1.13
+"Jackson County, Alabama",AL,2023,4,1.09
+"Jackson County, Alabama",AL,2024,1,1.08
+"Jackson County, Alabama",AL,2024,2,1.11
+"Jackson County, Alabama",AL,2024,3,1.13
+"Jackson County, Alabama",AL,2024,4,1.09
+"Lenoir, North Carolina",NC,2023,1,1.08
+"Lenoir, North Carolina",NC,2023,2,1.09
+"Lenoir, North Carolina",NC,2023,3,1.12
+"Lenoir, North Carolina",NC,2023,4,1.08
+"Lenoir, North Carolina",NC,2024,1,1.08
+"Lenoir, North Carolina",NC,2024,2,1.11
+"Lenoir, North Carolina",NC,2024,3,1.24
+"Lenoir, North Carolina",NC,2024,4,1.08
+"Loudoun County, Virginia",VA,2023,1,1.07
+"Loudoun County, Virginia",VA,2023,2,1.08
+"Loudoun County, Virginia",VA,2023,3,1.1
+"Loudoun County, Virginia",VA,2023,4,1.09
+"Loudoun County, Virginia",VA,2024,1,1.08
+"Loudoun County, Virginia",VA,2024,2,1.09
+"Loudoun County, Virginia",VA,2024,3,1.11
+"Loudoun County, Virginia",VA,2024,4,1.07
+"Loudoun County, Virginia (2nd facility)",VA,2023,1,1.07
+"Loudoun County, Virginia (2nd facility)",VA,2023,2,1.08
+"Loudoun County, Virginia (2nd facility)",VA,2023,3,1.11
+"Loudoun County, Virginia (2nd facility)",VA,2023,4,1.07
+"Loudoun County, Virginia (2nd facility)",VA,2024,1,1.07
+"Loudoun County, Virginia (2nd facility)",VA,2024,2,1.08
+"Loudoun County, Virginia (2nd facility)",VA,2024,3,1.09
+"Loudoun County, Virginia (2nd facility)",VA,2024,4,1.07
+"Lowcountry, South Carolina",SC,2023,1,1.08
+"Lowcountry, South Carolina",SC,2023,2,1.11
+"Lowcountry, South Carolina",SC,2023,3,1.14
+"Lowcountry, South Carolina",SC,2023,4,1.08
+"Mayes County, Oklahoma",OK,2023,1,1.08
+"Mayes County, Oklahoma",OK,2023,2,1.1
+"Mayes County, Oklahoma",OK,2023,3,1.14
+"Mayes County, Oklahoma",OK,2023,4,1.08
+"Mayes County, Oklahoma",OK,2024,1,1.08
+"Mayes County, Oklahoma",OK,2024,2,1.12
+"Mayes County, Oklahoma",OK,2024,3,1.14
+"Mayes County, Oklahoma",OK,2024,4,1.09
+"Midlothian, Texas",TX,2023,1,1.11
+"Midlothian, Texas",TX,2023,2,1.14
+"Midlothian, Texas",TX,2023,3,1.16
+"Midlothian, Texas",TX,2023,4,1.1
+"Midlothian, Texas",TX,2024,1,1.09
+"Midlothian, Texas",TX,2024,2,1.12
+"Midlothian, Texas",TX,2024,3,1.13
+"Midlothian, Texas",TX,2024,4,1.08
+"Montgomery County, Tennessee",TN,2023,1,1.1
+"Montgomery County, Tennessee",TN,2023,2,1.1
+"Montgomery County, Tennessee",TN,2023,3,1.13
+"Montgomery County, Tennessee",TN,2023,4,1.09
+"Montgomery County, Tennessee",TN,2024,1,1.09
+"Montgomery County, Tennessee",TN,2024,2,1.11
+"Montgomery County, Tennessee",TN,2024,3,1.13
+"Montgomery County, Tennessee",TN,2024,4,1.08
+"Papillion, Nebraska",NE,2023,1,1.12
+"Papillion, Nebraska",NE,2023,2,1.09
+"Papillion, Nebraska",NE,2023,3,1.1
+"Papillion, Nebraska",NE,2023,4,1.08
+"Papillion, Nebraska",NE,2024,1,1.09
+"Papillion, Nebraska",NE,2024,2,1.09
+"Papillion, Nebraska",NE,2024,3,1.1
+"Papillion, Nebraska",NE,2024,4,1.08
+"Storey County, Nevada",NV,2023,1,1.18
+"Storey County, Nevada",NV,2023,2,1.2
+"Storey County, Nevada",NV,2023,3,1.24
+"Storey County, Nevada",NV,2023,4,1.14
+"Storey County, Nevada",NV,2024,1,1.12
+"Storey County, Nevada",NV,2024,2,1.16
+"Storey County, Nevada",NV,2024,3,1.22
+"Storey County, Nevada",NV,2024,4,1.11
+"The Dalles, Oregon",OR,2023,1,1.09
+"The Dalles, Oregon",OR,2023,2,1.1
+"The Dalles, Oregon",OR,2023,3,1.1
+"The Dalles, Oregon",OR,2023,4,1.1
+"The Dalles, Oregon",OR,2024,1,1.1
+"The Dalles, Oregon",OR,2024,2,1.1
+"The Dalles, Oregon",OR,2024,3,1.11
+"The Dalles, Oregon",OR,2024,4,1.1
+"The Dalles, Oregon (2nd facility)",OR,2023,1,1.07
+"The Dalles, Oregon (2nd facility)",OR,2023,2,1.07
+"The Dalles, Oregon (2nd facility)",OR,2023,3,1.08
+"The Dalles, Oregon (2nd facility)",OR,2023,4,1.06
+"The Dalles, Oregon (2nd facility)",OR,2024,1,1.06
+"The Dalles, Oregon (2nd facility)",OR,2024,2,1.06
+"The Dalles, Oregon (2nd facility)",OR,2024,3,1.08
+"The Dalles, Oregon (2nd facility)",OR,2024,4,1.06
