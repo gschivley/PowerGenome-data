@@ -9,7 +9,8 @@ data/correction/2022_2023_2024.parquet (correct.py --fit 2022 2023 2024 --factor
 2. Each end use grows as in AEO2025. AEO assumes warming; dividing its heating and cooling by its own
    degree days takes that out, so the weather in the result is the historical weather and nothing else.
 3. State growth differs by Census division as in AEO, within each sector. Inside a division, states
-   grow alike. End uses keep AEO's national totals.
+   grow alike. End uses keep AEO's national totals. Industry in Texas and New Mexico then starts from
+   EIA's 2025 sales (`industry_start`), which adds to the national total.
 4. New heat pumps change the shape of home heating, using ResStock's cold climate heat pump package.
    Businesses can add heat pumps (ComStock's package) or resistance heat (none in the reference).
 5. Better insulation changes the shape of home cooling, and heat pump water heaters that of water heating, by as
@@ -59,6 +60,10 @@ DIVISION_NAMES = {1: "New England", 2: "Middle Atlantic", 3: "East North Central
 TWH = stock.TWH_PER_QUAD
 LONG_HAUL_SHARE = 0.45  # of heavy truck electricity, as in EER's Current Policy case in 2050; AEO has no split
 COMMERCIAL_HEAT_PUMPS = "buildings_up55"  # variable speed; buildings_up57 has standard ones
+# Industry here starts from EIA's sales of the first planning year. Oil and gas electrification and crypto mining in and around
+# the Permian Basin outran both the 2023 fit and AEO. Elsewhere the same step scored worse in 2025 (docs/industry.md).
+LATEST_LEVEL = ("TX", "NM")
+AEO_SITES = c.HERE / "scenarios/aeo_data_centers"  # every case's data centers are compared with these
 KEEP = {"residential": ("heating", "cooling", "water"), "commercial": ("heating", "cooling", "ventilation")}
 
 
@@ -208,6 +213,24 @@ def growth_table(year, annual):
     return table
 
 
+def site_energy(sites, year):
+    """TWh a year of data centers, IT and cooling together, by state for some states. `sites`: a scenario's data center table."""
+    out = {}
+    for s in LATEST_LEVEL:
+        w = c.weather(s).reindex(weather_index())
+        out[s] = sum(r["capacity_mw"] * r["utilization"] * data_centers.pue(
+            w, r["evaporative_share"], r["cooling_efficiency"], r["efficient_share"]).mean()
+            for _, r in sites.loc[(s, year)].iterrows()) * 8766 / 1e6
+    return pd.Series(out, dtype=float)
+
+
+def industry_start(now, sold, extra):
+    """Multiplier on industry in every planning year, so that it starts from the latest sales in the states of LATEST_LEVEL.
+    `now`: projected TWh that year, `sold`: EIA's, `extra`: data center TWh that the case adds to AEO's there. Miners and
+    some other data centers are billed as industry, so `extra` counts toward the gap. It never lowers industry."""
+    return 1 + (sold - now - extra.clip(lower=0)).clip(lower=0) / now
+
+
 def ev_energy(year):
     """TWh by state: light duty, and a table of trucks and buses by type."""
     a = stock.aeo(year)
@@ -337,7 +360,9 @@ def inputs(name, corrected):
         out += sorted((scenario.FOLDER / n).glob("*.csv"))
     # The private forecast matters only to runs without their own data centers.
     own = any(p.name == "data_centers.csv" for p in out)
-    return [p for p in out if not (own and p == scenario.BASELINE)]
+    out = [p for p in out if not (own and p == scenario.BASELINE)]
+    aeo = AEO_SITES / "data_centers.csv"
+    return out if aeo in out or not LATEST_LEVEL else [*out, aeo]
 
 
 def digest(path):
@@ -374,6 +399,15 @@ def run(name, workers, states=c.STATES, corrected=True):
         annual = pd.DataFrame({s: a for s, a, _ in first}).T
         penalties = pd.Series({s: p for s, _, p in first})
         growth = {y: growth_table(y, annual) for y in PLANNING_YEARS}
+        here = [s for s in LATEST_LEVEL if s in states]
+        if here:
+            y, col = PLANNING_YEARS[0], [x for x in annual if x.startswith("industrial|")]
+            aeo = scenario.load(str(AEO_SITES))["data_centers"]
+            start = industry_start((annual * growth[y]).loc[here, col].sum(axis=1) / 1e6, c.annual_sales(y)["industrial"][here],
+                                   (site_energy(case["data_centers"], y) - site_energy(aeo, y))[here])
+            print("industry raised to the latest sales:", start.round(3).to_dict())
+            for g in growth.values():
+                g.loc[here, col] = g.loc[here, col].mul(start, axis=0)
         # One national norm from the reference fleet: cold states use more per vehicle.
         fleet = ref["evs"]["light_duty_vehicles"].groupby("state").sum().reindex(states)
         penalty = (penalties * fleet).sum() / fleet.sum()

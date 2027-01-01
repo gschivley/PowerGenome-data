@@ -299,7 +299,12 @@ def scenario_tables(sides, drivers, base):
             uses.append(("US", s, "cooling", none if name == "low" else 2 - none))
     if uses:
         out["end_uses"] = pd.DataFrame(uses, columns=["state", "sector", "end_use", "stock"])
-    return {k: t.assign(planning_year=YEAR) for k, t in out.items()}
+    out = {k: t.assign(planning_year=YEAR) for k, t in out.items()}
+    # Today's data centers set where industry starts (project.industry_start), so they keep their own row.
+    first = scenario.PLANNING_YEARS[0]
+    today = case["data_centers"].xs(first, level="planning_year").reset_index()[list(sites)].assign(planning_year=first)
+    out["data_centers"] = pd.concat([today, out["data_centers"]])
+    return out
 
 
 def combined():

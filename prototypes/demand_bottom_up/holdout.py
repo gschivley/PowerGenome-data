@@ -25,6 +25,7 @@ STORED = c.DATA / "correction"
 correct.YEARS = range(2007, max(YEAR, 2024) + 1)
 project.WEATHER_YEARS = (*range(2007, 2024), YEAR)
 project.PLANNING_YEARS = (2025,)
+project.LATEST_LEVEL = ()  # added after the test, from 2025 sales
 project.CORRECTION = f"holdout_{YEAR}/2022_2023_2024"
 project.OUT, project.TMP = c.DATA / f"holdout/{YEAR}", c.DATA / f"holdout/{YEAR}/base"
 SCENARIO = "aeo_data_centers"

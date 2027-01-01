@@ -193,7 +193,7 @@ Rows for a state replace its total, so list all of its counties. A state cannot 
 - **One mix of cooling everywhere:** 40% evaporative in every state, unless a scenario changes it.
 - **IT load is flat.** Real load varies with use, and flexible computing is not modeled.
 - **Crypto mining is not separate.**
-- **2024 tests hold data centers at their 2023 level,** which probably explains part of the energy shortfall in Texas and the Southwest Power Pool that year.
+- **2024 tests hold data centers at their 2023 level,** which probably explains part of the energy shortfall in Texas and the Southwest Power Pool that year. Another part is [industry in the Permian Basin](industry.md#texas-and-new-mexico-start-from-2025-sales).
 
 ## Code and sources
 

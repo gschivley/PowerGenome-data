@@ -52,6 +52,7 @@ The swing of the average national day is 1% too large in 2023 and 3% too large i
 
 **2025 test.** The finished model was frozen and scored once on 2025, under [rules set beforehand](docs/test_2025.md). The hourly shape held up: correlation 0.988, shape error 3.4%, top 100 hour miss 1.5%.
 Energy did not: national sales are 3.0% low, mostly businesses and Texas industry, and the AEO2025 projection for 2025 is 2.0% low. Repeating 2024's sales would have been closer by state.
+Since then, projections start industry in Texas and New Mexico from 2025 sales ([why](docs/industry.md#texas-and-new-mexico-start-from-2025-sales)).
 
 **Model or correction?** Heating and cooling keep the energy that ResStock and ComStock simulate, changed nationally by −4% to +15% to match sales. The fitted parts matter more for hourly shape. [This page](docs/corrections.md) measures each step.
 
@@ -67,13 +68,13 @@ not the model's reference, which has a data center forecast that is not in this 
 
 | | 2025 TWh | 2050 TWh | 2050 summer peak GW | 2050 winter peak GW |
 |---|---|---|---|---|
-| This model, AEO2025 throughout | 4,067 | 5,980 | 995 | 832 |
-| This model, EER Current Policy stock | 4,087 | 6,981 | 1,115 | 1,076 |
+| This model, AEO2025 throughout | 4,093 | 6,015 | 999 | 836 |
+| This model, EER Current Policy stock | 4,112 | 7,015 | 1,119 | 1,080 |
 | EER baseline | 4,056 | 5,501 | 904 | 797 |
 | EER IRA low (ReEDS default) | 4,094 | 6,451 | 1,004 | 992 |
 | EER 100% by 2050 | 4,097 | 8,037 | 1,202 | 1,244 |
 
-Similar totals hide different end uses. In 2050 this model has 455 TWh more transport, 336 TWh more
+Similar totals hide different end uses. In 2050 this model has 455 TWh more transport, 370 TWh more
 industry and 330 TWh less data center load than the EER baseline. The
 [full report](https://claude.ai/artifact/Vd7jYxMxqfq7CczQDrz4HB) covers daily shapes, states and limits.
 It is private until its owner shares it.
@@ -245,7 +246,7 @@ Keep only the rows you change. For example, this takes Ohio from today's 6% of h
 
 Five scenarios are included. `aeo_data_centers` replaces the reference's data centers with AEO2025's. The results
 below all include it. `example` shows the table formats. `high_heat_pumps` takes every state from
-today's share to 60% of homes in 2050: the national winter peak rises from 832 to 894 GW in 2050, about a
+today's share to 60% of homes in 2050: the national winter peak rises from 836 to 897 GW in 2050, about a
 third of the way to EER's IRA low case, and 14 states peak in winter instead of 7.
 
 `insulated_homes` refits 60% of homes with full insulation by 2050, against 19% in the reference. It lowers 2050 energy by
@@ -266,9 +267,9 @@ added commercial heating from EER's energy. Industry and cooling stay at AEO, an
 
 | | `aeo_data_centers` | `eer_current_policy+aeo_data_centers` | EER IRA low |
 |---|---|---|---|
-| Energy, TWh | 5,980 | 6,981 | 6,451 |
-| Winter peak, GW | 832 | 1,076 | 992 |
-| Summer peak, GW | 995 | 1,115 | 1,004 |
+| Energy, TWh | 6,015 | 7,015 | 6,451 |
+| Winter peak, GW | 836 | 1,080 | 992 |
+| Summer peak, GW | 999 | 1,119 | 1,004 |
 | States that peak in winter | 7 | 24 | 29 |
 | Median state correlation with IRA low | 0.86 | 0.86 | |
 

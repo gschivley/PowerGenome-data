@@ -17,9 +17,9 @@ from Evolved Energy Research (EER), score 0.987 and 3.2% once a one-hour error i
 appear to be fitted to the test year's own load; this model was fitted to the year before.
 In 2024 the median correlation is 0.985 and the shape error 3.8%. The finished model was then frozen and scored once on 2025: 0.988 and 3.4%, but with national sales 3.0% too low. The average daily swing of national load is 1% too large in 2023 and 3% too large in 2024.
 Heating and cooling energy stay close to the building simulations: nationally the corrections change home heating and cooling by 7%, business heating by 15% and business cooling by −4%.
-With AEO2025's assumptions, demand grows from 4,067 TWh in 2025 to 5,980 TWh in 2050, and the summer peak from 715 to
-995 GW. Load becomes flatter, and vehicle charging moves the winter peak from morning to evening. When nine main assumptions vary together over ranges chosen partly from EIA's own cases, the middle 90% of 2050 results is 5,670 to
-6,300 TWh, with a summer peak of 930 to 1,040 GW. Vehicle adoption, data centers and cooling growth matter more than the fitted shape settings.
+With AEO2025's assumptions, demand grows from 4,093 TWh in 2025 to 6,015 TWh in 2050, and the summer peak from 718 to
+999 GW. Load becomes flatter, and vehicle charging moves the winter peak from morning to evening. When nine main assumptions vary together over ranges chosen partly from EIA's own cases, the middle 90% of 2050 results is 5,700 to
+6,340 TWh, with a summer peak of 930 to 1,050 GW. Vehicle adoption, data centers and cooling growth matter more than the fitted shape settings.
 
 **Contents:** [1 Introduction](#1-introduction) · [2 Scope](#2-scope-and-definitions) · [3 Data](#3-data) · [4 Method](#4-method) ·
 [5 Calibration and testing](#5-calibration-and-testing) · [6 Accuracy](#6-accuracy-in-2023-and-2024) · [7 Projections](#7-projections-to-2050) ·
@@ -160,6 +160,9 @@ in mild weather. Charging is unmanaged: it does not respond to prices or grid co
 
 The 18 industrial groups use dsgrid's profiles at 20% of their swing, because metered load does not show the strong weekday schedules those profiles assume. Each state's
 seasonal pattern comes from five years of EIA industrial sales, which brings in irrigation. Industry and rail do not respond to an individual hour's weather.
+
+Projections start industry in Texas and New Mexico from EIA's 2025 sales, because oil and gas electrification and crypto mining there outran both the 2023 calibration and AEO. Data centers that a scenario adds beyond AEO2025's count toward that gap, so
+they are not counted twice. [The industry document](docs/industry.md#texas-and-new-mexico-start-from-2025-sales) has the evidence and the test.
 
 ### 4.6 Planning years
 
@@ -481,7 +484,9 @@ The model used for projections was frozen, and rules, limits and a list of meter
 **The shape holds up in a year outside every fit, and all four limits set beforehand were met.** The hourly correction lowers the shape error in all 26 regions.
 
 **Energy falls behind growth.** Sales rose 2.6% from 2024 to 2025 and the finished model 1.0%, because it knows only of new customers and vehicles. A third of the gap is in Texas.
-Repeating 2024's sales gives a smaller error by state (2.3%) than the model (2.9%) or the projection (2.7%). The AEO2025 projection therefore starts about 81 TWh below actual 2025 sales.
+Repeating 2024's sales gives a smaller error by state (2.3%) than the model (2.9%) or the projection (2.7%). The AEO2025 projection tested here started about 81 TWh below actual 2025 sales.
+
+**Changed since the test:** projections now start Texas and New Mexico industry from 2025 sales (section 4.5), which closes about 25 TWh of that gap. The table above keeps the results of the frozen model. 2025 can no longer test this step.
 
 ## 7 Projections to 2050
 
@@ -493,30 +498,30 @@ Repeating 2024's sales gives a smaller error by state (2.3%) than the model (2.9
 
 | TWh, 48 states and DC | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
 |---|---|---|---|---|---|---|
-| Industry and rail | 1,056 | 1,085 | 1,206 | 1,316 | 1,383 | 1,445 |
+| Industry and rail | 1,081 | 1,111 | 1,235 | 1,347 | 1,416 | 1,479 |
 | Building cooling | 631 | 651 | 653 | 687 | 715 | 744 |
 | Building heating | 368 | 375 | 364 | 364 | 355 | 344 |
 | Other building uses | 1,804 | 1,829 | 1,853 | 1,924 | 1,992 | 2,069 |
 | Data centers | 184 | 235 | 295 | 375 | 474 | 595 |
 | Vehicles | 28 | 144 | 370 | 575 | 710 | 788 |
-| **Total** | **4,070** | **4,318** | **4,742** | **5,241** | **5,629** | **5,983** |
+| **Total** | **4,095** | **4,344** | **4,770** | **5,272** | **5,662** | **6,018** |
 
-Vehicles are 40% of growth to 2050 and data centers 21%. Texas and California grow most, by 286 and 188 TWh. The country still peaks in summer in 2050, when seven states peak in winter. Seven do in 2025 as well, but not the same ones: Alabama and North Carolina move to summer, and Maine and Vermont to winter.
+Vehicles are 40% of growth to 2050 and data centers 21%. Texas and California grow most, by 293 and 188 TWh. The country still peaks in summer in 2050, when seven states peak in winter. Seven do in 2025 as well, but not the same ones: Alabama and North Carolina move to summer, and Maine and Vermont to winter.
 
 **Against the EER profiles in ReEDS** (48 states and DC, averages over 15 weather years):
 
 | | 2025 TWh | 2025 summer / winter peak, GW | 2050 TWh | 2050 summer / winter peak, GW |
 |---|---|---|---|---|
-| This model, AEO2025 | 4,067 | 715 / 594 | 5,980 | 995 / 832 |
-| The same without the hourly correction | 4,067 | 720 / 595 | 5,980 | 1,000 / 822 |
-| This model, 60% of homes with heat pumps | 4,067 | 715 / 594 | 6,121 | 996 / 894 |
-| This model, stock from EER's Current Policy scenario | 4,087 | 717 / 596 | 6,981 | 1,115 / 1,076 |
+| This model, AEO2025 | 4,093 | 718 / 597 | 6,015 | 999 / 836 |
+| The same without the hourly correction | 4,092 | 723 / 598 | 6,014 | 1,005 / 826 |
+| This model, 60% of homes with heat pumps | 4,093 | 718 / 597 | 6,155 | 1,000 / 897 |
+| This model, stock from EER's Current Policy scenario | 4,112 | 720 / 599 | 7,015 | 1,119 / 1,080 |
 | EER baseline | 4,056 | 707 / 599 | 5,501 | 904 / 797 |
 | EER IRA low (ReEDS default) | 4,094 | 710 / 608 | 6,451 | 1,004 / 992 |
 | EER 100% by 2050 | 4,097 | 712 / 608 | 8,037 | 1,202 / 1,244 |
 
 The two agree on 2025 within 1%. In 2050 this model's total lies between EER's baseline and IRA low, but for different reasons: it has 455 TWh more
-transport, 336 TWh more industry and 330 TWh less data center load than the EER baseline. Its winter peak is well below IRA low's, mainly
+transport, 370 TWh more industry and 330 TWh less data center load than the EER baseline. Its winter peak is well below IRA low's, mainly
 because AEO2025 has much less electric heating. The median state's hourly correlation with IRA low falls from 0.95 in 2025 to 0.86 in 2050. EER's 2007 to 2013
 hours, which are uneven by state (section 6.1), lower these correlations.
 
@@ -528,8 +533,8 @@ weather years.
 | Contiguous U.S. | 2025 | 2030 | 2035 | 2040 | 2045 | 2050 |
 |---|---|---|---|---|---|---|
 | Load factor | 0.65 | 0.66 | 0.67 | 0.68 | 0.69 | 0.69 |
-| Average daily swing, share of mean | 0.29 | 0.28 | 0.27 | 0.27 | 0.27 | 0.27 |
-| Steepest 3-hour rise of the year, share of mean | 0.24 | 0.24 | 0.23 | 0.24 | 0.24 | 0.24 |
+| Average daily swing, share of mean | 0.28 | 0.28 | 0.27 | 0.27 | 0.27 | 0.27 |
+| Steepest 3-hour rise of the year, share of mean | 0.23 | 0.24 | 0.23 | 0.24 | 0.24 | 0.24 |
 | Load from midnight to 5 am, share of mean | 0.87 | 0.87 | 0.89 | 0.89 | 0.90 | 0.90 |
 | Winter peak over summer peak | 0.85 | 0.83 | 0.84 | 0.85 | 0.85 | 0.84 |
 | Weekend over weekday load | 0.94 | 0.94 | 0.94 | 0.93 | 0.93 | 0.93 |
@@ -558,7 +563,7 @@ weather years.
 | 2050 | Load factor | Daily swing | Night load, share of mean | Winter peak over summer peak | Winter peak hour |
 |---|---|---|---|---|---|
 | All growth | 0.69 | 0.27 | 0.90 | 0.84 | 8 pm |
-| Without growth in vehicles | 0.67 | 0.26 | 0.88 | 0.79 | 8 am |
+| Without growth in vehicles | 0.67 | 0.25 | 0.88 | 0.79 | 8 am |
 | Without growth in data centers | 0.68 | 0.29 | 0.89 | 0.84 | 8 pm |
 | Without growth in industry | 0.68 | 0.29 | 0.90 | 0.84 | 8 pm |
 | Without growth in building cooling | 0.71 | 0.26 | 0.90 | 0.89 | 8 pm |
@@ -571,13 +576,13 @@ weather years.
 
 | GW | Summer 2025 | Summer 2050 | Winter 2025 | Winter 2050 |
 |---|---|---|---|---|
-| Industry and rail | 132 | 182 | 121 | 164 |
-| Other building uses | 232 | 265 | 241 | 274 |
-| Building heating | 4 | 4 | 235 | 184 |
+| Industry and rail | 135 | 186 | 124 | 168 |
+| Other building uses | 232 | 265 | 242 | 275 |
+| Building heating | 4 | 4 | 234 | 185 |
 | Building cooling | 331 | 383 | 10 | 14 |
 | Data centers | 23 | 72 | 20 | 65 |
-| Vehicles | 4 | 102 | 3 | 156 |
-| **Total** | **726** | **1,008** | **629** | **858** |
+| Vehicles | 4 | 102 | 3 | 155 |
+| **Total** | **729** | **1,012** | **632** | **862** |
 
 Heating at the winter peak falls partly because the peak moves to the evening, when it is warmer than in the early morning.
 
@@ -591,8 +596,8 @@ Heating at the winter peak falls partly because the peak moves to the evening, w
 | West North Central | 0.63 / 0.65 | 0.25 / 0.26 | 0.89 / 0.89 | 8 am / 9 pm |
 | South Atlantic | 0.61 / 0.65 | 0.37 / 0.33 | 0.96 / 0.85 | 7 am / 9 pm |
 | East South Central | 0.60 / 0.65 | 0.33 / 0.27 | 1.00 / 0.90 | 7 am / 7 pm |
-| West South Central | 0.62 / 0.67 | 0.31 / 0.27 | 0.88 / 0.83 | 7 am / 9 pm |
-| Mountain | 0.60 / 0.65 | 0.31 / 0.30 | 0.70 / 0.75 | 9 am / 9 pm |
+| West South Central | 0.63 / 0.68 | 0.30 / 0.26 | 0.88 / 0.84 | 7 am / 9 pm |
+| Mountain | 0.61 / 0.65 | 0.31 / 0.30 | 0.70 / 0.75 | 9 am / 9 pm |
 | Pacific | 0.62 / 0.67 | 0.36 / 0.36 | 0.80 / 0.84 | 9 am / 9 pm |
 
 The load factor rises everywhere. The daily swing grows most in the Middle Atlantic and New England, where evening vehicle charging adds to an evening peak.
@@ -601,9 +606,9 @@ The load factor rises everywhere. The daily swing grows most in the Middle Atlan
 
 | | Load factor, 2025 / 2050 | Daily swing, 2025 / 2050 | Winter peak over summer peak, 2025 / 2050 |
 |---|---|---|---|
-| This model, 60% of homes with heat pumps | 0.65 / 0.70 | 0.29 / 0.26 | 0.85 / 0.91 |
-| This model, stock from EER's Current Policy scenario | 0.65 / 0.71 | 0.28 / 0.27 | 0.84 / 0.97 |
-| This model, AEO2025, on EER's states and weather years | 0.65 / 0.69 | 0.29 / 0.27 | 0.83 / 0.84 |
+| This model, 60% of homes with heat pumps | 0.65 / 0.71 | 0.28 / 0.25 | 0.85 / 0.91 |
+| This model, stock from EER's Current Policy scenario | 0.66 / 0.71 | 0.28 / 0.27 | 0.85 / 0.97 |
+| This model, AEO2025, on EER's states and weather years | 0.65 / 0.69 | 0.28 / 0.27 | 0.83 / 0.84 |
 | EER baseline | 0.66 / 0.69 | 0.30 / 0.25 | 0.85 / 0.88 |
 | EER IRA low | 0.66 / 0.72 | 0.30 / 0.24 | 0.86 / 0.99 |
 | EER 100% by 2050 | 0.66 / 0.73 | 0.30 / 0.23 | 0.85 / 1.03 |
@@ -626,19 +631,19 @@ own settings. National load is recomputed hour by hour, so peaks can move to oth
 
 ![Change in 2050 energy and peaks for each driver's low and high case](figures/sensitivity.png)
 
-*Figure 9. Change from the central case in 2050 (5,980 TWh, summer peak 995 GW, winter peak 832 GW).*
+*Figure 9. Change from the central case in 2050 (6,015 TWh, summer peak 999 GW, winter peak 836 GW).*
 
 | Driver | Low case | High case | Energy, TWh | Summer peak, GW | Winter peak, GW |
 |---|---|---|---|---|---|
 | Data center energy | AEO2023 Reference | EER baseline's 924 TWh | −236 / +330 | −29 / +40 | −26 / +36 |
 | Data center efficiency, same computing | Every site efficient by 2050 | No better than today | −28 / +112 | −4 / +17 | −3 / +10 |
 | Electric vehicles | AEO2025 Alternative Transportation | Cars and trucks each at their highest in any AEO2025 side case | −456 / +51 | −59 / +7 | −89 / +10 |
-| Industrial energy | AEO2025 Low Economic Growth | AEO2025 High Economic Growth | −128 / +230 | −16 / +29 | −15 / +26 |
+| Industrial energy | AEO2025 Low Economic Growth | AEO2025 High Economic Growth | −131 / +235 | −17 / +30 | −15 / +27 |
 | Cooling growth | None after 2023 | Twice AEO2025's | −114 / +114 | −56 / +56 | −2 / +2 |
 | Home heat pumps | None below the central case | 60% of homes | 0 / +141 | 0 / +1 | 0 / +62 |
 | Heating shape | Exponent 0.65 | Exponent 0.80 | −4 / +9 | +1 / −1 | −11 / +23 |
 | Cooling lag | Twice as long | Half as long | +1 / −1 | −27 / +17 | 0 / 0 |
-| Calibration year | 2022 multipliers | None (2023 is central) | +5 / 0 | 0 / 0 | +1 / 0 |
+| Calibration year | 2022 multipliers | None (2023 is central) | +2 / 0 | 0 / 0 | +1 / 0 |
 
 - **Vehicles have the largest downside.** EIA's Alternative Transportation case has less than half the car charging of the Reference case.
 - **Data centers have the largest upside in energy.** AEO2025's side cases barely vary them, so their range comes from outside AEO2025. It may still be too narrow: published forecasts differ widely.
@@ -660,16 +665,16 @@ Full runs of the model with several energy drivers at their ends agree closely w
 | Change in 2050, estimate / full run | Energy, TWh | Summer peak, GW | Winter peak, GW |
 |---|---|---|---|
 | Data centers large and no better than today | +503 / +503 | +67 / +67 | +52 / +52 |
-| All use drivers low | −950 / −950 | −163 / −163 | −134 / −133 |
-| All use drivers high | +1,038 / +1,038 | +160 / +160 | +153 / +152 |
+| All use drivers low | −953 / −953 | −163 / −163 | −134 / −134 |
+| All use drivers high | +1,044 / +1,044 | +160 / +161 | +153 / +153 |
 
 *"All use drivers" are the six that concern how much electricity is used. Home heat pumps have no low case.*
 
 | 2050 | 5th percentile | Median | 95th percentile |
 |---|---|---|---|
-| Energy, TWh | 5,667 | 5,989 | 6,300 |
-| Summer peak, GW | 929 | 986 | 1,041 |
-| Winter peak, GW | 784 | 840 | 892 |
+| Energy, TWh | 5,700 | 6,022 | 6,336 |
+| Summer peak, GW | 933 | 990 | 1,046 |
+| Winter peak, GW | 787 | 843 | 895 |
 
 **This is not a probability forecast.** The ranges and distributions are choices, and the real drivers are related: for example, stronger economic growth would raise several together. The
 range also excludes deep electrification, such as EER's 100% case (8,037 TWh). Policy cases should be run as scenarios, not read from this table.
@@ -683,8 +688,8 @@ In none of the draws does the average winter peak exceed the average summer peak
 | Weather 1 °C warmer | +74 | +36 | −9 |
 | Cars charge evenly over the day | 0 | −14 | −25 |
 
-Year-to-year weather is a separate source of spread, and the output includes it directly: over the 15 weather years, 2050 energy ranges from 5,928 to 6,052 TWh and the
-annual peak from 961 to 1,030 GW. That 69 GW spread compares with 112 GW between the 5th and 95th percentiles for all nine drivers together.
+Year-to-year weather is a separate source of spread, and the output includes it directly: over the 15 weather years, 2050 energy ranges from 5,962 to 6,087 TWh and the
+annual peak from 965 to 1,034 GW. That 69 GW spread compares with 112 GW between the 5th and 95th percentiles for all nine drivers together.
 
 The warming case applies 1 °C to every hour at constant relative humidity. It covers heating, cooling, ventilation, water heating and data center cooling. The hourly correction is held at its original values, and the case leaves out smaller
 responses in home fans, refrigeration and vehicles.
@@ -711,7 +716,7 @@ responses in home fans, refrigeration and vehicles.
 - No case has managed charging, vehicle-to-grid supply or price response.
 - Trucks' weekend activity comes from counts in two states.
 - Data center cooling is an engineering formula. For new efficient sites its seasonal response matches [16 Google campuses on average](docs/data_centers.md#check-against-measured-sites), but for today's plant it has not been checked against metered facilities. How fast it improves after 2030 is assumed. Growth is placed by today's project pipeline through 2050.
-- Crypto mining is not separate.
+- Crypto mining is not separate. In Texas, where it is large, EIA's industrial sales fell by 13 TWh and commercial sales rose by 12 in the first ten months of 2026, so the split between the two is uncertain there.
 
 **Testing**
 - Only 2022 to 2024 have been tested, and only for regional totals. **No end use has been checked against submetered data,** so errors in two end uses could offset each other.

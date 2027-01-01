@@ -754,6 +754,17 @@ def test_correction_leaves_vehicles_and_data_centers_alone():
     assert out.iloc[0].tolist() == [1.2, 1.0, 1.0, -1.0]
 
 
+def test_industry_starts_from_sales_without_counting_data_centers_twice():
+    import project
+    now, sold = pd.Series({"TX": 160.0, "NM": 12.0}), pd.Series({"TX": 184.0, "NM": 15.0})
+    def start(tx, nm=0.0):
+        return project.industry_start(now, sold, pd.Series({"TX": tx, "NM": nm})).tolist()
+    assert np.allclose(start(0), [1.15, 1.25])
+    assert np.allclose(start(8), [1.10, 1.25])  # 8 TWh of the 24 are already there as data centers
+    assert np.allclose(start(30), [1.0, 1.25])  # never below the fit
+    assert np.allclose(start(-5), [1.15, 1.25])  # fewer data centers than AEO do not add industry
+
+
 def test_only_todays_share_of_a_load_is_corrected():
     import project
     factor = pd.Series([1.1, 0.9])

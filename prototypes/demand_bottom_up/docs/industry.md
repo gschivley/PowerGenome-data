@@ -58,7 +58,44 @@ EIA sales, with mean 1, and $f_s$ the calibration multiplier. There is no temper
 
 ## 2025 to 2050
 
-Each group grows as in AEO2025, with AEO's differences between Census divisions. The total rises from 1,047 TWh in 2025 to 1,435 TWh in 2050. Hourly shapes do not change, but the mix of groups does.
+Each group grows as in AEO2025, with AEO's differences between Census divisions. With AEO2025's data centers the total rises from 1,074 TWh in 2025 to 1,470 TWh in 2050. Hourly shapes do not change, but the mix of groups does.
+
+### Texas and New Mexico start from 2025 sales
+
+AEO's growth by Census division missed what happened in and around the Permian Basin. In these two states all industry is multiplied by one factor in every planning year, so that 2025 equals EIA's industrial sales. AEO's growth follows from there.
+
+```math
+k_s = 1 + \frac{\max\left(0,\; E_s - L_s - \max(0,\, D_s - D_s^{\text{AEO}})\right)}{L_s}
+```
+
+$E_s$ is EIA's 2025 industrial sales, $L_s$ the model's 2025 industry before this step, $D_s$ the scenario's 2025 data center energy and $D_s^{\text{AEO}}$ that of `aeo_data_centers`. With AEO2025's data centers $k$ is 1.14 in Texas and 1.22 in New Mexico, or 25 TWh together.
+
+**What was missing:**
+
+| EIA sales, TWh | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|
+| Texas, industry | 143.9 | 158.2 | 176.1 | 188.1 |
+| Texas, commerce | 160.7 | 165.8 | 164.2 | 174.7 |
+
+- Texas industry grew by 30 TWh from 2023 to 2025, nearly three quarters of the nation's 41. The model had it rise by 8 TWh.
+- **The growth is round the clock and in the west.** From 2023 to 2025 ERCOT's Far West zone added 1.8 GW on average (30%) and its North zone 0.6 GW (41%). The lowest hours of Far West grew about as much as the average.
+- ERCOT [describes Far West load](https://www.ercot.com/files/docs/2026/02/04/13-Far-West-Load-Growth-and-Transmission-Timing-Issues.pdf) as oil and gas, crypto mining and data centers, besides homes and businesses. EIA's sales do not separate them.
+
+**Why data centers count toward the gap.** DOE's list of operating data centers includes crypto mines, which may be billed as industry. A scenario that starts from that list already has part of this load, and adding all of it again would count it twice.
+EIA's classes are not stable either: in the first ten months of 2026 Texas industry fell by 13 TWh and commerce rose by 12.
+
+**Why only two states.** Scored on 2025 with the AEO2025 projection:
+
+| Industry set to 2025 sales in | ERCOT hourly error, not scaled | New Mexico | Median of 26 regions | State sales, mean error |
+|---|---|---|---|---|
+| No state | 4.9% | 10.4% | 4.9% | 2.7% |
+| Texas | 2.5% | 10.4% | 4.9% | 2.6% |
+| **Texas and New Mexico** | **2.5%** | **5.6%** | **4.9%** | **2.4%** |
+| Every state | 2.5% | 5.6% | 5.7% | 2.5% |
+
+In several other states, such as Virginia, Oregon and Pennsylvania, industry fell while commerce rose, which looks like customers changing class. Following EIA's industrial sales there would remove load that still exists.
+
+**Limits.** 2025 was used to choose this step, so it cannot test it. The factor is held to 2050, and price-responsive cuts by miners are not modeled.
 
 **Change it** with `end_uses.csv`: stock and efficiency for any group, or `all`, by state or nationally. The [README](../README.md#planning-years-and-scenarios) shows how.
 
@@ -67,9 +104,10 @@ Each group grows as in AEO2025, with AEO's differences between Census divisions.
 - **Real irrigation and some process loads respond to weather.** Here they follow the average season, so a dry year has no extra irrigation.
 - **Schedules date from 2012,** and employment is a weak guide to where electricity is used.
 - **One season for all groups in a state.** Irrigation's summer peak is spread over the state's other industries, so the state total is right but single groups are not.
+- **Oil and gas electrification and crypto mining have no profile of their own.** They take the state's average industrial shape.
 - **Damping is one national value,** fitted to regional load. It says nothing about any single industry.
 - **On-site generation is not included.** AEO's purchased electricity and EIA's sales both leave it out.
 
 ## Code and sources
 
-`stock.py` (energy and group definitions), `dsgrid.py` (profiles), `build.py` (state split and damping), `calibrate.py` (season and multiplier). Data: AEO2025, dsgrid, QCEW, EIA-861M; links are in the [README](../README.md#sources).
+`project.py` (`industry_start`), `stock.py` (energy and group definitions), `dsgrid.py` (profiles), `build.py` (state split and damping), `calibrate.py` (season and multiplier). Data: AEO2025, dsgrid, QCEW, EIA-861M; links are in the [README](../README.md#sources).
