@@ -92,7 +92,7 @@ The output column `data_center_cooling` includes the fixed power losses, althoug
 | Case | National IT load | Where it goes |
 |---|---|---|
 | `aeo_data_centers` | Electricity for IT and cooling together grows as AEO2025's commercial computing | 2023 load stays where it is. Growth follows DOE's list of projects: 90% of capacity under construction and 20% of planned capacity |
-| Reference | A forecast of IT capacity by state in 2030, which is not in this repository | As in the forecast |
+| Reference | A forecast of IT capacity by state in 2030, which is not in this repository, times [utilization](#from-capacity-to-energy) | As in the forecast |
 | Your own | Capacity × utilization, by state or county | As in your table |
 
 With AEO2025's growth, average over 17 weather years:
@@ -110,6 +110,30 @@ stays AEO's. IT load is solved to match (`data_centers.grow_energy`):
 ```
 
 $I$ is IT load, $\overline{P}$ average PUE and $g$ AEO's growth. As cooling improves, the same electricity runs more computing. A forecast of IT capacity, as in the reference, works the other way: IT load is given, and better cooling lowers the electricity.
+
+### From capacity to energy
+
+This applies to the reference and any other capacity forecast read by `siting_case.py`, not to `aeo_data_centers`, which starts from energy.
+
+Utilization is average IT load divided by IT capacity. A full site runs at 70%. A new one fills over five years: 20% of its capacity is in use in the first year, then 40%, 60%, 80% and all of it. So a state's average depends on how fast it is building:
+
+```math
+u_{s,y} = 0.7\left(1 - \frac{1}{C_{s,y}}\sum_{k=0}^{3}(0.8-0.2k)\,\max\left(C_{s,y-k}-C_{s,y-k-1},\,0\right)\right)
+```
+
+$C$ is IT capacity. It grows by the same MW each year from 2025 to 2030. After that it grows 5.07% a year to 2035 and 2.30% a year to 2050, the rates of IT energy in EER's ADP 2024. Capacity in place in 2025 counts as full from 2030.
+
+| Value | Basis |
+|---|---|
+| 70% for a full site | A judgment between two measurements by EPRI: 75% at a large hyperscale site and 57% at smaller shared sites |
+| 20 points a year | EPRI, from how state commercial and industrial sales lagged behind capacity |
+| 50% in 2025 | Fitted: brings 2025 demand close to EIA's sales. EPRI's ramp alone would give about 40% |
+
+EPRI's own totals show the same pattern. Its 184 TWh on 40 GW in 2024 is about 40% of capacity at its PUE of 1.32. Its medium case for 2030, 596 TWh on 96 GW, is 54 to 57%, for a PUE of 1.32 down to 1.25; EPRI gives no PUE for 2030.
+
+LBNL's 50% is not comparable: it is a share of the grid connection, which is larger than IT capacity. Nor is the 94% in ADP's inputs, which is a limit on average load relative to peak.
+
+**Energy grows faster than capacity from 2030 to 2035,** because sites built before 2030 are still filling. ADP's rates are for energy, so using them for capacity makes energy grow faster than in ADP in those years. Applying them to energy instead would leave the sites of 2030 partly empty for good.
 
 ### How equipment improves
 
@@ -163,6 +187,7 @@ Rows for a state replace its total, so list all of its counties. A state cannot 
 
 ## Limits
 
+- **How fast new sites fill up is one national assumption,** and real sites differ. In the reference it matters most in 2030, when many sites are new.
 - **The formula for today's plant has not been checked against metered facilities.** The one for efficient sites [has](#check-against-measured-sites), mostly against one operator. How cooling splits between fans, compressors and losses is an engineering estimate.
 - **How fast equipment improves after 2030 is assumed.** The [white paper](../WHITEPAPER.md#81-one-assumption-at-a-time) tests the range from no improvement to every site efficient by 2050.
 - **One mix of cooling everywhere:** 40% evaporative in every state, unless a scenario changes it.

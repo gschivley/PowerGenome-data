@@ -6,9 +6,12 @@
 The workbook gives IT capacity by state in 2030 (GW): columns `Lower forecast` and `Higher forecast` of the sheet
 `State estimates`. The lower one becomes the reference (scenario.BASELINE), the higher one
 scenarios/local_data_centers_higher. 2025 is the capacity DOE lists as operating, or the AEO case's load where that
-is higher. It runs at scenario.UTILIZATION (50%), not the forecast's 70%: new sites are still filling up, and at 70%
-2025 would exceed the electricity EIA measured that year. After 2030 every state grows at the
-national rates of EER's ADP 2024. The model adds cooling and splits states among counties.
+is higher. It runs at scenario.UTILIZATION (50%), which fits the electricity EIA measured that year. Capacity grows by
+the same MW each year to 2030, then at the national rates of EER's ADP 2024.
+
+Utilization, average IT load / IT capacity, is FULL for a site that has filled up. A new one fills over five years
+(RAMP), so a state that is building fast has a lower average (`active_share`). The model adds cooling and splits states
+among counties.
 Files named local_* are ignored by git, because the workbook may not be public.
 """
 
@@ -20,7 +23,9 @@ import common as c
 import data_centers
 import scenario
 
-UTILIZATION = 0.7  # from 2030
+# Of a full site. EPRI (Powering Intelligence 2026, p. 15) measured 0.75 at a hyperscale site and 0.57 at smaller shared ones.
+FULL = 0.7
+RAMP = (0.2, 0.4, 0.6, 0.8)  # share of a new site's capacity in use in its first years, then all of it (EPRI, p. 14)
 PUE = 1.2  # turns DOE's facility MW into IT, as in the workbook
 GROWTH = {(2030, 2035): 0.0507, (2035, 2050): 0.0230}  # a year, ADP 2024 IT energy
 
@@ -50,13 +55,23 @@ def capacity_2025(aeo):
     return now.clip(lower=operating.reindex(now.index).fillna(0))
 
 
+def active_share(mw):
+    """Share of capacity in use, when sites added since the first year fill up by RAMP. `mw`: a row per state, a column per year."""
+    added = mw.diff(axis=1).clip(lower=0).fillna(0)
+    empty = sum((1 - r) * added.shift(k, axis=1, fill_value=0) for k, r in enumerate(RAMP))
+    return (1 - empty / mw.where(mw > 0)).fillna(1.0)
+
+
 def table(gw, today):
     """MW and utilization by planning year and state from GW in 2030 and MW in 2025."""
-    mw = {2025: today.reindex(gw.index)} | {
-        y: gw * 1000 * growth_since_2030(y) for y in scenario.PLANNING_YEARS if y >= 2030}
-    t = pd.concat(mw, names=["planning_year", "state"]).to_frame("capacity_mw").assign(utilization=UTILIZATION)
-    t.loc[2025, "utilization"] = scenario.UTILIZATION
-    return t
+    today = today.reindex(gw.index)
+    mw = pd.DataFrame({y: today + (gw * 1000 - today) * (y - 2025) / 5 if y < 2030 else gw * 1000 * growth_since_2030(y)
+                       for y in range(2025, scenario.PLANNING_YEARS[-1] + 1)})
+    use = FULL * active_share(mw)
+    use[2025] = scenario.UTILIZATION
+    years = list(scenario.PLANNING_YEARS)
+    return pd.concat({y: pd.DataFrame({"capacity_mw": mw[y], "utilization": use[y]}) for y in years},
+                     names=["planning_year", "state"])
 
 
 def write(path, t, note):

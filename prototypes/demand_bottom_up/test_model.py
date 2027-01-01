@@ -442,10 +442,22 @@ def test_forecast_starts_from_operating_capacity_and_grows_after_2030(pipeline):
     today = siting_case.capacity_2025(aeo)  # 100 MW operating in Texas; Ohio's 50 MW is below its load today
     assert np.isclose(today["TX"], 100 / 1.2) and today["OH"] == 60
     t = siting_case.table(pd.Series({"TX": 2.0, "OH": 1.0}).rename_axis("state"), today)
-    load = t["capacity_mw"] * t["utilization"]
-    assert np.isclose(load[2025, "OH"], 30) and np.isclose(load[2030, "TX"], 1400)
-    assert np.isclose(load[2035, "TX"] / load[2030, "TX"], 1.0507 ** 5)
-    assert np.isclose(load[2050, "TX"] / load[2035, "TX"], 1.023 ** 15)
+    mw = t["capacity_mw"]
+    assert np.isclose((mw * t["utilization"])[2025, "OH"], 30) and np.isclose(mw[2030, "TX"], 2000)
+    assert np.isclose(mw[2035, "TX"] / mw[2030, "TX"], 1.0507 ** 5)
+    assert np.isclose(mw[2050, "TX"] / mw[2035, "TX"], 1.023 ** 15)
+    # Five equal additions, of which the last four still have 80, 60, 40 and 20% to fill.
+    assert np.isclose(t.loc[(2030, "TX"), "utilization"], 0.7 * (1 - 2 * (2000 - 100 / 1.2) / 5 / 2000))
+    assert (t["utilization"] <= 0.7).all() and t.loc[(2050, "TX"), "utilization"] > t.loc[(2030, "TX"), "utilization"]
+
+
+def test_new_data_centers_fill_up_over_five_years():
+    import siting_case
+    years = range(2025, 2032)
+    mw = pd.DataFrame([[100.0, 200, 200, 200, 200, 200, 200], [100.0, 90, 80, 70, 60, 50, 40], [0.0] * 7], ["grows", "shrinks", "none"], years)
+    use = siting_case.active_share(mw)
+    assert np.allclose(use.loc["grows"] * mw.loc["grows"], [100, 120, 140, 160, 180, 200, 200])
+    assert (use.loc[["shrinks", "none"]] == 1).all().all()
 
 
 def test_cooling_check_recovers_a_known_cooling_error():

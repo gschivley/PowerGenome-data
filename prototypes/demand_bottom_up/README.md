@@ -191,7 +191,8 @@ warming; its own degree days are divided out, so the only weather is the histori
 These follow a forecast of IT capacity by state in 2030, not AEO, which has far less
 growth. `siting_case.py` reads the forecast from a workbook and writes `inputs/local_data_centers.csv`. 2025 is the
 capacity DOE lists as operating in February 2026, at 50% average use. With that, 2025 demand is close to EIA's 2025 sales
-plus rooftop solar; at the forecast's 70% it would be about 100 TWh too high. Git ignores
+plus rooftop solar. Later years use 70% for full sites and less where many are new, because [new sites take years to fill
+up](docs/data_centers.md#from-capacity-to-energy). Git ignores
 that file because the forecast is not public, so a fresh clone cannot run the reference. It can run any scenario
 with its own data centers: `aeo_data_centers` keeps AEO2025's, and names joined with `+` combine scenarios, such as
 `high_heat_pumps+aeo_data_centers`.
@@ -323,6 +324,7 @@ Each sector document lists its settings and limits, and [METHODS.md](METHODS.md#
 - EVs: [AFDC registrations](https://afdc.energy.gov/vehicle-registration);
   [TEMPO on dsgrid](https://data.openei.org/s3_viewer?bucket=nrel-pds-dsgrid&prefix=tempo%2F)
 - Data centers: [EPRI, Powering Intelligence](https://www.epri.com/research/products/3002028905);
+  [EPRI, Powering Intelligence 2026](https://esca.epri.com/products/3002034696/) (utilization and ramp-up);
   [LBNL, 2024 United States Data Center Energy Usage Report](https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report); its [2025 update](https://www.energy.gov/documents/united-states-data-center-energy-usage-report-2025-update);
   counties from [DOE's Speed to Power viewer, archived by Christopher Dunlap](https://github.com/ctdunlap32/data-center-flexibility-resource-adequacy) (MIT)
 - Data center checks: [Google's PUE by campus](https://www.datacenters.google/efficiency); [ESIF data center PUE](https://data.nlr.gov/submissions/300), National Laboratory of the Rockies (CC BY)
